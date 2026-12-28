@@ -28,8 +28,9 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #cards b { font-size: 20px; } #cards small { font-size: 14px; align-self: center; } #cards span { grid-column: 1 / -1; font-size: 15px; }
 #menu > #play { width: auto; align-self: start; padding: 14px 38px; font-size: 20px; font-weight: 700; background: #f6f1e6; color: #1b1812; text-shadow: none; }
 #menu > #play:hover { background: #fff; }
-#missions { left: 2vw; top: 3vh; width: 292px; background: linear-gradient(105deg, var(--glass) 50%, #16120e55); padding: 0 12px; }
-#missions div { padding: 8px 0 8px 34px; position: relative; }
+#missions, #hints { background: rgb(18 20 16 / .62); border-radius: 6px; }
+#missions { left: 2vw; top: 3vh; width: 308px; padding: 4px 16px; }
+#missions div { padding: 9px 0 9px 34px; position: relative; }
 #missions div + div { border-top: 1px solid #ffdc9044; }
 #hud svg { fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linejoin: round; stroke-linecap: round; }
 #missions svg { position: absolute; width: 23px; left: 0; top: 10px; }
@@ -37,8 +38,8 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #missions h2 { font-size: 16px; display: flex; justify-content: space-between; font-weight: 600; }
 #missions i { font-style: normal; font-size: 14px; font-variant-numeric: tabular-nums; }
 #missions p { font-size: 14px; opacity: .9; } #missions .done { opacity: .6; }
-#compass { top: 3vh; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg, transparent, #161310a8 28% 72%, transparent) top / 100% 28px no-repeat; width: min(34vw,420px); }
-#mini { top: 3vh; right: 2vw; width: min(19vh, 16vw, 190px); border-radius: 50%; box-shadow: 0 0 0 3px #201c18cc, 0 0 0 4px #ffebc899; filter: brightness(.83); }
+#compass { top: 20px; left: 50%; transform: translateX(-50%); width: min(30vw, 420px); }
+#mini { top: 22px; right: 26px; width: min(23vh, 16vw, 190px); border-radius: 50%; box-shadow: 0 0 0 3px rgb(20 20 18 / .8), 0 0 0 4px rgb(255 235 200 / .5); }
 #status { left: 2vw; bottom: 4vh; width: 282px; background: var(--glass); padding: 6px 16px 10px 73px; display: grid; grid-template-columns: 1fr auto; gap: 5px; align-items: center; border-radius: 32px 4px 4px 32px; font-size: 13px; }
 #badge { position: absolute; left: -3px; color: var(--gold); width: 70px; background: #1c1c12; border-radius: 50%; }
 #who { color: var(--accent); font-weight: bold; font-size: 16px; }
@@ -46,9 +47,9 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .bar { grid-column: 1 / -1; background: #0009; transform: skew(-20deg); }
 .bar i { display: block; height: 7px; background: linear-gradient(90deg,var(--accent),#f6ffac); }
 #energy { grid-row: 2; } #spring { grid-row: 3; } #spring i { background: #59b4e8; }
-#hints { right: 2vw; bottom: 3vh; display: grid; gap: 3px; font-size: 14px; }
-#hints div { display: flex; gap: 10px; align-items: center; padding: 5px 12px 5px 6px; background: var(--glass); border-radius: 3px; }
-kbd { font: 600 12px/1.2 sans-serif; min-width: 68px; text-align: center; border: 1px solid #fff7; border-radius: 3px; padding: 3px; }
+#hints { right: 26px; bottom: 26px; display: grid; gap: 5px; font-size: 15px; padding: 12px 16px; }
+#hints div { display: flex; gap: 10px; align-items: center; }
+kbd { font: inherit; min-width: 74px; text-align: center; border: 1px solid rgb(255 255 255 / .5); border-radius: 4px; padding: 5px 6px; }
 #hints:not(.expanded) div:nth-child(n+5) { display: none; }
 @media (max-height: 660px) { #menu { gap: 12px; } h1 { font-size: 54px; } #cards button { padding: 7px 14px; } }
 @media (max-width: 960px) { #compass { width: 29vw; } #missions { transform: scale(.78); transform-origin: top left; } }

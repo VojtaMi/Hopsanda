@@ -37,14 +37,13 @@ export function createSky(uTime) {
         vec3 col = mix(vec3(0.95,0.47,0.32), vec3(0.24,0.27,0.48), smoothstep(0.0,0.22,y));
         col = mix(col, vec3(0.13,0.17,0.36), smoothstep(0.15,0.8,y));
         col = mix(col, vec3(1.0,0.50,0.20), pow(s,6.0)*(1.0-smoothstep(0.0,0.5,y))*0.9);
-        vec2 q = d.xz/(y+0.16);
-        float c = fbm(q*vec2(2.6,3.8)+uTime*0.004);
-        float cover = smoothstep(0.45,0.61,c)*smoothstep(0.015,0.10,y);
-        float lit = 1.0-smoothstep(0.39,0.65,fbm(q*vec2(2.6,3.8)+uTime*0.004+uSun.xz*0.32));
-        vec3 cc = mix(vec3(0.155,0.122,0.20), vec3(1.45,0.64,0.38), lit*(0.35+0.65*pow(s,1.5)));
-        col = mix(col, cc, cover*0.94);
-        col += vec3(1.0,0.55,0.22)*(pow(s,55.0)*0.52 + pow(s,470.0)*1.8);
-        col = mix(col, vec3(6.0,4.4,2.4), smoothstep(0.99975,0.99985,s));
+        vec2 q = d.xz/(y+0.16)*vec2(2.6,3.8) + uTime*0.004;
+        float cover = smoothstep(0.40,0.70,fbm(q))*smoothstep(0.015,0.12,y);
+        float lit = 1.0-smoothstep(0.34,0.71,fbm(q+uSun.xz*0.32));
+        vec3 cc = mix(vec3(0.22,0.18,0.27), vec3(1.35,0.64,0.38), lit*(0.35+0.65*pow(s,1.5)));
+        col = mix(col, cc, cover*0.72);
+        col += vec3(1.0,0.41,0.075)*(pow(s,55.0)*0.68 + pow(s,470.0)*2.0);
+        col = mix(col, vec3(5.5,2.7,0.82), smoothstep(0.99975,0.99985,s));
         gl_FragColor = vec4(col,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
