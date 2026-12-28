@@ -50,12 +50,23 @@ for (let k = 0; k < 4; k++) {
   }
 }
 
-export function heightAt(x, z) {
+function sampleGrid(grid, x, z) {
   const gx = clamp((x + HALF) / CELL, 0, N - 0.001), gz = clamp((z + HALF) / CELL, 0, N - 0.001);
   const i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j, o = j * W + i;
   // stejné rozdělení na trojúhelníky jako PlaneGeometry
-  if (u + v <= 1) return H[o] + (H[o + 1] - H[o]) * u + (H[o + W] - H[o]) * v;
-  return H[o + W + 1] + (H[o + W] - H[o + W + 1]) * (1 - u) + (H[o + 1] - H[o + W + 1]) * (1 - v);
+  if (u + v <= 1) return grid[o] + (grid[o + 1] - grid[o]) * u + (grid[o + W] - grid[o]) * v;
+  return grid[o + W + 1] + (grid[o + W] - grid[o + W + 1]) * (1 - u) + (grid[o + 1] - grid[o + W + 1]) * (1 - v);
+}
+export function heightAt(x, z) {
+  return sampleGrid(H, x, z);
+}
+function pavedAt(x, z) {
+  const town = smooth(44, 36, Math.max(Math.abs(x - TOWN.x), Math.abs(z - TOWN.z) + 6));
+  const castle = smooth(32, 26, Math.hypot(x - CASTLE.x, z - CASTLE.z));
+  return Math.max(town, castle);
+}
+export function grassAt(x, z) {
+  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z));
 }
 export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
@@ -96,9 +107,7 @@ export function createTerrain(scene) {
     const x = pos.getX(k), z = pos.getZ(k), h = H[k];
     pos.setY(k, h);
     colorAt(x, z, h, c).toArray(col, k * 3);
-    const town = smooth(44, 36, Math.max(Math.abs(x - TOWN.x), Math.abs(z - TOWN.z) + 6));
-    const castle = smooth(32, 26, Math.hypot(x - CASTLE.x, z - CASTLE.z));
-    const paved = Math.max(town, castle);
+    const paved = pavedAt(x, z);
     mask[k * 2] = PD[k]; mask[k * 2 + 1] = paved;
     tex[k * 4] = half(h);
     tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * (1 - paved) * (1 - forestAt(x, z) * 0.55));

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, angleDiff } from './utils.js';
 import { groundAt, collide } from './solids.js';
-import { heightAt, pathDist, START, HALF } from './terrain.js';
+import { heightAt, grassAt, pathDist, START, HALF } from './terrain.js';
 import { CHARACTERS, createCharacter } from './characters.js';
 
 const TAP = 0.15, GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
@@ -101,22 +101,36 @@ export class Player {
     const sprint = input.sprint && mag > 0.1 && this.energy > 1;
     if (sprint && this.grounded) this.energy -= (wheel ? 17 : 10) * dt;
     else if (this.grounded) this.energy += (wheel && onPath && this.speed > 5 ? 26 : 13) * dt;
+    let slope = 0;
     let top = (sprint ? d.sprint : d.speed) + this.boost;
     if (this.grounded) {
       this.boost = Math.max(0, this.boost - dt * (this.sinceLand > 0.4 ? 9 : 1));
       if (wheel && !onPath) top *= 0.72;
+      if (this.id === 'kobylka' && p.y <= heightAt(p.x, p.z) + 0.5) {
+        top *= 1 - 0.12 * grassAt(p.x, p.z);
+      }
       if (!wheel && this.held) top *= 1 - this.charge * 0.35;
       const sp = this.speed;
       if (sp > 1) {
         const nx = v.x / sp, nz = v.z / sp;
-        const grad = heightAt(p.x + nx, p.z + nz) - heightAt(p.x, p.z);
-        top *= clamp(1 - grad * (wheel ? 0.75 : 0.45), 0.35, 1.25);
+        slope = heightAt(p.x + nx, p.z + nz) - heightAt(p.x, p.z);
+        top *= clamp(1 - slope * (wheel ? 0.75 : 0.45), 0.35, 1.25);
       }
     }
     if (this.gliding) top += 3;
-    const tx = input.x * top, tz = input.z * top;
-    const k = this.grounded ? (mag > 0.05 ? d.accel : wheel ? 1.5 : 7) : mag > 0.05 ? 1.6 : 0.15;
-    v.x = damp(v.x, tx, k, dt); v.z = damp(v.z, tz, k, dt);
+    if (wheel && this.grounded && mag === 0) {
+      // Volný dojezd bez plynu. Valivý odpor a odpor vzduchu působí proti směru jízdy.
+      const speed = this.speed;
+      const drag = (onPath ? 2.4 : 4.5) + 0.006 * speed * speed;
+      const deceleration = Math.max(0.8, drag + 7.5 * slope);
+      const remaining = speed > 0 ? Math.max(0, 1 - deceleration * dt / speed) : 0;
+      v.x *= remaining;
+      v.z *= remaining;
+    } else {
+      const k = this.grounded ? (mag > 0.05 ? d.accel : 7) : mag > 0.05 ? 1.6 : 0.15;
+      v.x = damp(v.x, input.x * top, k, dt);
+      v.z = damp(v.z, input.z * top, k, dt);
+    }
 
     const sp = this.speed;
     if (sp > 0.6) {
