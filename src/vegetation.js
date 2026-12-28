@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rng, noise, lerp } from './utils.js';
+import { rng, noise, lerp, smooth } from './utils.js';
 import { HALF, CELL, N, START, heightAt, pathDist, forestAt, TOWN, CASTLE, VIADUCT } from './terrain.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -122,6 +122,106 @@ function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
   };
 }
 
+// Květiny rostou na pevných místech v loukách. Do SWAP metrů mají plný tvar, dál jen barevnou skvrnu, která se ztratí až v dálce.
+const SWAP = 32, FADE = [130, 190], PATCH = 20; // PATCH = strana dílce v buňkách terénu
+const STEM = 0x4d6b2c;
+/** Druhy květin: [plný tvar, zjednodušený tvar do dálky]. */
+function flowerModels() {
+  const stem = (b, h, x = 0, z = 0) => b.add(new THREE.CylinderGeometry(0.01, 0.014, h, 4, 1, true), STEM, x, h / 2, z);
+  const far = (color, y, w, h) => new Builder()
+    .add(new THREE.ConeGeometry(0.02, y, 3, 1, true), STEM, 0, y / 2, 0)
+    .add(new THREE.OctahedronGeometry(1, 0).scale(w, h, w), color, 0, y, 0).geometry();
+  const lupine = stem(new Builder(), 0.7);
+  for (let i = 0; i < 6; i++) lupine.add(new THREE.OctahedronGeometry(0.075 - i * 0.009, 0), i % 2 ? 0xb061c4 : 0x8d49b5, (i % 2 - 0.5) * 0.04, 0.5 + i * 0.085, ((i % 3) - 1) * 0.03);
+  const poppy = new Builder(), daisy = new Builder(), buttercup = new Builder();
+  for (const [x, z, h, tilt] of [[0, 0, 0.8, 0.25], [0.16, 0.1, 0.64, -0.3]]) {
+    stem(poppy, h, x, z);
+    poppy.add(new THREE.ConeGeometry(0.115, 0.1, 6, 1, true), 0xd8321f, x, h + 0.03, z, Math.PI + tilt)
+      .add(new THREE.ConeGeometry(0.085, 0.07, 5, 1, true), 0xa81f18, x, h + 0.035, z, Math.PI + tilt, 0.5)
+      .add(new THREE.OctahedronGeometry(0.028, 0), 0x2a1a1c, x, h + 0.045, z);
+  }
+  for (const [x, z, h, tilt] of [[0, 0, 0.74, 0.5], [0.15, -0.08, 0.62, -0.35], [-0.12, 0.12, 0.56, 0.3]]) {
+    stem(daisy, h, x, z);
+    for (let i = 0; i < 2; i++) daisy.add(new THREE.CircleGeometry(0.095, 4).rotateX(-Math.PI / 2), i ? 0xf3eee0 : 0xdcd8d2, x, h + i * 0.006, z, tilt, i * 0.785);
+    daisy.add(new THREE.OctahedronGeometry(0.034, 0), 0xe9a91c, x, h + 0.012, z);
+  }
+  for (const [x, z, h] of [[0, 0, 0.72], [0.12, 0.06, 0.6], [-0.1, 0.1, 0.64], [0.02, -0.14, 0.54]]) {
+    stem(buttercup, h, x, z);
+    buttercup.add(new THREE.ConeGeometry(0.062, 0.06, 5, 1, true), 0xf2c21d, x, h + 0.02, z, Math.PI).add(new THREE.OctahedronGeometry(0.024, 0), 0xd88f12, x, h + 0.035, z);
+  }
+  return [
+    [lupine.geometry(), far(0x9f55bd, 0.72, 0.075, 0.3)],
+    [poppy.geometry(), far(0xcb2d1e, 0.76, 0.12, 0.07)],
+    [daisy.geometry(), far(0xe9e2cf, 0.7, 0.12, 0.05)],
+    [buttercup.geometry(), far(0xeab81c, 0.66, 0.1, 0.07)],
+  ].map(([detail, simple]) => [mergeVertices(detail), simple]);
+}
+/** Každý druh má svůj kraj. Kde je mix vysoký, rostou druhy promíchaně. */
+function speciesAt(x, z, count, rand) {
+  const mix = lerp(0.08, 0.9, smooth(0.45, 0.65, noise(x / 45 + 7, z / 45 + 31)));
+  let best = 0, top = -1;
+  for (let i = 0; i < count; i++) {
+    const score = noise(x / 38 + i * 37, z / 38 + i * 53) + rand() * mix;
+    if (score > top) { top = score; best = i; }
+  }
+  return best;
+}
+function createFlowers(scene, dataTex, uTime) {
+  const material = (from, to0, to1) => {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { uTime, uRange: { value: new THREE.Vector3(from, to0, to1) } });
+      s.vertexShader = 'uniform float uTime; uniform vec3 uRange;\n' + s.vertexShader
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0,1.0,0.0);')
+        .replace('#include <begin_vertex>', `
+          vec3 fp = instanceMatrix[3].xyz; float fd = distance(fp, cameraPosition);
+          float fs = step(uRange.x, fd) * (1.0 - smoothstep(uRange.y, uRange.z, fd)) * smoothstep(0.7, 2.2, fd);
+          vec3 transformed = position*fs;
+          float fw = sin(uTime*1.7 + fp.x*0.22 + fp.z*0.17) + 0.5*sin(uTime*3.9 + fp.x*0.9);
+          transformed.xz += vec2(0.13,0.05)*fw*position.y*position.y*fs;
+          vColor.rgb *= mix(vec3(0.75,0.85,0.7), vec3(1.35,1.15,0.8), fract(fp.x*7.3));`);
+      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('gl_FrontFacing', 'true'));
+    };
+    return mat;
+  };
+  const nearMat = material(0, SWAP - 0.01, SWAP), farMat = material(SWAP, ...FADE);
+  const models = flowerModels(), group = new THREE.Group(), patches = [];
+  const rand = rng(501), mask = dataTex.image.data, value = THREE.DataUtils.fromHalfFloat;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
+  for (let row = 0; row < N; row += PATCH) for (let col = 0; col < N; col += PATCH) {
+    const lists = models.map(() => []);
+    for (let j = row; j < row + PATCH; j++) for (let i = col; i < col + PATCH; i++) {
+      const k = (j * (N + 1) + i) * 4, open = value(mask[k + 1]);
+      if (open < 0.4) continue;
+      for (let n = Math.floor(value(mask[k + 2]) * open * 2.2 + rand()); n > 0; n--) {
+        const x = (i + rand() - 0.5) * CELL - HALF, z = (j + rand() - 0.5) * CELL - HALF;
+        lists[speciesAt(x, z, models.length, rand)].push(m.compose(at.set(x, heightAt(x, z) - 0.04, z), q.setFromAxisAngle(up, rand() * 6.28), size.setScalar(0.65 + 0.7 * rand())).clone());
+      }
+    }
+    lists.forEach((list, k) => {
+      if (!list.length) return;
+      const [near, far] = [nearMat, farMat].map((mat, level) => {
+        const mesh = new THREE.InstancedMesh(models[k][level], mat, list.length);
+        list.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+        mesh.receiveShadow = true; mesh.computeBoundingSphere();
+        group.add(mesh);
+        return mesh;
+      });
+      patches.push({ near, far });
+    });
+  }
+  scene.add(group);
+  return {
+    group,
+    update(camera) {
+      for (const { near, far } of patches) {
+        const d = camera.position.distanceTo(near.boundingSphere.center), r = near.boundingSphere.radius;
+        near.visible = d - r < SWAP; far.visible = d + r > SWAP && d - r < FADE[1];
+      }
+    },
+  };
+}
+
 export function createVegetation(scene, dataTex, uTime) {
   const sway = (mat, k) => {
     mat.onBeforeCompile = (s) => {
@@ -179,9 +279,10 @@ export function createVegetation(scene, dataTex, uTime) {
   const geos = { spruce: spruce(), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6) };
   const updateTrees = vegetationBatches(scene, groups, geos, distantModels(), stone, foliage);
 
-  // Tráva a květiny: pevný počet trsů, které se ve shaderu přesouvají kolem hráče.
+  // Tráva: pevný počet trsů, které se přesouvají kolem hráče. Do dálky postupně řídne, každý trs má vlastní dosah.
   const uCenter = { value: new THREE.Vector2() };
-  const carpet = (geo, count, tile, flower) => {
+  const tile = 80, reach = (w) => lerp(17, tile * 0.49, w / 6.28);
+  const carpet = (geo, count) => {
     geo = mergeVertices(geo);
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal);
@@ -200,32 +301,40 @@ export function createVegetation(scene, dataTex, uTime) {
         .replace('#include <begin_vertex>', `
           vec2 gp = aOff.xy;
           vec4 gd = texture2D(uData, ((gp + ${HALF.toFixed(1)})/${CELL.toFixed(4)} + 0.5)/${(N + 1).toFixed(1)});
-          float gs = (0.65 + 0.7*aOff.z) * (1.0 - smoothstep(${(tile * 0.32).toFixed(1)}, ${(tile * 0.49).toFixed(1)}, distance(gp, uCenter))) * smoothstep(0.7, 2.2, distance(vec3(gp.x, gd.x + 0.4, gp.y), cameraPosition));
-          gs *= ${flower ? 'step(aOff.z*0.9 + 0.08, gd.z) * step(0.6, gd.y)' : 'smoothstep(0.1, 0.75, gd.y)'};
+          float gs = (0.65 + 0.7*aOff.z) * (1.0 - smoothstep(0.65, 1.0, distance(gp, uCenter)/mix(17.0, ${(tile * 0.49).toFixed(1)}, aOff.w/6.28))) * smoothstep(0.7, 2.2, distance(vec3(gp.x, gd.x + 0.4, gp.y), cameraPosition));
+          gs *= smoothstep(0.1, 0.75, gd.y);
           float gc = cos(aOff.w), gn = sin(aOff.w);
           vec3 transformed = position*gs; transformed.xz = mat2(gc,gn,-gn,gc)*transformed.xz;
           float gw = sin(uTime*1.7 + gp.x*0.22 + gp.y*0.17) + 0.5*sin(uTime*3.9 + gp.x*0.9);
           transformed.xz += vec2(0.13,0.05)*gw*position.y*position.y*gs;
           transformed += vec3(gp.x, gd.x - 0.04, gp.y);
-          ${flower ? '' : 'vColor.rgb *= mix(vec3(0.75,0.85,0.7), vec3(1.35,1.15,0.8), aOff.z);'}`);
+          vColor.rgb *= mix(vec3(0.75,0.85,0.7), vec3(1.35,1.15,0.8), aOff.z);`);
       s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('gl_FrontFacing', 'true'));
     };
     const m = new THREE.Mesh(g, mat);
     m.frustumCulled = false; m.receiveShadow = true;
     scene.add(m);
     // Původní pořadí a rozmístění zůstane stejné i při změně hustoty.
-    const sphere = new THREE.Sphere(new THREE.Vector3(), flower ? 1.25 : 1);
-    const radiusSq = (tile * 0.49) ** 2;
+    // Poloha a výška trsu se přepočítá, jen když přeskočí na druhou stranu dílce.
+    const at = new Float32Array(count * 3).fill(Infinity), reachSq = new Float32Array(count);
     const cull = (frustum) => {
       if (!m.visible) return;
-      const center = uCenter.value, out = visible.array;
+      const { x: cx, y: cz } = uCenter.value, out = visible.array;
+      const [right, left, bottom, top] = frustum.planes;
+      const inside = ({ normal, constant }, x, y, z) => normal.x * x + normal.y * y + normal.z * z + constant >= -1;
       let n = 0;
-      for (let i = 0; i < layer.limit * 4; i += 4) {
-        const x = off[i] + Math.round((center.x - off[i]) / tile) * tile;
-        const z = off[i+1] + Math.round((center.y - off[i+1]) / tile) * tile;
-        if ((x - center.x) ** 2 + (z - center.y) ** 2 > radiusSq) continue;
-        sphere.center.set(x, heightAt(x, z) + 0.6, z);
-        if (!frustum.intersectsSphere(sphere)) continue;
+      for (let i = 0, k = 0; k < layer.limit * 3; i += 4, k += 3) {
+        if (Math.abs(at[k] - cx) > tile / 2 || Math.abs(at[k+2] - cz) > tile / 2) {
+          at[k] = off[i] + Math.round((cx - off[i]) / tile) * tile;
+          at[k+2] = off[i+1] + Math.round((cz - off[i+1]) / tile) * tile;
+          at[k+1] = heightAt(at[k], at[k+2]) + 0.6;
+          // Louka je místy hustá, místy řídká.
+          const density = lerp(0.32, 1, smooth(0.36, 0.58, noise(at[k] / 9 + 40, at[k+2] / 9 + 13)));
+          reachSq[k / 3] = off[i+2] < density ? reach(off[i+3]) ** 2 : 0;
+        }
+        const x = at[k], y = at[k+1], z = at[k+2];
+        if ((x - cx) ** 2 + (z - cz) ** 2 > reachSq[k / 3]) continue;
+        if (!inside(right, x, y, z) || !inside(left, x, y, z) || !inside(bottom, x, y, z) || !inside(top, x, y, z)) continue;
         out[n++] = x; out[n++] = z; out[n++] = off[i+2]; out[n++] = off[i+3];
       }
       g.instanceCount = n / 4;
@@ -252,17 +361,14 @@ export function createVegetation(scene, dataTex, uTime) {
   tuft.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   tuft.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   tuft.computeVertexNormals();
-  const grass = carpet(tuft, 34000, 64, false);
+  const grass = carpet(tuft, 54000);
 
-  const fl = new Builder();
-  fl.add(new THREE.CylinderGeometry(0.012, 0.016, 0.7, 4), 0x4d6b2c, 0, 0.35, 0);
-  for (let i = 0; i < 6; i++) fl.add(new THREE.OctahedronGeometry(0.075 - i * 0.009, 0), i % 2 ? 0xb061c4 : 0x8d49b5, (i % 2 - 0.5) * 0.04, 0.5 + i * 0.085, ((i % 3) - 1) * 0.03);
-  const flowers = carpet(fl.geometry(), 1900, 96, true);
+  const flowers = createFlowers(scene, dataTex, uTime);
   function update(camera, x, z) {
     uCenter.value.set(x, z);
     const frustum = updateTrees(camera);
     grass.cull(frustum);
-    flowers.cull(frustum);
+    flowers.update(camera);
   }
-  return { grass, flowers, update };
+  return { grass, flowers: flowers.group, update };
 }

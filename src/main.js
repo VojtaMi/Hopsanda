@@ -255,10 +255,10 @@ function toggleGraphics() {
   } else {
     normal = { scale, grass: grass.limit };
     scale = Math.min(scale, 0.65, 1280 / innerWidth);
-    grass.limit = 6000;
+    grass.limit = 9500;
   }
   sun.castShadow = !normal;
-  veg.flowers.mesh.visible = !normal;
+  veg.flowers.visible = !normal;
   slow = fast = 0;
   resize();
   showStats(true);
@@ -267,7 +267,7 @@ function adapt(dt) {
   if (normal) return;
   if (dt > 1 / 42) { slow += dt; fast = 0; } else { fast += dt; slow = Math.max(0, slow - dt * 2); }
   if (slow > 1.5 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; resize(); }
-  else if (slow > 1.5 && veg.grass.limit > 12000) { veg.grass.limit -= 5500; slow = 0; }
+  else if (slow > 1.5 && veg.grass.limit > 19000) { veg.grass.limit -= 8500; slow = 0; }
   if (fast > 15 && scale < maxScale()) { scale = Math.min(maxScale(), scale + 0.08); fast = 0; resize(); }
 }
 
