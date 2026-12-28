@@ -4,6 +4,13 @@ export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return 
 export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 export const angleDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
+/** Ohne kyčel a koleno tak, aby chodidlo leželo ve vzdálenosti f dopředu a d dolů. */
+export function legIK(leg, f, d, A, len) {
+  const c = clamp(Math.hypot(f, d), Math.abs(len - A) + 0.02, A + len - 0.004);
+  leg.hip.rotation.x = -Math.atan2(f, d) - Math.acos(clamp((A * A + c * c - len * len) / (2 * A * c), -1, 1));
+  leg.knee.rotation.x = Math.PI - Math.acos(clamp((A * A + len * len - c * c) / (2 * A * len), -1, 1));
+}
+
 export function rng(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
