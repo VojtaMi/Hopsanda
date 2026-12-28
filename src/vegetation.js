@@ -595,5 +595,5 @@ export function createVegetation(scene, dataTex, uTime) {
     twigs.update(camera);
     cones.update(camera);
   }
-  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, twigs: twigItems, cones: coneItems, coned, spruces: groups.spruce, update };
+  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, twigs: twigItems, cones: coneItems, coned, spruces: groups.spruce, leafy: groups.leafy, update };
 }

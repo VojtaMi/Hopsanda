@@ -16,8 +16,30 @@ const PATHS = [
   [[-224, 21], [-241, 18], [-256, 15], [-276, 21], [-297, 22], [-316, 19], [-333, 15], [-347, 7], [-358, -3], [-366, -14], [-371, -28]],
 ];
 export const CASTLE_ROAD = 1, CASTLE_TRAIL = 3;
-export const pathPoints = PATHS.map((p) =>
-  new THREE.CatmullRomCurve3(p.map(([x, z]) => new THREE.Vector3(x, 0, z))).getSpacedPoints(160));
+// Nové cesty: zaříznuté do svahu, sklon do 16 %. Křižovatky drží výšku starších cest.
+const NEW_PATHS = {
+  modra: [[215, -235], [250, -221], [274, -201], [282, -176], [275, -150], [260, -126], [244, -105], [227, -87], [210, -79], [190, -86], [168, -107], [147, -136], [131, -166], [120, -193], [110, -220], [100, -249], [91, -276], [85, -303], [78, -333], [65, -365], [49, -390], [37, -397], [31, -388], [30, -369], [25, -346], [13, -323], [-7, -305], [-30, -298], [-53, -301], [-76, -310], [-99, -320], [-120, -330], [-140, -338], [-163, -339], [-190, -331], [-220, -316], [-253, -296], [-286, -277], [-318, -260], [-346, -246], [-373, -229], [-400, -209], [-423, -186], [-428, -162], [-414, -139], [-393, -123]],
+  zelena: [[285, 39], [278, 61], [270, 84], [260, 111], [251, 140], [245, 169], [234, 195], [215, 220], [195, 249], [181, 279], [170, 305], [157, 320], [144, 319], [131, 302], [120, 277], [110, 250], [100, 224], [89, 199], [73, 183], [52, 183], [27, 198], [-1, 217], [-32, 233], [-63, 248], [-92, 264], [-120, 281], [-145, 300], [-165, 316], [-187, 329], [-215, 337], [-246, 344], [-274, 351], [-299, 363], [-322, 372], [-343, 367], [-360, 350], [-378, 327], [-392, 300], [-393, 271], [-378, 244], [-356, 220], [-333, 197], [-310, 173], [-289, 150], [-263, 132], [-233, 119], [-205, 104], [-188, 85], [-171, 61]],
+  zluta: [[215, -235], [230, -261], [247, -285], [271, -304], [297, -310], [319, -302], [337, -281], [354, -256], [371, -229], [389, -200], [402, -173], [405, -147], [400, -122], [390, -96], [380, -69], [371, -40], [367, -12], [368, 22], [370, 45], [374, 73], [381, 101], [389, 130], [392, 160], [385, 191], [367, 224], [344, 258], [324, 287], [307, 299], [293, 291], [281, 271], [270, 250], [258, 227], [234, 195]],
+  mlynska: [[-233, 119], [-222, 157], [-228, 183], [-246, 212], [-264, 245], [-274, 276], [-274, 300], [-272, 321], [-274, 351]],
+  spojka: [[-45, 70], [-52, 96], [-60, 121], [-67, 150], [-66, 180], [-57, 208], [-32, 233]],
+};
+const CART = ['mlynska', 'spojka']; // širší, vyjeté od vozů
+const curve = (p, type) => new THREE.CatmullRomCurve3(p.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, type);
+const oldPaths = PATHS.map((p) => curve(p).getSpacedPoints(160));
+const newPaths = Object.entries(NEW_PATHS).map(([id, p]) => {
+  const c = curve(p, 'centripetal');
+  return [id, c.getSpacedPoints(Math.round(c.getLength() / 4))];
+});
+export const pathPoints = [...oldPaths, ...newPaths.map(([, pts]) => pts)];
+const added = Object.fromEntries(newPaths);
+/** Značené trasy, u každé úseky cest, kudy vede. */
+export const TRAILS = [
+  { id: 'cervena', color: 0xd22b24, parts: [oldPaths[0], oldPaths[1]] },
+  { id: 'modra', color: 0x2468c8, parts: [oldPaths[2], added.modra] },
+  { id: 'zelena', color: 0x1c9440, parts: [added.zelena] },
+  { id: 'zluta', color: 0xf2c414, parts: [added.zluta] },
+];
 
 const flat = (h, x, z, p, target, r0, r1) => lerp(h, target, smooth(r1, r0, Math.hypot(x - p.x, z - p.z)));
 
@@ -40,7 +62,7 @@ export function rawHeight(x, z) {
 const W = N + 1;
 const H = new Float32Array(W * W), PD = new Float32Array(W * W).fill(999);
 for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = rawHeight(i * CELL - HALF, j * CELL - HALF);
-for (const pts of pathPoints) for (const p of pts) {
+for (const pts of oldPaths) for (const p of pts) {
   const ci = Math.round((p.x + HALF) / CELL), cj = Math.round((p.z + HALF) / CELL);
   for (let j = Math.max(0, cj - 8); j <= Math.min(N, cj + 8); j++) for (let i = Math.max(0, ci - 8); i <= Math.min(N, ci + 8); i++) {
     const d = Math.hypot(i * CELL - HALF - p.x, j * CELL - HALF - p.z);
@@ -56,8 +78,8 @@ for (let k = 0; k < 4; k++) {
   }
 }
 
-/** Zařízne cestu do svahu: napříč je rovná, podélně drží výšky z profilu. Větší wear cestu v masce zúží. */
-function carve(pts, profile, core, edge, wear) {
+/** Zařízne cestu do svahu: napříč je rovná, podélně drží výšky z profilu. Větší wear cestu v masce zúží, yields nechá starší cesty být. */
+function carve(pts, profile, core, edge, wear, yields = false) {
   const near = new Map();
   for (let k = 0; k < pts.length - 1; k++) {
     const a = pts[k], b = pts[k + 1], dx = b.x - a.x, dz = b.z - a.z, ll = dx * dx + dz * dz;
@@ -69,7 +91,7 @@ function carve(pts, profile, core, edge, wear) {
     }
   }
   for (const [o, { d, h }] of near) {
-    H[o] = lerp(H[o], h, smooth(edge, core, d));
+    H[o] = lerp(H[o], h, smooth(edge, core, d) * (yields ? smooth(1.5, 5, PD[o]) : 1));
     PD[o] = Math.min(PD[o], Math.max(0, d + wear));
   }
 }
@@ -78,6 +100,23 @@ function grade(pts, i0, i1, h0, h1) {
   const raw = pts.map((_, i) => lerp(h0, h1, clamp((i - i0) / (i1 - i0))));
   return raw.map((_, i) => { let s = 0; for (let k = -4; k <= 4; k++) s += raw[clamp(i + k, 0, raw.length - 1)]; return s / 9; });
 }
+/** Uhlazený profil terénu pod cestou, konce drží, sklon nepřekročí max. */
+function follow(pts, max) {
+  let h = pts.map((p) => sampleGrid(H, p.x, p.z));
+  const n = h.length - 1, step = Math.hypot(pts[1].x - pts[0].x, pts[1].z - pts[0].z) * max;
+  for (let k = 0; k < 25; k++) h = h.map((v, i) => i && i < n ? (h[i - 1] + 2 * v + h[i + 1]) / 4 : v);
+  for (let k = 0, steep = true; steep && k < 4000; k++) {
+    steep = false;
+    for (let i = 1; i <= n; i++) {
+      const d = h[i] - h[i - 1], e = (Math.abs(d) - step) * Math.sign(d);
+      if (Math.abs(d) <= step + 0.001) continue;
+      steep = true;
+      const a = i === 1 ? 0 : i === n ? 1 : 0.5;
+      h[i - 1] += e * a; h[i] -= e * (1 - a);
+    }
+  }
+  return h;
+}
 {
   const nearest = (pts, x, z) => pts.reduce((b, p, i) => Math.hypot(p.x - x, p.z - z) < Math.hypot(pts[b].x - x, pts[b].z - z) ? i : b, 0);
   const road = pathPoints[CASTLE_ROAD], trail = pathPoints[CASTLE_TRAIL];
@@ -85,6 +124,10 @@ function grade(pts, i0, i1, h0, h1) {
   const top = roadH[nearest(road, trail.at(-1).x, trail.at(-1).z)];
   carve(trail, grade(trail, nearest(trail, -241, 18), trail.length - 5, TOWN_Y, top), 2, 6.5, 0.35);
   carve(road, roadH, 3.4, 11, -0.9);
+  for (const [id, pts] of newPaths) {
+    const cart = CART.includes(id);
+    carve(pts, follow(pts, 0.155), cart ? 2.6 : 2.2, 8, cart ? -0.3 : 0.4, true);
+  }
 }
 
 function sampleGrid(grid, x, z) {
@@ -187,6 +230,7 @@ export function createTerrain(scene) {
       float path = 1.0 - smoothstep(1.3, 2.7, vMask.x + (nA-0.5)*1.5 + (nB-0.5)*0.7);
       vec3 dirt = mix(vec3(0.17,0.115,0.055), vec3(0.31,0.215,0.115), bump) * (0.8+0.35*nA);
       dirt = mix(dirt, vec3(0.34,0.28,0.20), smoothstep(0.80, 0.95, nC)*fd*0.35);
+      dirt *= 1.0 + 0.45*clamp(vMask.z + vMask.w, 0.0, 1.0); // v lese je pěšina světlejší než podklad
       diffuseColor.rgb = mix(diffuseColor.rgb, dirt, path);
       vec2 cb = vW.xz*1.5; cb.x += 0.5*mod(floor(cb.y),2.0); vec2 cf = abs(fract(cb)-0.5);
       float gap = smoothstep(0.38,0.49,max(cf.x,cf.y))*fd;

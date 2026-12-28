@@ -5,6 +5,7 @@ import { installFog, createSky, SUN_DIR, FOG_DENSITY } from './sky.js';
 import { createTerrain, heightAt, pathPoints, forestAt, TOWN } from './terrain.js';
 import { createVegetation } from './vegetation.js';
 import { createBuildings } from './buildings.js';
+import { createTrails } from './trails.js';
 import { Player } from './player.js';
 import { Hud } from './hud.js';
 import { Missions } from './missions.js';
@@ -54,6 +55,7 @@ scene.add(sun, sun.target, new THREE.HemisphereLight(0xb6bfe5, 0x967559, 1.8));
 const { dataTex } = createTerrain(scene);
 const veg = createVegetation(scene, dataTex, uTime);
 const barricades = createBuildings(scene);
+createTrails(scene, veg);
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };

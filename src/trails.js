@@ -1,0 +1,146 @@
+// Turistické značky a rozcestníky podél tras.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Builder } from './builder.js';
+import { addSolid } from './solids.js';
+import { CASTLE, TOWN, TRAILS, VIADUCT, heightAt, pathDist, pathPoints } from './terrain.js';
+
+const WHITE = 0xf2efe6, WOOD = 0x6b4a2f, SPACING = 42;
+
+export const PLACES = {
+  Start: [262, 32], Městečko: [TOWN.x, TOWN.z], Hrad: [-339, -58], Rozhledna: [215, -235], Zřícenina: [293, 291],
+  Rybník: [-187, 329], Mlýn: [-274, 300], Statky: [-346, -246], Viadukt: [-30, 72], 'Pole a sady': [-392, 300],
+};
+/** Rozcestníky: x, z, cíle. Směr, vzdálenost i barva se dopočítají ze sítě cest. Za dvojtečkou je trasa, po které ukazují. */
+export const POSTS = [
+  [211, -229, ['Statky', 'Zřícenina:zluta', 'Start']],
+  [288, 44.5, ['Rybník:zelena', 'Zřícenina', 'Městečko']],
+  [361.5, 29.5, ['Rozhledna:zluta', 'Zřícenina', 'Start']],
+  [229, 191, ['Zřícenina', 'Rybník', 'Start']],
+  [-36, 239.5, ['Rybník', 'Start', 'Viadukt']],
+  [-49.5, 75.5, ['Rybník', 'Městečko', 'Start']],
+  [-237.5, 114.5, ['Mlýn', 'Pole a sady', 'Městečko']],
+  [-268.5, 346, ['Městečko', 'Pole a sady', 'Rybník']],
+  [-401, -131, ['Statky', 'Hrad', 'Městečko']],
+];
+
+// --- síť cest: body cest jsou uzly, křižovatka spojí blízké body různých cest ---
+const nodes = pathPoints.flatMap((pts, path) => pts.map((p, i) => ({ x: p.x, z: p.z, path, links: [], last: i === pts.length - 1 })));
+const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+nodes.forEach((a, i) => {
+  const link = (b) => { const d = gap(a, b); a.links.push([b, d]); b.links.push([a, d]); };
+  if (!a.last) link(nodes[i + 1]);
+  for (let j = i + 1; j < nodes.length; j++) if (nodes[j].path !== a.path && gap(a, nodes[j]) < 4.5) link(nodes[j]);
+});
+const nearest = (x, z) => nodes.reduce((b, n) => (gap(n, { x, z }) < gap(b, { x, z }) ? n : b));
+const cache = new Map();
+/** Nejkratší vzdálenosti všech uzlů sítě od cíle. Mimo zvolenou trasu se počítají trojnásobně. */
+function distances([x, z], trail) {
+  const key = `${x},${z},${trail}`;
+  if (cache.has(key)) return cache.get(key);
+  const parts = TRAILS.find((t) => t.id === trail)?.parts, off = pathPoints.map((pts) => (parts && !parts.includes(pts) ? 3 : 1));
+  const start = nearest(x, z), dist = new Map([[start, 0]]), queue = new Set([start]);
+  for (const n of queue) { // uzel se vrátí do fronty, když se k němu najde kratší cesta
+    queue.delete(n);
+    for (const [m, d] of n.links) {
+      const l = dist.get(n) + d * Math.max(off[n.path], off[m.path]);
+      if (l < (dist.get(m) ?? Infinity)) { dist.set(m, l); queue.add(m); }
+    }
+  }
+  cache.set(key, dist);
+  return dist;
+}
+/** Kudy po cestách k cíli: skutečná délka, směr prvních metrů a cesta, po které se vyráží. */
+export function directions(x, z, name) {
+  const [place, trail] = name.split(':'), dist = distances(PLACES[place], trail), from = nearest(x, z);
+  let n = from, out = null, length = gap(from, { x, z });
+  while (dist.get(n) > 0) {
+    const [next, d] = n.links.reduce((b, l) => (dist.get(l[0]) < dist.get(b[0]) ? l : b));
+    length += d; n = next;
+    if (!out && gap(n, from) > 14) out = n;
+  }
+  out ??= n;
+  const l = gap(out, from) || 1;
+  return { place, length, dx: (out.x - from.x) / l, dz: (out.z - from.z) / l, path: out.path };
+}
+const colorOf = (path) => TRAILS.find((t) => t.parts.includes(pathPoints[path]))?.color;
+
+/** Místa pásových značek. Přednost má strom u cesty, jinak stojí sloupek. */
+export function blazes(trees) {
+  const out = [], used = new Set();
+  for (const { id, color, parts } of TRAILS) for (const pts of parts) {
+    let run = SPACING * 0.6, side = 1;
+    for (let i = 1; i < pts.length - 2; i++) {
+      run += gap(pts[i], pts[i - 1]);
+      if (run < SPACING) continue;
+      const p = pts[i], q = pts[i + 1], l = gap(p, q), dx = (q.x - p.x) / l, dz = (q.z - p.z) / l;
+      if (Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 48 || Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 30) continue;
+      let best = null, bd = 7.5;
+      for (const t of trees) { const d = gap(t, p); if (d < bd && !used.has(t)) { bd = d; best = t; } }
+      if (best) { used.add(best); out.push({ ...best, id, color, dx, dz, tree: true }); }
+      else {
+        // ze dvou stran cesty ta volná, ne do jiné cesty ani pod viadukt
+        const spot = [side, -side].map((s) => ({ x: p.x - dz * s * 3, z: p.z + dx * s * 3 })).find((s) => pathDist(s.x, s.z) > 2 && Math.abs(s.x - VIADUCT.x) > 5);
+        if (!spot) continue;
+        out.push({ ...spot, r: 0.09, id, color, dx, dz, tree: false });
+        side = -side;
+      }
+      run = 0;
+    }
+  }
+  return out;
+}
+
+export function createTrails(scene, { spruces, leafy }) {
+  const b = new Builder(), box = new THREE.Vector3();
+  const trees = [[spruces, 0.2], [leafy, 0.285]].flatMap(([list, r]) => list.map((m) => {
+    const s = box.setFromMatrixScale(m).x;
+    return { x: m.elements[12], z: m.elements[14], r: r * s };
+  }));
+  const marks = blazes(trees);
+  for (const m of marks) {
+    const y = heightAt(m.x, m.z), h = m.tree ? 1.62 : 1.42;
+    b.at(m.x, y, m.z);
+    if (!m.tree) {
+      b.add(new THREE.CylinderGeometry(0.07, 0.085, 2.1, 7), WOOD, 0, 0.7, 0);
+      addSolid({ x: m.x, z: m.z, r: 0.1, top: y + 1.7, noStand: true });
+    }
+    // pruh je vidět z obou směrů chůze
+    for (const s of [1, -1]) [WHITE, m.color, WHITE].forEach((c, i) => {
+      const a = Math.atan2(m.dx * s, m.dz * s), w = m.tree ? 1.5 : 2.4, R = m.r + (m.tree ? 0.05 : 0.02);
+      b.add(new THREE.CylinderGeometry(R, R, 0.12, 5, 1, true, a - w / 2, w), c, 0, h + (1 - i) * 0.12, 0);
+    });
+  }
+
+  // --- rozcestníky: ramena míří po cestě, popisky jsou v jedné textuře ---
+  const arms = POSTS.flatMap(([x, z, names]) => names.map((name, k) => ({ x, z, k, ...directions(x, z, name) })));
+  const rows = 32, canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = rows * 64;
+  const g = canvas.getContext('2d'), planes = [];
+  g.fillStyle = '#ffe4ad'; g.textBaseline = 'middle';
+  const tip = new THREE.Shape([[0, -0.17], [1.62, -0.17], [1.86, 0], [1.62, 0.17], [0, 0.17]].map((p) => new THREE.Vector2(...p)));
+  for (const [x, z] of POSTS) {
+    const y = heightAt(x, z);
+    b.at(x, y, z).add(new THREE.CylinderGeometry(0.09, 0.12, 3.4, 8), 0x5a3d28, 0, 1.3, 0);
+    addSolid({ x, z, r: 0.16, top: y + 3, noStand: true });
+  }
+  arms.forEach(({ x, z, place, k, length, dx, dz, path }, i) => {
+    const y = heightAt(x, z) + 2.72 - k * 0.42, rot = Math.atan2(-dz, dx), color = colorOf(path);
+    b.at(x, y, z, rot).add(new THREE.ExtrudeGeometry(tip, { depth: 0.06, bevelEnabled: false }), k % 2 ? 0x70502f : 0x7b5638, 0, 0, -0.03);
+    if (color) b.box(0.07, 0.3, 0.075, WHITE, 1.44).box(0.09, 0.3, 0.076, color, 1.52).box(0.07, 0.3, 0.075, WHITE, 1.6);
+    const km = length < 950 ? `${Math.round(length / 50) * 50} m` : `${(length / 1000).toFixed(1).replace('.', ',')} km`;
+    g.font = 'bold 40px serif'; g.textAlign = 'left'; g.fillText(place, 12, i * 64 + 33, 340);
+    g.font = '34px serif'; g.textAlign = 'right'; g.fillText(km, 500, i * 64 + 33, 145);
+    for (const s of [1, -1]) {
+      const plane = new THREE.PlaneGeometry(1.3, 0.3), uv = plane.attributes.uv;
+      for (let j = 0; j < 4; j++) uv.setY(j, 1 - (i + 1 - uv.getY(j)) / rows);
+      plane.rotateY(s < 0 ? Math.PI : 0).translate(0.74, 0, s * 0.036).rotateY(rot).translate(x, y, z);
+      planes.push(plane);
+    }
+  });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  scene.add(new THREE.Mesh(mergeGeometries(planes), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })));
+  scene.add(b.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 })));
+  return marks;
+}
