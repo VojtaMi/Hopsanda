@@ -107,6 +107,13 @@ export function createVegetation(scene, dataTex, uTime) {
     if (free(x, z, 4.5)) rock(x, z, 0.5 + rand() ** 3 * 2.4);
   }
 
+  // Okraj lesa rámuje výhled na údolí.
+  for (const [dx, dz, scale] of [[-5, 7, 1.32], [-10, 10, 1.7], [-19, 13, 1.1], [-30, 18, 1.6], [-22, -18, 1.3]]) {
+    const x = START.x + dx, z = START.z + dz;
+    put('leafy', x, z, scale);
+    addSolid({ x, z, r: 0.36 * scale, top: heightAt(x, z) + 5 * scale, noStand: true, tree: true });
+    put('bush', x - 1, z - 1, scale);
+  }
   const rockB = new Builder().add(jitter(new THREE.IcosahedronGeometry(1, 1), 0.7, 3), 0x8b8078);
   const geos = { spruce: spruce(), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6) };
   for (const [k, list] of chunks) {
@@ -156,17 +163,17 @@ export function createVegetation(scene, dataTex, uTime) {
   const pos = [], col = [];
   for (let i = 0; i < 5; i++) {
     const a = i * 2.4, r = 0.05 + (i % 3) * 0.09, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.38 + ((i * 37) % 10) * 0.035;
-    const dx = Math.cos(a + 1.2) * 0.028, dz = Math.sin(a + 1.2) * 0.028, bx = Math.cos(a) * 0.16, bz = Math.sin(a) * 0.16;
+    const dx = Math.cos(a + 1.2) * 0.019, dz = Math.sin(a + 1.2) * 0.019, bx = Math.cos(a) * 0.16, bz = Math.sin(a) * 0.16;
     const A = [x - dx, 0, z - dz], B = [x + dx, 0, z + dz], C = [x - dx * 0.7 + bx * 0.35, h * 0.6, z - dz * 0.7 + bz * 0.35], D = [x + dx * 0.7 + bx * 0.35, h * 0.6, z + dz * 0.7 + bz * 0.35], E = [x + bx, h, z + bz];
     pos.push(...A, ...B, ...C, ...B, ...D, ...C, ...C, ...D, ...E);
-    const lo = [0.055, 0.085, 0.02], mi = [0.17, 0.25, 0.055], hi = [0.38, 0.43, 0.13];
+    const lo = [0.055, 0.085, 0.02], mi = [0.17, 0.25, 0.055], hi = [0.53, 0.54, 0.14];
     col.push(...lo, ...lo, ...mi, ...lo, ...mi, ...mi, ...mi, ...mi, ...hi);
   }
   const tuft = new THREE.BufferGeometry();
   tuft.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   tuft.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   tuft.computeVertexNormals();
-  const grass = carpet(tuft, 34000, 76, false);
+  const grass = carpet(tuft, 34000, 64, false);
 
   const fl = new Builder();
   fl.add(new THREE.CylinderGeometry(0.012, 0.016, 0.7, 4), 0x4d6b2c, 0, 0.35, 0);

@@ -6,7 +6,6 @@ import { createTerrain, heightAt, pathPoints, forestAt, TOWN } from './terrain.j
 import { createVegetation } from './vegetation.js';
 import { createBuildings } from './buildings.js';
 import { Player } from './player.js';
-import { CHARACTERS } from './characters.js';
 import { Hud } from './hud.js';
 import { Missions } from './missions.js';
 import { startAudio, suspendAudio, toggleMute, ambience, sfx } from './audio.js';
@@ -27,10 +26,10 @@ const sky = createSky(uTime);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(s, 0.02).texture; scene.environmentIntensity = 0.55; pm.dispose();
 }
 scene.add(sky);
-const sun = new THREE.DirectionalLight(0xffa766, 4.4);
+const sun = new THREE.DirectionalLight(0xffbb79, 5.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
 Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 420 });
-scene.add(sun, sun.target, new THREE.HemisphereLight(0xb0a6c4, 0x6b5638, 1.6));
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xb6bfe5, 0x967559, 1.8));
 
 const { dataTex } = createTerrain(scene);
 const veg = createVegetation(scene, dataTex, uTime);
@@ -75,7 +74,7 @@ const missions = new Missions(scene, hud);
 
 // --- ovládání ---
 const keys = new Set(); let mouseJump = false, playing = false, paused = false;
-const cam = { yaw: -Math.PI / 2 - 0.12, pitch: 0.16, dist: 4.6, idle: 9, target: player.pos.clone() };
+const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: 4.35, idle: 9, target: player.pos.clone() };
 function choose(id) { player.setCharacter(id); hud.character(id); }
 function lock() { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* bez zámku myši jde kamera ovládat tažením */ } }
 function play() { playing = true; paused = false; document.body.classList.add('playing'); $('#menu').hidden = true; startAudio(); lock(); }
@@ -86,8 +85,10 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
-  const n = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code];
-  if (n !== undefined) { const id = Object.keys(CHARACTERS)[n]; if (id !== player.id) { choose(id); puff(player.pos, 20, 2.4); } }
+  if (e.code === 'Space') player.setJump(true, e.timeStamp / 1000);
+  const id = { Digit1: 'kobylka', Digit2: 'vcela' }[e.code];
+  if (id && id !== player.id) { choose(id); puff(player.pos, 20, 2.4); }
+  if (e.code === 'KeyH') $('#hints').classList.toggle('expanded');
   if (e.code === 'KeyM') $('#bigmap').hidden = !$('#bigmap').hidden;
   if (e.code === 'KeyN') hud.toast(toggleMute() ? 'Zvuk vypnutý' : 'Zvuk zapnutý', '', 1.2);
   if (e.code === 'KeyR') {
@@ -96,10 +97,27 @@ addEventListener('keydown', (e) => {
     player.respawn(best.x, best.z);
   }
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); mouseJump = false; });
-canvas.addEventListener('mousedown', (e) => { if (!playing) return; if (document.pointerLockElement !== canvas) lock(); else if (e.button === 0) mouseJump = true; });
-addEventListener('mouseup', () => { mouseJump = false; });
+addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'Space' && !mouseJump) player.setJump(false, e.timeStamp / 1000);
+});
+addEventListener('blur', () => {
+  keys.clear(); mouseJump = false;
+  player.held = false; player.charge = 0; player.sinceRelease = 9;
+});
+canvas.addEventListener('mousedown', (e) => {
+  if (!playing) return;
+  if (document.pointerLockElement !== canvas) lock();
+  else if (e.button === 0) {
+    mouseJump = true;
+    player.setJump(true, e.timeStamp / 1000);
+  }
+});
+addEventListener('mouseup', (e) => {
+  if (!mouseJump || e.button !== 0) return;
+  mouseJump = false;
+  if (!keys.has('Space')) player.setJump(false, e.timeStamp / 1000);
+});
 addEventListener('mousemove', (e) => {
   if (!playing || (document.pointerLockElement !== canvas && !e.buttons)) return;
   cam.yaw -= e.movementX * 0.0024; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.5, 1.2); cam.idle = 0;
@@ -109,11 +127,11 @@ document.addEventListener('visibilitychange', () => { paused = document.hidden; 
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 function updateCamera(dt, t) {
   if (!playing) { // představení postavy v menu
-    const a = -Math.PI / 2 + 0.75 + Math.sin(t * 0.25) * 0.35;
-    look.copy(player.pos); look.y += 1.25;
-    camera.position.set(look.x + Math.sin(a) * 4.2, look.y + 0.35, look.z + Math.cos(a) * 4.2);
+    const a = Math.PI / 2 - 0.48 + Math.sin(t * 0.15) * 0.095;
+    look.copy(player.pos); look.y += 1.52;
+    camera.position.set(look.x + Math.sin(a) * 4.2, look.y + 0.68, look.z + Math.cos(a) * 4.2);
     camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 0.5);
-    camera.fov = 50; camera.setViewOffset(innerWidth, innerHeight, -innerWidth * (innerWidth > 900 ? 0.2 : 0), 0, innerWidth, innerHeight);
+    camera.fov = 50; camera.setViewOffset(innerWidth, innerHeight, -innerWidth * (innerWidth > 640 ? 0.19 : 0), 0, innerWidth, innerHeight);
     camera.lookAt(look); camera.updateProjectionMatrix(); return;
   }
   if (camera.view?.enabled) camera.clearViewOffset();
@@ -123,14 +141,18 @@ function updateCamera(dt, t) {
     if (Math.abs(diff) < 2.4) cam.yaw += diff * (1 - Math.exp(-1.5 * dt));
   }
   cam.target.x = damp(cam.target.x, player.pos.x, 18, dt); cam.target.z = damp(cam.target.z, player.pos.z, 18, dt); cam.target.y = damp(cam.target.y, player.pos.y, 9, dt);
-  look.copy(cam.target); look.y += 1.75;
+  look.copy(cam.target); look.y += 1.65;
+  // Kamera přes rameno, při sprintu se vrací blíž k ose pohybu.
+  const shoulder = clamp(camera.aspect - 0.7) * (0.95 - clamp(player.speed / 18) * 0.65);
+  look.x -= Math.cos(cam.yaw) * shoulder;
+  look.z += Math.sin(cam.yaw) * shoulder;
   const d = cam.dist + player.speed * 0.07, cp = Math.cos(cam.pitch);
   want.set(look.x - Math.sin(cam.yaw) * cp * d, look.y + Math.sin(cam.pitch) * d, look.z - Math.cos(cam.yaw) * cp * d);
   want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.45);
   shake = Math.max(0, shake - dt);
   camera.position.copy(want).add({ x: (Math.random() - 0.5) * shake * 0.5, y: (Math.random() - 0.5) * shake * 0.5, z: 0 });
   camera.lookAt(look);
-  camera.fov = damp(camera.fov, 60 + clamp((player.speed - 7) / 18) * 17, 4, dt); camera.updateProjectionMatrix();
+  camera.fov = damp(camera.fov, 54 + clamp(player.speed / 22) * 17, 4, dt); camera.updateProjectionMatrix();
 }
 
 const input = { x: 0, z: 0, sprint: false, jump: false };
@@ -139,6 +161,7 @@ function readInput() {
   const f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), r = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'), l = Math.hypot(f, r) || 1;
   const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
   input.x = (s * f - c * r) / l; input.z = (c * f + s * r) / l;
+  input.now = performance.now() / 1000;
   input.sprint = has('ShiftLeft', 'ShiftRight'); input.jump = has('Space') || mouseJump;
 }
 

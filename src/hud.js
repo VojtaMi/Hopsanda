@@ -32,8 +32,8 @@ export class Hud {
   character(id) {
     const c = CHARACTERS[id];
     document.documentElement.style.setProperty('--accent', c.color);
-    $('#who').textContent = c.name; $('#airhint').textContent = c.air;
-    $('#jumphint').textContent = c.vehicle === 'boty' ? 'Drž a pusť: odraz' : 'Přeskok';
+    $('#who').textContent = c.name;
+    $('#jumphint').textContent = c.vehicle === 'boty' ? 'Drž a pusť' : 'Přeskok';
     $('#spring').style.visibility = c.vehicle === 'boty' ? 'visible' : 'hidden';
     document.querySelectorAll('[data-char]').forEach((e) => e.classList.toggle('on', e.dataset.char === id));
   }
@@ -45,6 +45,13 @@ export class Hud {
   draw(player, camYaw, markers, dt) {
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) $('#toast').className = '';
     $('#energy i').style.width = `${player.energy}%`; $('#spring i').style.width = `${(player.held && player.grounded ? player.charge : 0) * 100}%`;
+    if (player.def.vehicle === 'boty') {
+      const action = player.grounded
+        ? (player.held ? 'Pusť pro odraz' : 'Drž pro odraz')
+        : 'Drž pro plachtění';
+      const hint = $('#jumphint');
+      if (hint.textContent !== action) hint.textContent = action;
+    }
     $('#speed').textContent = Math.round(player.speed * 3.6);
     this.drawMap(this.mini, 190, 0.85, player, markers, true);
     if (!$('#bigmap').hidden) this.drawMap(this.big, 700, 1.4, player, markers, false);

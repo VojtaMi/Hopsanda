@@ -53,7 +53,7 @@ export class Missions {
     if (!this.all && this.done.every(Boolean)) { this.all = true; setTimeout(() => this.hud.toast('Všechno hotovo!', 'Zkus to s jinou postavou', 6), 4800); }
     this.hud.missions([
       { text: this.done[0] ? 'Zásilka je v městečku' : 'Doruč zásilku na náměstí', done: this.done[0], dist: dist(this.drop) },
-      { text: this.done[1] ? 'Vyhlídka nalezena' : 'Vyskoč na rozhlednu s výhledem na Ještěd', done: this.done[1], dist: dist(this.view) },
+      { text: this.done[1] ? 'Vyhlídka nalezena' : 'Najdi vyhlídku na Ještěd', done: this.done[1], dist: dist(this.view) },
       { text: `Nasbírej materiál (${this.count}/5)`, done: this.done[2] },
     ]);
   }

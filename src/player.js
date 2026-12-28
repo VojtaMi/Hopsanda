@@ -4,10 +4,11 @@ import { groundAt, collide } from './solids.js';
 import { heightAt, pathDist, START, HALF } from './terrain.js';
 import { CHARACTERS, createCharacter } from './characters.js';
 
-const GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
+const TAP = 0.15, GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
 
 export class Player {
-  constructor(scene, events) {
+  constructor(scene, events, { advancedJumps = false } = {}) {
+    this.advancedJumps = advancedJumps;
     this.scene = scene; this.events = events;
     this.pos = new THREE.Vector3(START.x, heightAt(START.x, START.z), START.z);
     this.vel = new THREE.Vector3();
@@ -19,25 +20,52 @@ export class Player {
   }
   resetMotion() {
     this.vel.set(0, 0, 0);
-    Object.assign(this, { grounded: true, charge: 0, held: false, sinceLand: 9, sinceRelease: 9, airTime: 0, combo: 0, boost: 0, impact: 0, turn: 0, gliding: false, diving: false });
+    Object.assign(this, { grounded: true, charge: 0, held: false, pressTime: 0, landingSpeed: 0, sinceLand: 9, sinceRelease: 9, airTime: 0, combo: 0, boost: 0, impact: 0, turn: 0, gliding: false, diving: false });
   }
   setCharacter(id) {
     if (this.model) this.scene.remove(this.model.root);
     this.id = id; this.def = CHARACTERS[id];
     this.model = this.models[id] ??= createCharacter(id);
     this.scene.add(this.model.root);
+    this.held = false; this.sinceRelease = this.sinceLand = 9;
     this.charge = 0; this.gliding = this.diving = false;
   }
   respawn(x, z) { this.pos.set(x, groundAt(x, z), z); this.resetMotion(); }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
 
-  jump(perfect, charge) {
+  // Události tlačítka zpracujeme i při stisku a puštění mezi dvěma snímky.
+  setJump(held, now = this.time) {
+    if (held === this.held) return;
+    this.held = held;
+    if (held) {
+      this.pressTime = now;
+      this.sinceRelease = 9;
+      if (this.grounded && this.id === 'vcela') this.jump(false, 1);
+      return;
+    }
+    if (this.id !== 'kobylka') return;
+    if (this.grounded) {
+      this.jump(this.advancedJumps && this.sinceLand < PERFECT_AFTER && this.airTime > 0.35, this.charge, this.sinceLand / PERFECT_AFTER);
+      return;
+    }
+    this.gliding = false;
+    if (!this.advancedJumps) return;
+    this.sinceRelease = 0;
+    if (!this.diving && now <= this.pressTime + TAP) {
+      this.diving = true;
+      this.vel.y = Math.min(this.vel.y, -17);
+    }
+  }
+
+  jump(perfect, charge, timingError = 0) {
     const d = this.def;
     let v = lerp(d.jumpMin, d.jumpMax, charge);
     if (perfect) {
       this.combo = Math.min(5, this.combo + 1);
       this.boost = Math.min(9, this.boost + 2);
-      v = d.jumpMax * (1 + 0.055 * this.combo);
+      // Čím blíž dotyku se zemí, tím víc energie pružiny vrátí.
+      const rebound = clamp(this.landingSpeed / 40) * (1 - clamp(timingError));
+      v = d.jumpMax * (1 + 0.055 * this.combo + 0.28 * rebound);
       this.energy = Math.min(100, this.energy + 12);
     } else this.combo = 0;
     this.vel.y = v; this.grounded = false; this.airTime = 0; this.charge = 0; this.sinceRelease = 9;
@@ -47,9 +75,8 @@ export class Player {
   /** input: { x, z (směr ve světě, délka 0–1), sprint, jump } */
   update(input, dt) {
     const d = this.def, p = this.pos, v = this.vel, wheel = d.vehicle === 'jednokolka';
+    this.setJump(input.jump, input.now);
     this.time += dt;
-    const pressed = input.jump && !this.held, released = !input.jump && this.held;
-    this.held = input.jump;
     this.sinceLand += dt; this.sinceRelease += dt;
     this.impact = Math.max(0, this.impact - dt * 4);
 
@@ -84,23 +111,20 @@ export class Player {
     } else this.turn = damp(this.turn, 0, 7, dt);
 
     // --- odraz ---
-    if (released) this.sinceRelease = 0;
     if (this.grounded) {
       if (this.sinceLand > 0.6 && !this.held) this.combo = 0;
-      if (wheel) { if (pressed) this.jump(false, 1); }
-      else if (released) this.jump(this.sinceLand < PERFECT_AFTER && this.airTime > 0.35, this.charge);
-      else if (this.held) this.charge = Math.min(1, this.charge + dt / 0.55);
+      if (!wheel && this.held) this.charge = Math.min(1, this.charge + dt / 0.55);
     }
 
     // --- svislý pohyb ---
-    this.gliding = this.diving = false;
+    this.gliding = false;
     if (!this.grounded) {
       this.airTime += dt;
       v.y -= GRAVITY * dt;
-      if (this.held && this.id === 'kobylka' && v.y < 0 && this.energy > 0 && this.airTime > 0.2) {
+      if (this.diving) v.y -= 48 * dt;
+      else if (this.held && (!this.advancedJumps || (input.now ?? this.time) > this.pressTime + TAP) && this.id === 'kobylka' && v.y < 0 && this.energy > 0 && this.airTime > 0.2) {
         this.gliding = true; this.energy -= 15 * dt; v.y = Math.max(v.y, damp(v.y, -2.6, 9, dt));
       }
-      if (this.held && this.id === 'tesarik' && v.y < 6 && this.airTime > 0.2) { this.diving = true; v.y -= 48 * dt; }
       v.y = Math.max(v.y, -48);
     }
     const prevY = p.y;
@@ -109,7 +133,7 @@ export class Player {
 
     const hit = collide(p, 0.36);
     if (hit) {
-      if (hit.barricade && this.id === 'tesarik' && (sp > 10 || this.diving)) this.events.smash(hit);
+      if (hit.barricade && this.diving) this.events.smash(hit);
       else {
         const nx = p.x - hit.x, nz = p.z - hit.z, l = Math.hypot(nx, nz) || 1, dot = (v.x * nx + v.z * nz) / l;
         if (hit.r && dot < 0) { v.x -= (dot * nx) / l; v.z -= (dot * nz) / l; }
@@ -129,10 +153,12 @@ export class Player {
       if (p.y <= g && v.y <= 0) {
         const force = -v.y, dive = this.diving;
         p.y = g; v.y = 0; this.climb = 0; this.grounded = true; this.sinceLand = 0;
+        this.landingSpeed = force;
         this.impact = clamp(force / 24);
+        this.diving = this.gliding = false;
         this.events.land(force, dive);
-        if (!wheel) {
-          if (this.sinceRelease < PERFECT_BEFORE && this.airTime > 0.35) this.jump(true, 1);
+        if (!wheel && this.advancedJumps) {
+          if (this.sinceRelease < PERFECT_BEFORE && this.airTime > 0.35) this.jump(true, 1, this.sinceRelease / PERFECT_BEFORE);
           else if (this.held) this.charge = clamp(force / 26, 0.15, 0.8);
         }
       }

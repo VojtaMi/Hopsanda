@@ -146,17 +146,33 @@ export function createBuildings(scene) {
   }
 
   // --- rozcestník s červenou značkou ---
+  const labels = ['Rozhledna', 'Náměstí', 'Hrad'].map((name) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffe4ad'; ctx.font = 'bold 76px serif'; ctx.textAlign = 'center';
+    ctx.fillText(name, 256, 89);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+  });
+  const plank = new THREE.PlaneGeometry(1.62, 0.41);
   const sign = (x, z, rot) => {
-    const y = heightAt(x, z), W = 0x6e4c31;
-    b.at(x, y, z, rot).add(cyl(0.13, 0.17, 4, 8), 0x5a3d28, 0, 1.8, 0);
+    const y = heightAt(x, z);
+    b.at(x, y, z, rot).add(cyl(0.13, 0.17, 3.2, 8), 0x5a3d28, 0, 1.4, 0);
     [0x7b5638, 0x70502f, 0x7b5638].forEach((c, i) => {
       const s = new THREE.Shape([[-1, -0.24], [0.7, -0.24], [1, 0], [0.7, 0.24], [-1, 0.24]].map((p) => new THREE.Vector2(...p)));
-      b.add(new THREE.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: false }), c, i === 1 ? -0.15 : 0.1, 3.4 - i * 0.62, 0.14, 0, i === 1 ? Math.PI : 0, 0);
+      b.add(new THREE.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: false }), c, i ? -0.15 : 0.1, 2.68 - i * 0.62, 0.14, 0, i ? Math.PI : 0, 0);
+      const label = new THREE.Mesh(plank, labels[i]);
+      const depth = i ? 0.15 : 0.24;
+      label.rotation.y = rot;
+      label.position.set(x + Math.sin(rot)*depth, y + 2.68 - i*0.62, z + Math.cos(rot)*depth);
+      scene.add(label);
     });
-    b.box(0.32, 0.36, 0.04, 0xf2efe6, 0, 1.55, 0.17).box(0.33, 0.12, 0.05, 0xc62f2b, 0, 1.55, 0.175);
-    addSolid({ x, z, r: 0.2, top: y + 3.6, noStand: true });
+    b.box(0.32, 0.36, 0.04, 0xf2efe6, 0, 0.84, 0.17).box(0.33, 0.12, 0.05, 0xc62f2b, 0, 0.84, 0.175);
+    addSolid({ x, z, r: 0.2, top: y + 3, noStand: true });
   };
-  sign(START.x - 9, START.z - 3.6, Math.PI / 2 + 0.3);
+  sign(START.x - 6, START.z - 6.7, Math.PI / 2 - 0.22);
   sign(168, 23, Math.PI / 2);
   sign(-112, 56, Math.PI / 2);
 
@@ -165,7 +181,7 @@ export function createBuildings(scene) {
   gm.castShadow = false;
   scene.add(gm);
 
-  // --- klády, které prorazí jen tesařík ---
+  // --- klády, které Kobylka prorazí prudkým dopadem ---
   const logs = new Builder();
   for (let i = 0; i < 3; i++) logs.add(cyl(0.34, 0.34, 5, 9), 0x7a5637, 0, 0.35 + i * 0.6, (i % 2) * 0.12, 0, 0, Math.PI / 2);
   for (const s of [-1, 1]) logs.box(0.22, 2.3, 0.22, 0x5a3d28, s * 2, 1.1, 0.42).box(0.22, 2.3, 0.22, 0x5a3d28, s * 2, 1.1, -0.42);

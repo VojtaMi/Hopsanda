@@ -5,7 +5,7 @@ import { clamp, damp, lerp } from './utils.js';
 
 export const CHARACTERS = {
   kobylka: {
-    name: 'Kobylka', vehicle: 'boty', perk: 'Nejvyšší skok a plachtění', air: 'Drž ve vzduchu: plachtění',
+    name: 'Kobylka', vehicle: 'boty', perk: 'Vysoký skok a plachtění', air: 'Drž ve vzduchu: plachtění',
     color: '#9fd63f', speed: 9.5, sprint: 14, accel: 5, jumpMin: 8, jumpMax: 17,
   },
   vcela: {
@@ -101,9 +101,10 @@ export function createCharacter(id) {
       spring = new THREE.Group(); knee.add(spring);
       const bow = [V(0, 0.02, -0.07), V(0, -0.14, -0.23), V(0, -0.4, -0.33), V(0, -0.68, -0.25), V(0, -0.92, 0)];
       const edge = green ? trim : dark;
-      const main = mesh(tube(bow, 0.02, 26), edge, 0, 0, 0, 1.5, 1, 1);
+      const main = mesh(tube(bow, 0.024, 26), dark, 0, 0, 0, 1.5, 1, 1);
+      if (green) spring.add(mesh(tube([V(0,-0.28,-0.338), V(0,-0.4,-0.35), V(0,-0.52,-0.331)], 0.014), new THREE.MeshBasicMaterial({ color: 0xc3ff50 })));
       spring.add(main, mesh(tube(bow.map((p) => V(p.x, p.y, p.z + 0.03)), 0.017, 26), dark, 0, 0, 0, 1.3, 1, 1));
-      spring.add(mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.04, 14), dark, 0, -0.95, 0.005));
+      spring.add(mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.055, 14), dark, 0, -0.95, 0.005));
       spring.add(mesh(tube([V(0, -0.54, 0.2), V(0, -0.68, 0.17), V(0, -0.76, 0.02), V(0, -0.9, -0.01)], 0.015), edge));
       const toe = mesh(new THREE.ConeGeometry(0.06, 0.24, 5), green ? armor : dark, 0, -0.42, 0.24, 0.8, 1, 0.55); toe.rotation.x = 0.35; spring.add(toe);
       knee.add(mesh(new THREE.TorusGeometry(0.068, 0.014, 6, 16), dark, 0, -0.03, 0).rotateX(Math.PI / 2));
@@ -115,13 +116,17 @@ export function createCharacter(id) {
   const wings = []; let cape = null, uni = null;
   if (green) {
     const wm = new THREE.MeshStandardMaterial({ color: 0xc6e36a, transparent: true, opacity: 0.5, side: THREE.DoubleSide, roughness: 0.25, emissive: 0x6c8a1c, emissiveIntensity: 0.35, depthWrite: false });
-    const vein = std(0x38501a, 0.2, 0.5);
+    const vein = std(0x97a53d, 0.4, 0.5, { emissive: 0x735815, emissiveIntensity: 0.55 });
     for (const s of [-1, 1]) for (const k of [0, 1]) {
       const L = k ? 0.78 : 1.02, w = k ? 0.12 : 0.14, sh = new THREE.Shape();
       sh.moveTo(0, 0); sh.bezierCurveTo(w, -L * 0.25, w * 1.5, -L * 0.75, 0.02, -L); sh.bezierCurveTo(-w * 0.9, -L * 0.8, -w * 0.5, -L * 0.3, 0, 0);
       const g = new THREE.Group(); g.position.set(s * 0.06, 0.52, -0.15);
       const wing = new THREE.Mesh(new THREE.ShapeGeometry(sh, 16), wm); wing.scale.x = s; wing.castShadow = true; g.add(wing);
       for (const e of [-0.4, 0.15, 0.75]) g.add(mesh(tube([V(0, 0, 0), V(s * w * e, -L * 0.4, 0), V(s * w * e * 1.1, -L * 0.75, 0), V(0.02 * s, -L * 0.97, 0)], 0.0045, 12), vein));
+      for (let j = 1; j <= 4; j++) {
+        const y = -L * (0.19 + j * 0.125);
+        g.add(mesh(tube([V(-s*w*0.36, y, 0), V(s*w*0.15, y-0.045, 0), V(s*w*0.76, y-0.12, 0)], 0.002, 4), vein));
+      }
       torso.add(g); wings.push({ g, s, k });
     }
     const bag = new THREE.Group(); bag.position.set(-0.2, -0.05, -0.03); hips.add(bag);
