@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, pathDist, forestAt, coniferAt, TOWN, CASTLE, VIADUCT } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, TOWN, CASTLE, VIADUCT } from './terrain.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
@@ -331,6 +331,39 @@ function placeMushrooms(groups) {
   return items;
 }
 
+/** Spadlé větve: [plný tvar, zjednodušený tvar]. Leží podél osy z. */
+function twigModels() {
+  // větev z bodu (x, z) směrem turn, volný konec mírně nadzvednutý
+  const stick = (b, x, z, turn, length, r, color, lift = 0.08) => b.add(new THREE.CylinderGeometry(r * 0.35, r, length, 5, 1).translate(0, length / 2, 0).rotateX(Math.PI / 2 - lift).rotateY(turn), color, x, r * 0.8, z);
+  const forked = new Builder();
+  stick(forked, 0, -0.9, 0, 1.8, 0.05, BARK, 0.03);
+  stick(forked, 0, -0.2, 0.65, 0.8, 0.032, BARK_DARK, 0.2); stick(forked, 0, 0.15, -0.7, 0.65, 0.028, BARK, 0.25); stick(forked, 0.3, 0.2, 0.1, 0.4, 0.018, BARK_DARK, 0.3);
+  const crooked = new Builder();
+  stick(crooked, 0, -0.7, 0.18, 0.85, 0.045, 0x6d5f50, 0.02); stick(crooked, 0.15, 0.1, -0.35, 0.8, 0.034, 0x6d5f50, 0.05); stick(crooked, 0.1, 0, 0.95, 0.5, 0.022, BARK, 0.35);
+  const sprig = new Builder(); // smrková větvička s jehličím
+  stick(sprig, 0, -0.55, 0, 1.15, 0.026, BARK_DARK, 0.03);
+  for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {
+    sprig.add(new THREE.ConeGeometry(0.075 - i * 0.008, 0.5 - i * 0.07, 4).scale(1, 1, 0.45).translate(0, 0.2, 0).rotateX(Math.PI / 2).rotateY(side * 0.85), i % 2 ? 0x55703a : 0x456030, side * 0.03, 0.045, -0.3 + i * 0.22);
+  }
+  const far = (length, r, color) => new Builder().add(new THREE.CylinderGeometry(r * 0.5, r, length, 3, 1, true).rotateX(Math.PI / 2), color, 0, r, 0).geometry();
+  return [[forked.geometry(), far(1.8, 0.055, BARK)], [crooked.geometry(), far(1.5, 0.05, 0x6d5f50)], [sprig.geometry(), far(1.1, 0.13, 0x4b6533)]];
+}
+/** Větve leží pod stromy v horách za startem, srovnané se svahem. Smrkové jen pod smrky. */
+function placeTwigs(groups) {
+  const rand = rng(389), items = [], q = new THREE.Quaternion(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), at = new THREE.Vector3(), size = new THREE.Vector3();
+  for (const type of ['spruce', 'leafy', 'snag']) for (const { elements: m } of groups[type]) {
+    if (m[12] < START.x || rand() > (type === 'snag' ? 0.9 : 0.4)) continue;
+    for (let i = rand() < 0.35 ? 2 : 1; i > 0; i--) {
+      const a = rand() * 6.28, d = 1.4 + rand() * 2.8, x = m[12] + Math.sin(a) * d, z = m[14] + Math.cos(a) * d;
+      if (pathDist(x, z) < 3.5 || forestAt(x, z) < 0.4) continue;
+      const kind = type === 'spruce' && rand() < 0.6 ? 2 : rand() < 0.55 ? 0 : 1;
+      q.setFromUnitVectors(up, normalAt(x, z, n)).multiply(turn.setFromAxisAngle(up, rand() * 6.28));
+      items.push([kind, new THREE.Matrix4().compose(at.set(x, heightAt(x, z), z), q, size.setScalar(0.7 + rand() * 0.7))]);
+    }
+  }
+  return items;
+}
+
 /** Mrtvé dřevo v lese, stranou od cest a stromů. Padlé kmeny a soušky jen v horách za startem, pařezy všude. */
 function deadWood(groups, free) {
   const rand = rng(911), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -423,6 +456,8 @@ export function createVegetation(scene, dataTex, uTime) {
   deadWood(groups, free);
   const mushroomItems = placeMushrooms(groups);
   const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
+  const twigItems = placeTwigs(groups);
+  const twigs = scatter(scene, twigModels(), twigItems, uTime, { swap: 24, fade: [45, 70], sway: false });
   const rockB = new Builder().add(jitter(new THREE.IcosahedronGeometry(1, 1), 0.7, 3), 0x8b8078);
   const geos = { spruce: spruce(), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6), log: fallenLog(), stump: stump(), snag: snag() };
   const updateTrees = vegetationBatches(scene, groups, geos, distantModels(), stone, foliage);
@@ -521,6 +556,7 @@ export function createVegetation(scene, dataTex, uTime) {
     grass.cull(frustum);
     flowers.update(camera);
     mushrooms.update(camera);
+    twigs.update(camera);
   }
-  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, update };
+  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, twigs: twigItems, update };
 }
