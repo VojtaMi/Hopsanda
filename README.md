@@ -1,0 +1,55 @@
+# Hopsanda
+
+3D hra do prohlížeče o skákacích botách a elektrické jednokolce v české krajině. Hraješ za kurýra inspirovaného hmyzem a vezeš zásilku na náměstí pod hradem. Krajina vychází z Jizerských hor: jsou v ní lesy, louky, viadukt, městečko, hrad a vyhlídka na Ještěd.
+
+Hra je hratelný prototyp a dál se vyvíjí.
+
+## Postavy
+
+- **Kobylka** má skákací boty. Vysoko skáče a umí plachtit.
+- **Včela** jezdí na elektrické jednokolce. Je nejrychlejší a na cestě se dobíjí.
+
+## Co dělat
+
+- doručit zásilku na náměstí
+- najít vyhlídku na Ještěd
+- nasbírat pět kusů materiálu pro dílnu
+
+Nebo se jen tak projíždět a skákat po krajině.
+
+## Spuštění
+
+Potřebuješ [Node.js](https://nodejs.org/) 22.12 nebo novější.
+
+```sh
+npm install
+npm run dev
+```
+
+Pak otevři v prohlížeči adresu, kterou příkaz vypíše.
+
+## Ovládání
+
+| Klávesa | Akce |
+| --- | --- |
+| W A S D nebo šipky | Pohyb |
+| Myš | Kamera |
+| Mezerník nebo levé tlačítko myši | Skok, Kobylka podržením ve vzduchu plachtí |
+| Shift | Sprint |
+| 1, 2 | Výběr postavy |
+| M | Mapa a teleport |
+| R | Zpět na cestu |
+| H | Nápověda |
+| N | Zvuk |
+| G | Režim grafiky |
+| P | Výkon a FPS |
+| Esc | Hlavní menu |
+
+## Vývoj
+
+Hra je napsaná v JavaScriptu s knihovnou [Three.js](https://threejs.org/) a sestavuje se pomocí [Vite](https://vite.dev/).
+
+```sh
+node --test      # testy
+npm run build    # produkční sestavení do složky dist
+```
