@@ -6,6 +6,7 @@ import { createTerrain, heightAt, pathPoints, forestAt, TOWN } from './terrain.j
 import { createVegetation } from './vegetation.js';
 import { createBuildings } from './buildings.js';
 import { createTrails } from './trails.js';
+import { createRuin } from './ruin.js';
 import { Player } from './player.js';
 import { Hud } from './hud.js';
 import { Missions } from './missions.js';
@@ -56,6 +57,7 @@ const { dataTex } = createTerrain(scene);
 const veg = createVegetation(scene, dataTex, uTime);
 const barricades = createBuildings(scene);
 createTrails(scene, veg);
+createRuin(scene);
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };

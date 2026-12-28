@@ -32,6 +32,12 @@ export class Hud {
     g.fillStyle = '#c98f4e'; const [lx, ly] = P(LOOKOUT.x, LOOKOUT.z); g.beginPath(); g.moveTo(lx, ly - 8); g.lineTo(lx + 6, ly + 5); g.lineTo(lx - 6, ly + 5); g.fill();
     return c;
   }
+  /** Objevená pěšina se na mapě ukáže tečkovaně. */
+  drawFootpath(pts) {
+    const g = this.map.getContext('2d'), P = (v) => ((v + HALF) / (2 * HALF)) * MAP;
+    g.save(); g.setLineDash([2, 3]); g.strokeStyle = '#f0dfb8'; g.lineWidth = 1.2;
+    g.beginPath(); pts.forEach((p) => g.lineTo(P(p.x), P(p.z))); g.stroke(); g.restore();
+  }
   character(id) {
     const c = CHARACTERS[id];
     document.documentElement.style.setProperty('--accent', c.color);

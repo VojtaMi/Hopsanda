@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, TOWN, CASTLE, VIADUCT } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, TOWN, CASTLE, RUIN, VIADUCT } from './terrain.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
@@ -452,7 +452,7 @@ export function createVegetation(scene, dataTex, uTime) {
     groups[type].push(m);
   };
   const free = (x, z, d) => pathDist(x, z) > d && Math.abs(x - VIADUCT.x) > 7 &&
-    Math.hypot(x - TOWN.x, z - TOWN.z) > 92 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 46;
+    Math.hypot(x - RUIN.x, z - RUIN.z) > 17 && Math.hypot(x - TOWN.x, z - TOWN.z) > 92 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 46;
 
   for (let gx = -HALF + 8; gx < HALF - 8; gx += 8.4) for (let gz = -HALF + 8; gz < HALF - 8; gz += 8.4) {
     const x = gx + (rand() - 0.5) * 7, z = gz + (rand() - 0.5) * 7, f = forestAt(x, z);

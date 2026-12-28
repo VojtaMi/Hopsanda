@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { TRAILS, forestAt, heightAt, pathDist, pathPoints } from '../src/terrain.js';
+import { PathFinder } from '../src/missions.js';
+import { FOOTPATHS, TRAILS, forestAt, heightAt, pathDist, pathPoints } from '../src/terrain.js';
 import { POSTS, blazes, directions } from '../src/trails.js';
 import { Player } from '../src/player.js';
 
@@ -51,4 +52,24 @@ test('Značky lemují každou trasu a nestojí v cestě', () => {
   const marks = blazes([]);
   for (const { id } of TRAILS) assert.ok(marks.filter((m) => m.id === id).length > 15, id);
   for (const m of marks) assert.ok(pathDist(m.x, m.z) > 1.5 && Number.isFinite(forestAt(m.x, m.z)));
+});
+
+test('Pěšina se objeví až po projití většiny délky a jen jednou', () => {
+  const finder = new PathFinder(FOOTPATHS), pts = FOOTPATHS[1], half = Math.floor(pts.length / 2);
+  for (const p of pts.slice(0, half)) assert.equal(finder.visit(p.x, p.z), null);
+  assert.equal(pts.slice(half).filter((p) => finder.visit(p.x, p.z) === pts).length, 1);
+});
+
+for (const id of ['kobylka', 'vcela']) test(`Neoficiální pěšiny projde ${id}`, () => {
+  for (const pts of FOOTPATHS) {
+    const player = new Player(new Scene(), { jump() {}, land() {}, step() {} });
+    player.setCharacter(id); player.respawn(pts[0].x, pts[0].z);
+    let i = 1;
+    for (let t = 0; i < pts.length && t < 200; t += 0.02) {
+      const dx = pts[i].x - player.pos.x, dz = pts[i].z - player.pos.z, d = Math.hypot(dx, dz);
+      if (d < 2.5) { i++; continue; }
+      player.update({ x: dx / d, z: dz / d }, 0.02);
+    }
+    assert.equal(i, pts.length);
+  }
 });

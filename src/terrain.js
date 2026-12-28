@@ -3,6 +3,8 @@ import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 
 export const HALF = 500, N = 400, CELL = (HALF * 2) / N;
 export const START = { x: 262, z: 32 }, TOWN = { x: -170, z: 60 }, CASTLE = { x: -340, z: -70 }, LOOKOUT = { x: 215, z: -235 };
+/** Zřícenina na kopci u žluté trasy. Plocha pod ní je srovnaná, okno věže míří na hrad. */
+export const RUIN = { x: 288, z: 316, y: 83.4, rot: -0.55 };
 export const VIADUCT = { x: -30, z0: -272, z1: 160, y: 30 };
 
 const TOWN_Y = 9, CASTLE_Y = 66;
@@ -33,6 +35,14 @@ const newPaths = Object.entries(NEW_PATHS).map(([id, p]) => {
 });
 export const pathPoints = [...oldPaths, ...newPaths.map(([, pts]) => pts)];
 const added = Object.fromEntries(newPaths);
+/** Neoficiální pěšiny: jen vyšlapané, terén se kvůli nim neupravuje. R na ně nevrací a na mapě jsou až po projití. */
+export const FOOTPATHS = [
+  [[299, 299], [299, 306], [297, 314]],
+  [[268, 88], [281, 122], [287, 158], [302, 196], [299, 238], [306, 270], [303, 298]],
+  [[222, -227], [236, -190], [246, -146], [262, -98], [258, -52], [270, -10], [264, 30]],
+  [[-41, -300], [-44, -242], [-40, -186], [-45, -128], [-41, -66], [-46, -8], [-42, 40], [-45, 70]],
+  [[403, -168], [424, -158], [441, -132], [438, -102], [418, -84], [384, -79]],
+].map((p) => { const c = curve(p, 'centripetal'); return c.getSpacedPoints(Math.round(c.getLength() / 3)); });
 /** Značené trasy, u každé úseky cest, kudy vede. */
 export const TRAILS = [
   { id: 'cervena', color: 0xd22b24, parts: [oldPaths[0], oldPaths[1]] },
@@ -51,6 +61,7 @@ export function rawHeight(x, z) {
   h += smooth(430, 1500, r) * (fbm(x / 520 + 9, z / 520 + 3, 4) * 300 - 60);
   h += 330 * Math.exp(-Math.hypot(x - 90, z + 1350) / 330); // Ještěd na obzoru
   h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
+  h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
   const dc = Math.hypot(x - CASTLE.x, z - CASTLE.z);
   h = lerp(h, CASTLE_Y, smooth(125, 30, dc));
   h = flat(h, x, z, { x: VIADUCT.x, z: VIADUCT.z0 - 6 }, VIADUCT.y, 12, 60);
@@ -130,6 +141,19 @@ function follow(pts, max) {
   }
 }
 
+for (const pts of FOOTPATHS) for (let k = 1; k < pts.length; k++) {
+  const a = pts[k - 1], b = pts[k], n = 3;
+  for (let s = 0; s < n; s++) {
+    // šířka kolísá, místy pěšina skoro mizí
+    const x = lerp(a.x, b.x, s / n), z = lerp(a.z, b.z, s / n), wear = 0.55 + noise(x / 7 + 60, z / 7) * 1.1;
+    const ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
+    for (let j = cj - 3; j <= cj + 3; j++) for (let i = ci - 3; i <= ci + 3; i++) {
+      const d = Math.hypot(i * CELL - HALF - x, j * CELL - HALF - z) + wear, o = j * W + i;
+      if (d < PD[o]) PD[o] = d;
+    }
+  }
+}
+
 function sampleGrid(grid, x, z) {
   const gx = clamp((x + HALF) / CELL, 0, N - 0.001), gz = clamp((z + HALF) / CELL, 0, N - 0.001);
   const i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j, o = j * W + i;
@@ -162,6 +186,7 @@ export function forestAt(x, z) {
   f = Math.max(f, smooth(0.54, 0.62, fbm(x / 95 + 3, z / 95 + 71, 3)));
   f *= smooth(100, 135, townDist(x, z)) * smooth(48, 75, Math.hypot(x - CASTLE.x, z - CASTLE.z));
   f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
+  f *= smooth(19, 31, Math.hypot(x - RUIN.x, z - RUIN.z));
   // průhled z výchozího místa na městečko a hrad
   const dx = START.x - x, dz = z - START.z;
   if (dx > 0 && dx < 230) f *= smooth(0, 14, Math.max(dz - 7 - dx * 0.3, -dz - 9 - dx * 0.5));

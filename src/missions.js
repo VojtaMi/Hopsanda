@@ -1,14 +1,29 @@
 import * as THREE from 'three';
-import { TOWN, LOOKOUT, CASTLE, VIADUCT, START } from './terrain.js';
+import { TOWN, LOOKOUT, CASTLE, VIADUCT, START, RUIN, FOOTPATHS } from './terrain.js';
 import { groundAt } from './solids.js';
 import { sfx } from './audio.js';
 
 const ACCENT = '#ffcf5a';
+/** Které body pěšiny už hráč prošel. Objevená je, když projde většinu. */
+export class PathFinder {
+  constructor(paths) { this.paths = paths.map((pts) => ({ pts, seen: new Set(), found: false })); }
+  /** Vrátí body pěšiny, kterou hráč právě objevil, jinak null. */
+  visit(x, z) {
+    for (const path of this.paths) {
+      if (path.found) continue;
+      path.pts.forEach((p, i) => { if (Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5) path.seen.add(i); });
+      if (path.seen.size >= path.pts.length * 0.7) { path.found = true; return path.pts; }
+    }
+    return null;
+  }
+}
 export class Missions {
   constructor(scene, hud) {
     this.scene = scene; this.hud = hud; this.time = 0; this.count = 0;
     this.done = [false, false, false]; this.all = false;
     this.drop = { x: TOWN.x + 6, z: TOWN.z + 6 }; this.view = { x: LOOKOUT.x - 7, z: LOOKOUT.z };
+    this.places = [{ x: RUIN.x, z: RUIN.z, r: 6, up: RUIN.y + 9, title: 'Zřícenina nalezena', sub: 'Oknem je vidět až na hrad' }];
+    this.finder = new PathFinder(FOOTPATHS.slice(1)); // první je jen odbočka k věži
     this.beams = [this.beam(this.drop, 0xffb03a, 3), this.beam(this.view, 0x9fe0ff, 2.6)];
     const gm = new THREE.MeshStandardMaterial({ color: 0xffd27a, metalness: 0.8, roughness: 0.3, emissive: 0xff9a20, emissiveIntensity: 0.7 });
     const shape = new THREE.Shape();
@@ -50,6 +65,9 @@ export class Missions {
         else { sfx.pickup(); this.hud.toast(`Materiál ${this.count}/5`, '', 1.6); }
       }
     }
+    for (const q of this.places) if (!q.found && dist(q) < q.r && p.y > (q.up ?? -1e9)) { q.found = true; sfx.done(); this.hud.toast(q.title, q.sub, 4); }
+    const path = this.finder.visit(p.x, p.z);
+    if (path) { sfx.pickup(); this.hud.drawFootpath(path); this.hud.toast('Pěšina objevena', 'Najdeš ji na mapě', 2.6); }
     if (!this.all && this.done.every(Boolean)) { this.all = true; setTimeout(() => this.hud.toast('Všechno hotovo!', 'Zkus to s jinou postavou', 6), 4800); }
     this.hud.missions([
       { text: this.done[0] ? 'Zásilka je v městečku' : 'Doruč zásilku na náměstí', done: this.done[0], dist: dist(this.drop) },
