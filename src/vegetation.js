@@ -113,7 +113,7 @@ function distantModels() {
   };
 }
 
-// Dvě dávky na druh. Blízké objekty mimo obraz mohou stále vrhat stín.
+// Dvě dávky na druh, blízká se kreslí odpředu dozadu, aby se zakryté pixely nepočítaly. Blízké objekty mimo obraz mohou stále vrhat stín.
 function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
   const batches = Object.entries(groups).map(([type, list]) => {
     const make = (geometry, near) => {
@@ -121,12 +121,14 @@ function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
       mesh.castShadow = near;
       mesh.receiveShadow = near;
       mesh.frustumCulled = false;
+      mesh.renderOrder = near ? -2 : -1;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(mesh);
       return mesh;
     };
     return { list, near: make(detail[type], true), far: make(distant[type], false) };
   });
+  const NEAR = 110, rings = Array.from({ length: 28 }, () => []);
   const frustum = new THREE.Frustum(), vp = new THREE.Matrix4(), bounds = new THREE.Sphere();
   return (camera) => {
     camera.updateMatrixWorld();
@@ -136,13 +138,18 @@ function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
       for (const matrix of list) {
         const e = matrix.elements;
         const dx = e[12] - camera.position.x, dz = e[14] - camera.position.z;
-        if (dx * dx + dz * dz < 110 * 110) {
-          near.setMatrixAt(near.count++, matrix);
+        const d = dx * dx + dz * dz;
+        if (d < NEAR * NEAR) {
+          rings[Math.floor(Math.sqrt(d) / NEAR * rings.length)].push(matrix);
         } else {
           bounds.center.set(e[12], e[13] + 4 * e[5], e[14]);
           bounds.radius = 8 * Math.max(1, e[5]);
           if (frustum.intersectsSphere(bounds)) far.setMatrixAt(far.count++, matrix);
         }
+      }
+      for (const ring of rings) {
+        for (const matrix of ring) near.setMatrixAt(near.count++, matrix);
+        ring.length = 0;
       }
       for (const mesh of [near, far]) {
         mesh.visible = mesh.count > 0;
@@ -353,6 +360,9 @@ export function createVegetation(scene, dataTex, uTime) {
   // Tráva: pevný počet trsů, které se přesouvají kolem hráče. Do dálky postupně řídne, každý trs má vlastní dosah.
   const uCenter = { value: new THREE.Vector2() };
   const tile = 80, reach = (w) => lerp(17, tile * 0.49, w / 6.28);
+  // Kde by tráva neměla ani desetinu výšky (hustá smrčina, cesty, dlažba), se vůbec nekreslí.
+  const mask = dataTex.image.data, cell = (v) => Math.min(N, Math.max(0, Math.round((v + HALF) / CELL)));
+  const grows = (x, z) => THREE.DataUtils.fromHalfFloat(mask[(cell(z) * (N + 1) + cell(x)) * 4 + 1]) > 0.2;
   const carpet = (geo, count) => {
     geo = mergeVertices(geo);
     const g = new THREE.InstancedBufferGeometry();
@@ -401,7 +411,7 @@ export function createVegetation(scene, dataTex, uTime) {
           at[k+1] = heightAt(at[k], at[k+2]) + 0.6;
           // Louka je místy hustá, místy řídká.
           const density = lerp(0.32, 1, smooth(0.36, 0.58, noise(at[k] / 9 + 40, at[k+2] / 9 + 13)));
-          reachSq[k / 3] = off[i+2] < density ? reach(off[i+3]) ** 2 : 0;
+          reachSq[k / 3] = off[i+2] < density && grows(at[k], at[k+2]) ? reach(off[i+3]) ** 2 : 0;
         }
         const x = at[k], y = at[k+1], z = at[k+2];
         if ((x - cx) ** 2 + (z - cz) ** 2 > reachSq[k / 3]) continue;

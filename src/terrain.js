@@ -150,7 +150,7 @@ export function createTerrain(scene) {
     const forest = forestAt(x, z), needles = forest * smooth(0.35, 0.55, coniferAt(x, z));
     mask.set([PD[k], paved, needles, forest - needles], k * 4); // cesta, dlažba, jehličí, listí
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * (1 - paved) * (1 - forest * 0.55 - needles * 0.2));
+    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     tex[k * 4 + 3] = half(1);
   }
@@ -215,6 +215,7 @@ export function createTerrain(scene) {
     part.boundingSphere = part.boundingBox.getBoundingSphere(new THREE.Sphere());
     const mesh = new THREE.Mesh(part, mat);
     mesh.receiveShadow = true;
+    mesh.renderOrder = 1; // až po stromech a trávě, zakryté pixely se pak nepočítají
     group.add(mesh);
   }
 
