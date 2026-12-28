@@ -12,7 +12,27 @@ import { startAudio, suspendAudio, toggleMute, ambience, sfx } from './audio.js'
 
 const $ = (s) => document.querySelector(s);
 installFog();
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+function adapterName(gl) {
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'Neznámá grafika';
+}
+
+// MSAA lze zvolit jen při vytvoření kontextu. Na Intel HD/UHD stojí víc než stíny.
+function createRenderer() {
+  const options = { antialias: true, powerPreference: 'high-performance' };
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', options);
+  if (!context) return new THREE.WebGLRenderer(options);
+  if (/Intel.*\bU?HD Graphics/i.test(adapterName(context))) {
+    context.getExtension('WEBGL_lose_context')?.loseContext();
+    return new THREE.WebGLRenderer({ ...options, antialias: false });
+  }
+  return new THREE.WebGLRenderer({ ...options, canvas, context });
+}
+const renderer = createRenderer();
+const adapter = adapterName(renderer.getContext());
+const integrated = /Intel.*\bU?HD Graphics/i.test(adapter);
+const shadowSize = integrated ? 1024 : 2048;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);
@@ -27,7 +47,7 @@ const sky = createSky(uTime);
 }
 scene.add(sky);
 const sun = new THREE.DirectionalLight(0xffb16a, 5.2);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
+sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
 Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 420 });
 scene.add(sun, sun.target, new THREE.HemisphereLight(0xb6bfe5, 0x967559, 1.8));
 
@@ -173,12 +193,14 @@ function readInput() {
 }
 
 // --- rozlišení se přizpůsobí výkonu ---
-let scale = Math.min(devicePixelRatio, 1.25), slow = 0, fast = 0;
+const maxScale = () => Math.min(devicePixelRatio, 1.25);
+const initialScale = () => integrated ? Math.min(maxScale(), Math.max(0.6, 1280 / innerWidth)) : maxScale();
+let scale = initialScale(), slow = 0, fast = 0;
 function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+addEventListener('resize', () => { if (!normal) scale = initialScale(); resize(); }); resize();
 const stats = $('#performance');
 const samples = [];
-let elapsed = 0, warmup = 0, adapter, normal = null;
+let elapsed = 0, warmup = 0, normal = null;
 function resetStats() {
   samples.length = 0;
   elapsed = 0;
@@ -188,11 +210,6 @@ function resetStats() {
 function showStats(enabled) {
   stats.hidden = !enabled;
   if (!enabled) return;
-  if (!adapter) {
-    const gl = renderer.getContext();
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    adapter = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'Neznámá grafika';
-  }
   resetStats();
 }
 function measure(dt) {
@@ -212,18 +229,18 @@ function measure(dt) {
   samples.length = 0;
 }
 function toggleGraphics() {
-  const grass = veg.grass.geometry;
+  const grass = veg.grass;
   if (normal) {
     scale = normal.scale;
-    grass.instanceCount = normal.grass;
+    grass.limit = normal.grass;
     normal = null;
   } else {
-    normal = { scale, grass: grass.instanceCount };
+    normal = { scale, grass: grass.limit };
     scale = Math.min(scale, 0.65, 1280 / innerWidth);
-    grass.instanceCount = 6000;
+    grass.limit = 6000;
   }
   sun.castShadow = !normal;
-  veg.flowers.visible = !normal;
+  veg.flowers.mesh.visible = !normal;
   slow = fast = 0;
   resize();
   showStats(true);
@@ -232,8 +249,8 @@ function adapt(dt) {
   if (normal) return;
   if (dt > 1 / 42) { slow += dt; fast = 0; } else { fast += dt; slow = Math.max(0, slow - dt * 2); }
   if (slow > 1.5 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; resize(); }
-  else if (slow > 1.5 && veg.grass.geometry.instanceCount > 12000) { veg.grass.geometry.instanceCount -= 5500; slow = 0; }
-  if (fast > 15 && scale < Math.min(devicePixelRatio, 1.25)) { scale = Math.min(devicePixelRatio, 1.25, scale + 0.08); fast = 0; resize(); }
+  else if (slow > 1.5 && veg.grass.limit > 12000) { veg.grass.limit -= 5500; slow = 0; }
+  if (fast > 15 && scale < maxScale()) { scale = Math.min(maxScale(), scale + 0.08); fast = 0; resize(); }
 }
 
 const snap = new THREE.Vector3();
@@ -255,8 +272,8 @@ function step(dt) {
     if ((q.t -= dt) < 0) { scene.remove(q.m); pieces.splice(i, 1); }
   }
   updateCamera(dt, uTime.value);
-  veg.uCenter.value.set(player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
-  const q = 124 / 2048 * 8; // stín se posouvá po krocích, aby neblikal
+  veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
+  const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   snap.set(Math.round((player.pos.x + Math.sin(cam.yaw) * 28) / q) * q, player.pos.y, Math.round((player.pos.z + Math.cos(cam.yaw) * 28) / q) * q);
   sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN_DIR, 220);
   if (playing) hud.draw(player, cam.yaw, missions.markers(), dt);

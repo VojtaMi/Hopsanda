@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { rng, noise, lerp } from './utils.js';
 import { HALF, CELL, N, START, heightAt, pathDist, forestAt, TOWN, CASTLE, VIADUCT } from './terrain.js';
 import { addSolid } from './solids.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
 
 const rand = rng(77);
@@ -58,6 +59,69 @@ function bush() {
   return shade(b.geometry(), 0, 1.3, 0.5);
 }
 
+// V dálce stačí zachovat obrys koruny a odstíny původních modelů.
+function distantModels() {
+  const trunk = new THREE.CylinderGeometry(0.13, 0.32, 4.5, 4, 1, true);
+  const pine = new Builder().add(trunk, 0x4a3423, 0, 1.8, 0);
+  for (let i = 0; i < 3; i++) {
+    pine.add(new THREE.ConeGeometry(2.55 - i * 0.72, 4.8 - i * 0.55, 6, 1, true),
+      i === 1 ? 0x55793f : 0x4a6d3c, 0, 3.2 + 2.45 * i, 0, 0, i, 0);
+  }
+  const crown = new Builder().add(trunk, 0x54402c, 0, 1.8, 0);
+  const cluster = new THREE.IcosahedronGeometry(1, 0);
+  crown.add(cluster.clone().scale(3.35, 2.4, 3.1), 0x688032, 0, 5.3, 0);
+  crown.add(cluster.clone().scale(2.1, 2.3, 2.1), 0x788a34, 0.18, 6.85, 0);
+  return {
+    spruce: shade(pine.geometry(), 1, 10, 0.55),
+    leafy: shade(crown.geometry(), 3, 8.4, 0.5),
+    bush: shade(new Builder().add(cluster.clone().scale(1.45, 0.9, 1.1), 0x66803a, 0, 0.5, 0).geometry(), 0, 1.3, 0.5),
+    rock: shade(new Builder().add(cluster, 0x8b8078).geometry(), -0.6, 0.9, 0.6),
+  };
+}
+
+// Dvě dávky na druh. Blízké objekty mimo obraz mohou stále vrhat stín.
+function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
+  const batches = Object.entries(groups).map(([type, list]) => {
+    const make = (geometry, near) => {
+      const mesh = new THREE.InstancedMesh(geometry, type === 'rock' ? stone : foliage, list.length);
+      mesh.castShadow = near;
+      mesh.receiveShadow = near;
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      scene.add(mesh);
+      return mesh;
+    };
+    return { list, near: make(detail[type], true), far: make(distant[type], false) };
+  });
+  const frustum = new THREE.Frustum(), vp = new THREE.Matrix4(), bounds = new THREE.Sphere();
+  return (camera) => {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const { list, near, far } of batches) {
+      near.count = far.count = 0;
+      for (const matrix of list) {
+        const e = matrix.elements;
+        const dx = e[12] - camera.position.x, dz = e[14] - camera.position.z;
+        if (dx * dx + dz * dz < 110 * 110) {
+          near.setMatrixAt(near.count++, matrix);
+        } else {
+          bounds.center.set(e[12], e[13] + 4 * e[5], e[14]);
+          bounds.radius = 8 * Math.max(1, e[5]);
+          if (frustum.intersectsSphere(bounds)) far.setMatrixAt(far.count++, matrix);
+        }
+      }
+      for (const mesh of [near, far]) {
+        mesh.visible = mesh.count > 0;
+        if (!mesh.visible) continue;
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+    return frustum;
+  };
+}
+
 export function createVegetation(scene, dataTex, uTime) {
   const sway = (mat, k) => {
     mat.onBeforeCompile = (s) => {
@@ -73,14 +137,11 @@ export function createVegetation(scene, dataTex, uTime) {
   const foliage = sway(leafMaterial(), '0.0012');
   const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, envMapIntensity: 0.5 });
 
-  // rozmístění po dílcích kvůli ořezu mimo záběr
-  const chunks = new Map(), CH = 125;
+  const groups = { spruce: [], leafy: [], bush: [], rock: [] };
   const put = (type, x, z, s, sy = s, sink = 0.15) => {
-    const k = `${type}|${Math.floor(x / CH)}|${Math.floor(z / CH)}`;
-    if (!chunks.has(k)) chunks.set(k, []);
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - sink, z),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28), new THREE.Vector3(s, sy, s));
-    chunks.get(k).push(m);
+    groups[type].push(m);
   };
   const free = (x, z, d) => pathDist(x, z) > d && Math.abs(x - VIADUCT.x) > 7 &&
     Math.hypot(x - TOWN.x, z - TOWN.z) > 92 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 46;
@@ -116,33 +177,28 @@ export function createVegetation(scene, dataTex, uTime) {
   }
   const rockB = new Builder().add(jitter(new THREE.IcosahedronGeometry(1, 1), 0.7, 3), 0x8b8078);
   const geos = { spruce: spruce(), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6) };
-  for (const [k, list] of chunks) {
-    const type = k.split('|')[0];
-    const m = new THREE.InstancedMesh(geos[type], type === 'rock' ? stone : foliage, list.length);
-    list.forEach((mat, i) => m.setMatrixAt(i, mat));
-    m.castShadow = true; m.receiveShadow = true;
-    m.computeBoundingSphere();
-    scene.add(m);
-  }
+  const updateTrees = vegetationBatches(scene, groups, geos, distantModels(), stone, foliage);
 
   // Tráva a květiny: pevný počet trsů, které se ve shaderu přesouvají kolem hráče.
   const uCenter = { value: new THREE.Vector2() };
   const carpet = (geo, count, tile, flower) => {
+    geo = mergeVertices(geo);
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal);
     g.setAttribute('color', geo.attributes.color);
     if (geo.index) g.setIndex(geo.index);
     const off = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) { off[i * 4] = rand() * tile; off[i * 4 + 1] = rand() * tile; off[i * 4 + 2] = rand(); off[i * 4 + 3] = rand() * 6.28; }
-    g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4));
-    g.instanceCount = count;
+    const visible = new THREE.InstancedBufferAttribute(new Float32Array(off.length), 4);
+    visible.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aOff', visible);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uTime, uCenter, uData: { value: dataTex } });
       s.vertexShader = 'uniform float uTime; uniform vec2 uCenter; uniform highp sampler2D uData; attribute vec4 aOff;\n' + s.vertexShader
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0,1.0,0.0);')
         .replace('#include <begin_vertex>', `
-          vec2 gp = aOff.xy + floor((uCenter - aOff.xy)/${tile.toFixed(1)} + 0.5)*${tile.toFixed(1)};
+          vec2 gp = aOff.xy;
           vec4 gd = texture2D(uData, ((gp + ${HALF.toFixed(1)})/${CELL.toFixed(4)} + 0.5)/${(N + 1).toFixed(1)});
           float gs = (0.65 + 0.7*aOff.z) * (1.0 - smoothstep(${(tile * 0.32).toFixed(1)}, ${(tile * 0.49).toFixed(1)}, distance(gp, uCenter))) * smoothstep(0.7, 2.2, distance(vec3(gp.x, gd.x + 0.4, gp.y), cameraPosition));
           gs *= ${flower ? 'step(aOff.z*0.9 + 0.08, gd.z) * step(0.6, gd.y)' : 'smoothstep(0.1, 0.75, gd.y)'};
@@ -157,7 +213,30 @@ export function createVegetation(scene, dataTex, uTime) {
     const m = new THREE.Mesh(g, mat);
     m.frustumCulled = false; m.receiveShadow = true;
     scene.add(m);
-    return m;
+    // Původní pořadí a rozmístění zůstane stejné i při změně hustoty.
+    const sphere = new THREE.Sphere(new THREE.Vector3(), flower ? 1.25 : 1);
+    const radiusSq = (tile * 0.49) ** 2;
+    const cull = (frustum) => {
+      if (!m.visible) return;
+      const center = uCenter.value, out = visible.array;
+      let n = 0;
+      for (let i = 0; i < layer.limit * 4; i += 4) {
+        const x = off[i] + Math.round((center.x - off[i]) / tile) * tile;
+        const z = off[i+1] + Math.round((center.y - off[i+1]) / tile) * tile;
+        if ((x - center.x) ** 2 + (z - center.y) ** 2 > radiusSq) continue;
+        sphere.center.set(x, heightAt(x, z) + 0.6, z);
+        if (!frustum.intersectsSphere(sphere)) continue;
+        out[n++] = x; out[n++] = z; out[n++] = off[i+2]; out[n++] = off[i+3];
+      }
+      g.instanceCount = n / 4;
+      visible.clearUpdateRanges();
+      if (n) {
+        visible.addUpdateRange(0, n);
+        visible.needsUpdate = true;
+      }
+    };
+    const layer = { mesh: m, limit: count, cull };
+    return layer;
   };
 
   const pos = [], col = [];
@@ -179,5 +258,11 @@ export function createVegetation(scene, dataTex, uTime) {
   fl.add(new THREE.CylinderGeometry(0.012, 0.016, 0.7, 4), 0x4d6b2c, 0, 0.35, 0);
   for (let i = 0; i < 6; i++) fl.add(new THREE.OctahedronGeometry(0.075 - i * 0.009, 0), i % 2 ? 0xb061c4 : 0x8d49b5, (i % 2 - 0.5) * 0.04, 0.5 + i * 0.085, ((i % 3) - 1) * 0.03);
   const flowers = carpet(fl.geometry(), 1900, 96, true);
-  return { uCenter, grass, flowers };
+  function update(camera, x, z) {
+    uCenter.value.set(x, z);
+    const frustum = updateTrees(camera);
+    grass.cull(frustum);
+    flowers.cull(frustum);
+  }
+  return { grass, flowers, update };
 }

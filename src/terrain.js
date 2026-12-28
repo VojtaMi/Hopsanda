@@ -143,9 +143,29 @@ export function createTerrain(scene) {
       diffuseColor.rgb = mix(diffuseColor.rgb, cob, vMask.y);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.62, vMask.y);');
   };
-  const near = new THREE.Mesh(geo, mat);
-  near.receiveShadow = true;
-  group.add(near);
+  // Dílce sdílejí vrcholy i normály. Vlastní indexy a meze umožní ořez mimo záběr.
+  const tile = 50;
+  for (let row = 0; row < N; row += tile) for (let col = 0; col < N; col += tile) {
+    const part = new THREE.BufferGeometry();
+    for (const attr of ['position', 'normal', 'color', 'aMask']) part.setAttribute(attr, geo.attributes[attr]);
+    const indices = new Uint32Array(tile * tile * 6);
+    let min = Infinity, max = -Infinity;
+    for (let j = 0; j <= tile; j++) {
+      const start = ((row + j) * N + col) * 6;
+      if (j < tile) indices.set(geo.index.array.subarray(start, start + tile * 6), j * tile * 6);
+      for (let i = 0; i <= tile; i++) {
+        const h = H[(row + j) * W + col + i];
+        min = Math.min(min, h); max = Math.max(max, h);
+      }
+    }
+    part.setIndex(new THREE.BufferAttribute(indices, 1));
+    const x = col * CELL - HALF, z = row * CELL - HALF;
+    part.boundingBox = new THREE.Box3(new THREE.Vector3(x, min, z), new THREE.Vector3(x + tile * CELL, max, z + tile * CELL));
+    part.boundingSphere = part.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const mesh = new THREE.Mesh(part, mat);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
 
   // vzdálené kopce: hrubá síť, pod hratelnou plochou zapuštěná
   const far = new THREE.PlaneGeometry(6000, 6000, 150, 150).rotateX(-Math.PI / 2);
