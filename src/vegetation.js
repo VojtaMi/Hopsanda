@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, shore, POND, TOWN, CASTLE, RUIN, VIADUCT } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, POND, TOWN, CASTLE, RUIN, VIADUCT } from './terrain.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
@@ -171,7 +171,7 @@ function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
 // Drobnosti na pevných místech, rozdělené do dílců kvůli ořezu. Do vzdálenosti swap mají plný tvar, dál zjednodušený, který se v rozmezí fade ztratí.
 const PATCH = 50;
 /** items: [druh, matice]. Květiny (sway) se vlní ve větru a svítí shora, houby mají vlastní stínování. */
-function scatter(scene, models, items, uTime, { swap, fade, sway }) {
+export function scatter(scene, models, items, uTime, { swap, fade, sway }) {
   const material = (from, to0, to1) => {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.customProgramCacheKey = () => `drobnosti-${sway}`;
@@ -452,7 +452,7 @@ export function createVegetation(scene, dataTex, uTime) {
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28), new THREE.Vector3(s, sy, s));
     groups[type].push(m);
   };
-  const free = (x, z, d) => pathDist(x, z) > d && shore(x, z) > 1.12 && Math.hypot(x + 265.5, z - 297) > 13 && Math.abs(x - VIADUCT.x) > 7 &&
+  const free = (x, z, d) => pathDist(x, z) > d && shore(x, z) > 1.12 && fieldAt(x, z).inside < -2.5 && FARMS.every((f) => Math.hypot(x - f.x, z - f.z) > 24) && Math.hypot(x + 265.5, z - 297) > 13 && Math.abs(x - VIADUCT.x) > 7 &&
     Math.hypot(x - RUIN.x, z - RUIN.z) > 17 && Math.hypot(x - TOWN.x, z - TOWN.z) > 92 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 46;
 
   for (let gx = -HALF + 8; gx < HALF - 8; gx += 8.4) for (let gz = -HALF + 8; gz < HALF - 8; gz += 8.4) {

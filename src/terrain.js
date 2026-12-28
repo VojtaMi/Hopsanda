@@ -14,6 +14,32 @@ export function shore(x, z) {
   const wobble = (noise(x / 13 + 30, z / 13 + 9) - 0.5) * 0.16;
   return Math.min(Math.hypot(dx / POND.rx, dz / POND.rz) + wobble, Math.hypot((dx + 41) / 9, (dz - 14) / 7));
 }
+/** Statky: střed dvora a natočení. */
+export const FARMS = [{ x: -392, z: -288, rot: 0.62 }, { x: -228, z: -250, rot: -0.35 }];
+/** Pole, sady a pastviny: střed, půlrozměry, natočení. */
+export const FIELDS = [
+  { kind: 'obili', x: -434, z: -330, hw: 34, hd: 20, rot: 0.08 },
+  { kind: 'zeli', x: -436, z: -262, hw: 26, hd: 20, rot: -0.1 },
+  { kind: 'pastvina', x: -344, z: -312, hw: 26, hd: 18, rot: 0.12 },
+  { kind: 'zeli', x: -186, z: -252, hw: 20, hd: 17, rot: 0.1 },
+  { kind: 'obili', x: -216, z: -214, hw: 22, hd: 13, rot: -0.06 },
+  { kind: 'obili', x: -328, z: 292, hw: 33, hd: 25, rot: 0.1 },
+  { kind: 'slunecnice', x: -226, z: 394, hw: 33, hd: 20, rot: -0.05 },
+  { kind: 'oranice', x: -146, z: 368, hw: 24, hd: 18, rot: 0.15 },
+  { kind: 'sad', x: -440, z: 290, hw: 22, hd: 28, rot: 0 },
+  { kind: 'sad', x: -318, z: 340, hw: 25, hd: 11, rot: -0.2 },
+];
+for (const f of FIELDS) { f.cos = Math.cos(f.rot); f.sin = Math.sin(f.rot); }
+/** Nejbližší pole a vzdálenost od jeho okraje, uvnitř kladná. */
+export function fieldAt(x, z) {
+  let best = FIELDS[0], inside = -Infinity;
+  for (const f of FIELDS) {
+    const dx = x - f.x, dz = z - f.z, d = Math.min(f.hw - Math.abs(dx * f.cos - dz * f.sin), f.hd - Math.abs(dx * f.sin + dz * f.cos));
+    if (d > inside) { inside = d; best = f; }
+  }
+  return { field: best, inside };
+}
+const farmDist = (x, z) => Math.min(...FARMS.map((f) => Math.hypot(x - f.x, z - f.z)));
 export const VIADUCT = { x: -30, z0: -272, z1: 160, y: 30 };
 
 const TOWN_Y = 9, CASTLE_Y = 66;
@@ -33,9 +59,11 @@ const NEW_PATHS = {
   zelena: [[285, 39], [278, 61], [270, 84], [260, 111], [251, 140], [245, 169], [234, 195], [215, 220], [195, 249], [181, 279], [170, 305], [157, 320], [144, 319], [131, 302], [120, 277], [110, 250], [100, 224], [89, 199], [73, 183], [52, 183], [27, 198], [-1, 217], [-32, 233], [-63, 248], [-92, 264], [-120, 281], [-145, 300], [-165, 316], [-187, 329], [-215, 337], [-246, 344], [-274, 351], [-299, 363], [-322, 372], [-343, 367], [-360, 350], [-378, 327], [-392, 300], [-393, 271], [-378, 244], [-356, 220], [-333, 197], [-310, 173], [-289, 150], [-263, 132], [-233, 119], [-205, 104], [-188, 85], [-171, 61]],
   zluta: [[215, -235], [230, -261], [247, -285], [271, -304], [297, -310], [319, -302], [337, -281], [354, -256], [371, -229], [389, -200], [402, -173], [405, -147], [400, -122], [390, -96], [380, -69], [371, -40], [367, -12], [368, 22], [370, 45], [374, 73], [381, 101], [389, 130], [392, 160], [385, 191], [367, 224], [344, 258], [324, 287], [307, 299], [293, 291], [281, 271], [270, 250], [258, 227], [234, 195]],
   mlynska: [[-233, 119], [-222, 157], [-228, 183], [-246, 212], [-264, 245], [-274, 276], [-274, 300], [-272, 321], [-274, 351]],
+  statek1: [[-346, -246], [-362, -258], [-376, -272], [-388, -284]],
+  statek2: [[-253, -296], [-246, -280], [-237, -265], [-230, -254]],
   spojka: [[-45, 70], [-52, 96], [-60, 121], [-67, 150], [-66, 180], [-57, 208], [-32, 233]],
 };
-const CART = ['mlynska', 'spojka']; // širší, vyjeté od vozů
+const CART = ['mlynska', 'spojka', 'statek1', 'statek2']; // širší, vyjeté od vozů
 const curve = (p, type) => new THREE.CatmullRomCurve3(p.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, type);
 const oldPaths = PATHS.map((p) => curve(p).getSpacedPoints(160));
 const newPaths = Object.entries(NEW_PATHS).map(([id, p]) => {
@@ -63,15 +91,19 @@ export const TRAILS = [
 
 const flat = (h, x, z, p, target, r0, r1) => lerp(h, target, smooth(r1, r0, Math.hypot(x - p.x, z - p.z)));
 
-export function rawHeight(x, z) {
+for (const f of FARMS) { f.y = 0; f.y = rawHeight(f.x, f.z, true); }
+
+export function rawHeight(x, z, natural = false) {
   const r = Math.hypot(x, z);
   let h = 4 + fbm(x / 130 + 40, z / 130 + 40, 4) * 24;
   h += 58 * (0.35 * smooth(10, 250, x) + 0.65 * clamp((x - 5) / 250));
   h += 24 * Math.exp(-(((x - LOOKOUT.x) ** 2 + (z - LOOKOUT.z) ** 2) / 70 ** 2));
   h += smooth(430, 1500, r) * (fbm(x / 520 + 9, z / 520 + 3, 4) * 300 - 60);
   h += 330 * Math.exp(-Math.hypot(x - 90, z + 1350) / 330); // Ještěd na obzoru
+  if (natural) return h;
   h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
   h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
+  for (const f of FARMS) h = flat(h, x, z, f, f.y, 17, 32);
   const e = shore(x, z);
   if (e < 2) {
     // hráz kolem dokola a mísa pod hladinou
@@ -187,7 +219,7 @@ function pavedAt(x, z) {
   return Math.max(town, castle);
 }
 export function grassAt(x, z) {
-  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z));
+  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z);
 }
 export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
@@ -207,7 +239,7 @@ export function forestAt(x, z) {
   f = Math.max(f, smooth(0.54, 0.62, fbm(x / 95 + 3, z / 95 + 71, 3)));
   f *= smooth(100, 135, townDist(x, z)) * smooth(48, 75, Math.hypot(x - CASTLE.x, z - CASTLE.z));
   f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
-  f *= smooth(1.25, 1.7, shore(x, z));
+  f *= smooth(1.25, 1.7, shore(x, z)) * smooth(-3, -9, fieldAt(x, z).inside) * smooth(24, 36, farmDist(x, z));
   f *= smooth(19, 31, Math.hypot(x - RUIN.x, z - RUIN.z));
   // průhled z výchozího místa na městečko a hrad
   const dx = START.x - x, dz = z - START.z;
@@ -218,10 +250,19 @@ export function forestAt(x, z) {
 export const coniferAt = (x, z) => noise(x / 60 + 8, z / 60);
 export const flowersAt = (x, z) => smooth(0.52, 0.66, fbm(x / 28 + 5, z / 28 + 90, 2)) * (1 - forestAt(x, z) * 0.6);
 
+const CROP_SOIL = { obili: [0.42, 0.29, 0.075], zeli: [0.15, 0.10, 0.055], slunecnice: [0.20, 0.17, 0.05], oranice: [0.17, 0.105, 0.06] };
+/** Kolik trávy zbude: na oraných polích a na dvoře statku žádná. */
+const meadow = (x, z) => {
+  const { field, inside } = fieldAt(x, z);
+  return (CROP_SOIL[field.kind] ? smooth(1, -1, inside) : 1) * smooth(9, 16, farmDist(x, z));
+};
 export function colorAt(x, z, h, out) {
   const n = fbm(x / 34, z / 34, 3), field = noise(x / 75 + 20, z / 75);
   out.setRGB(lerp(0.11, 0.24, n), lerp(0.17, 0.27, n), 0.045);
   if (field > 0.62) out.lerp(new THREE.Color(0.42, 0.33, 0.10), smooth(0.62, 0.68, field) * 0.55);
+  const { field: crop, inside } = fieldAt(x, z), soil = CROP_SOIL[crop.kind];
+  if (soil && inside > -1) out.lerp(new THREE.Color(...soil), smooth(-1, 1.5, inside) * 0.92);
+  out.lerp(new THREE.Color(0.23, 0.16, 0.085), smooth(17, 9, farmDist(x, z)) * 0.8); // udusaný dvůr
   out.lerp(new THREE.Color(0.085, 0.085, 0.032), forestAt(x, z) * 0.8);
   out.lerp(new THREE.Color(0.075, 0.06, 0.032), smooth(1.06, 0.94, shore(x, z))); // bahno u vody
   out.lerp(new THREE.Color(0.10, 0.12, 0.09), smooth(120, 330, h) * 0.6);
@@ -241,7 +282,7 @@ export function createTerrain(scene) {
     const forest = forestAt(x, z), needles = forest * smooth(0.35, 0.55, coniferAt(x, z));
     mask.set([PD[k], paved, needles, forest - needles], k * 4); // cesta, dlažba, jehličí, listí
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * smooth(0.98, 1.08, shore(x, z)) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35));
+    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     tex[k * 4 + 3] = half(1);
   }

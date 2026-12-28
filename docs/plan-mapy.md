@@ -1,6 +1,14 @@
 # Plán: cesty, zřícenina, rybník, město a statky
 
-Stav k 29. 12. 2026: domluvený směr, zatím nic z toho není postavené. Trasy, umístění a podoba jsou návrh a dají se měnit.
+Stav k 29. 12. 2026: první verze všech šesti kroků i pěšin je postavená ve větvi `trasy-a-mapa` a čeká na projití ve hře. Text níže je původní návrh, skutečnost se liší v bodech pod tímto odstavcem.
+
+- Trasy mají hladší vedení než náčrt. Přesné body jsou v `NEW_PATHS` v `src/terrain.js`, sklon je většinou do 16 %.
+- Modrá schází od rozhledny obloukem na východ a pak kříží cestu od startu.
+- Plošina zříceniny je 11 m nad zemí. Nahoru vede rampa kolem věže, dole kamenná, nahoře dřevěná.
+- Voda: mělčina brzdí, z hloubky přes 0,95 m hra vrátí postavu na břeh. Je to návrh z plánu, konečné rozhodnutí zbývá.
+- Pěšiny se na mapě objeví po projití většiny délky. Zkratka z města na hrad už existovala.
+- Ke statkům vedou krátké polní cesty od modré.
+- Zbývá změřit FPS na Intelu po posledních úpravách. Před nimi bylo u zříceniny a obilí kolem 50, jinde většinou 59 až 60.
 
 **Proč:** lesy jsou hotové, ale mapa je mimo hlavní cestu prázdná a hráč nemá kudy a kam jet.
 

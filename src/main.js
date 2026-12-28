@@ -8,6 +8,7 @@ import { createBuildings } from './buildings.js';
 import { createTrails } from './trails.js';
 import { createRuin } from './ruin.js';
 import { createPond } from './pond.js';
+import { createFields } from './fields.js';
 import { Player } from './player.js';
 import { Hud } from './hud.js';
 import { Missions } from './missions.js';
@@ -60,6 +61,7 @@ const barricades = createBuildings(scene);
 createTrails(scene, veg);
 createRuin(scene);
 const pond = createPond(scene, uTime);
+const fields = createFields(scene, uTime);
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };
@@ -313,6 +315,7 @@ function step(dt) {
   updateCamera(dt, uTime.value);
   pond.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
+  fields.update(camera);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   snap.set(Math.round((player.pos.x + Math.sin(cam.yaw) * 28) / q) * q, player.pos.y, Math.round((player.pos.z + Math.cos(cam.yaw) * 28) / q) * q);
   sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN_DIR, 220);

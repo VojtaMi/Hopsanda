@@ -9,7 +9,7 @@ const WHITE = 0xf2efe6, WOOD = 0x6b4a2f, SPACING = 42;
 
 export const PLACES = {
   Start: [262, 32], Městečko: [TOWN.x, TOWN.z], Hrad: [-339, -58], Rozhledna: [215, -235], Zřícenina: [293, 291],
-  Rybník: [-187, 329], Mlýn: [-274, 300], Statky: [-346, -246], Viadukt: [-30, 72], 'Pole a sady': [-392, 300],
+  Rybník: [-187, 329], Mlýn: [-274, 300], Statky: [-388, -284], Viadukt: [-30, 72], 'Pole a sady': [-392, 300],
 };
 /** Rozcestníky: x, z, cíle. Směr, vzdálenost i barva se dopočítají ze sítě cest. Za dvojtečkou je trasa, po které ukazují. */
 export const POSTS = [
@@ -141,6 +141,6 @@ export function createTrails(scene, { spruces, leafy }) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
   scene.add(new THREE.Mesh(mergeGeometries(planes), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })));
-  scene.add(b.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 })));
+  scene.add(b.tiles(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 })));
   return marks;
 }

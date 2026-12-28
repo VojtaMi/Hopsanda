@@ -187,9 +187,9 @@ export function createBuildings(scene) {
   sign(168, 23, Math.PI / 2);
   sign(-112, 56, Math.PI / 2);
 
-  scene.add(b.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 })));
-  const gm = glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.3, 1.1) }));
-  gm.castShadow = false;
+  scene.add(b.tiles(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 })));
+  const gm = glow.tiles(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.3, 1.1) }));
+  for (const m of gm.children) m.castShadow = false;
   scene.add(gm);
 
   // --- klády, které Kobylka prorazí prudkým dopadem ---

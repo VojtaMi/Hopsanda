@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { PathFinder } from '../src/missions.js';
-import { FOOTPATHS, TRAILS, forestAt, heightAt, pathDist, pathPoints } from '../src/terrain.js';
+import { FARMS, FOOTPATHS, TRAILS, forestAt, heightAt, pathDist, pathPoints } from '../src/terrain.js';
 import { POSTS, blazes, directions } from '../src/trails.js';
 import { Player } from '../src/player.js';
 
@@ -18,6 +18,7 @@ test('Nové cesty nejsou prudké a napříč jsou rovné', () => {
 
 test('Každá nová cesta začíná i končí na jiné cestě', () => {
   for (const pts of added) for (const end of [pts[0], pts.at(-1)]) {
+    if (FARMS.some((f) => Math.hypot(f.x - end.x, f.z - end.z) < 8)) continue; // cesta končí na dvoře
     const gap = Math.min(...pathPoints.filter((o) => o !== pts).flat().map((p) => Math.hypot(p.x - end.x, p.z - end.z)));
     assert.ok(gap < 4, `(${end.x}, ${end.z}) je ${gap.toFixed(1)} m od nejbližší cesty`);
   }
