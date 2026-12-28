@@ -32,7 +32,7 @@ function shade(geo, y0, y1, dark) {
   }
   return geo;
 }
-function spruce() {
+function spruce(cones) {
   const b = new Builder();
   b.add(new THREE.CylinderGeometry(0.1, 0.28, 4, 6), 0x4a3423, 0, 1.6, 0);
   for (let i = 0; i < 6; i++) {
@@ -41,6 +41,11 @@ function spruce() {
     for (let k = 0; k < p.count; k++) if (p.getY(k) < 0) { const s = k % 2 ? 1.08 : 0.74; p.setX(k, p.getX(k) * s); p.setZ(k, p.getZ(k) * s); p.setY(k, p.getY(k) - (k % 2 ? 0.35 : 0)); }
     g.computeVertexNormals();
     b.add(g, i % 2 ? 0x55793f : 0x4a6d3c, 0, 2.6 + i * 1.35, 0, 0, i * 0.7, 0);
+  }
+  // šišky visí z okrajů horních pater
+  for (let i = 0; cones && i < 9; i++) {
+    const tier = 1 + (i % 4), t = tier / 5, a = i * 2.4 + 0.5, d = lerp(2.5, 0.55, t) * 0.84;
+    b.add(new THREE.OctahedronGeometry(1, 0).scale(0.085, 0.21, 0.085), i % 2 ? 0x80664a : 0x6c5238, Math.sin(a) * d, 2.6 + tier * 1.35 - lerp(2.9, 1.9, t) / 2 - 0.14, Math.cos(a) * d);
   }
   return shade(b.geometry(), 1, 10, 0.55);
 }
@@ -117,7 +122,7 @@ function distantModels() {
 function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
   const batches = Object.entries(groups).map(([type, list]) => {
     const make = (geometry, near) => {
-      const mesh = new THREE.InstancedMesh(geometry, ['spruce', 'leafy', 'bush'].includes(type) ? foliage : stone, list.length);
+      const mesh = new THREE.InstancedMesh(geometry, ['spruce', 'coned', 'leafy', 'bush'].includes(type) ? foliage : stone, list.length);
       mesh.castShadow = near;
       mesh.receiveShadow = near;
       mesh.frustumCulled = false;
@@ -364,6 +369,31 @@ function placeTwigs(groups) {
   return items;
 }
 
+/** Šiška leží podél osy z: [plný tvar, zjednodušený tvar]. */
+function coneModels() {
+  const b = new Builder();
+  // překrývající se věnce šupin
+  for (const [z, r, i] of [[-0.085, 0.05, 0], [-0.04, 0.062, 1], [0.01, 0.056, 2], [0.055, 0.043, 3], [0.095, 0.028, 4]]) {
+    b.add(new THREE.ConeGeometry(r, 0.075, 7, 1).rotateX(Math.PI / 2).rotateZ(i * 0.45), i % 2 ? 0x9a7650 : 0x6f5036, 0, 0.05, z);
+  }
+  return [[b.geometry(), new Builder().add(new THREE.OctahedronGeometry(1, 0).scale(0.055, 0.05, 0.12), 0x856444, 0, 0.05, 0).geometry()]];
+}
+/** Hloučky šišek v jehličnatém lese pod smrky, které šišky nesou. */
+function placeCones(trees) {
+  const rand = rng(617), items = [], q = new THREE.Quaternion(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), at = new THREE.Vector3(), size = new THREE.Vector3();
+  for (const { elements: m } of trees) {
+    if (rand() > 0.6 || coniferAt(m[12], m[14]) < 0.42 || forestAt(m[12], m[14]) < 0.5) continue;
+    const a = rand() * 6.28, d = 1.2 + rand() * 1.8, cx = m[12] + Math.sin(a) * d, cz = m[14] + Math.cos(a) * d;
+    for (let i = 3 + Math.floor(rand() * 4); i > 0; i--) {
+      const x = cx + (rand() - 0.5) * 1.3, z = cz + (rand() - 0.5) * 1.3;
+      if (pathDist(x, z) < 2.5) continue;
+      q.setFromUnitVectors(up, normalAt(x, z, n)).multiply(turn.setFromAxisAngle(up, rand() * 6.28));
+      items.push([0, new THREE.Matrix4().compose(at.set(x, heightAt(x, z) - 0.01, z), q, size.setScalar(0.85 + rand() * 0.4))]);
+    }
+  }
+  return items;
+}
+
 /** Mrtvé dřevo v lese, stranou od cest a stromů. Padlé kmeny a soušky jen v horách za startem, pařezy všude. */
 function deadWood(groups, free) {
   const rand = rng(911), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -458,9 +488,15 @@ export function createVegetation(scene, dataTex, uTime) {
   const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
   const twigItems = placeTwigs(groups);
   const twigs = scatter(scene, twigModels(), twigItems, uTime, { swap: 24, fade: [45, 70], sway: false });
+  // Šišky nese jen část smrků.
+  const pick = rng(271), coned = [], plain = [];
+  for (const matrix of groups.spruce) (pick() < 0.4 ? coned : plain).push(matrix);
+  const coneItems = placeCones(coned);
+  const cones = scatter(scene, coneModels(), coneItems, uTime, { swap: 14, fade: [25, 38], sway: false });
   const rockB = new Builder().add(jitter(new THREE.IcosahedronGeometry(1, 1), 0.7, 3), 0x8b8078);
-  const geos = { spruce: spruce(), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6), log: fallenLog(), stump: stump(), snag: snag() };
-  const updateTrees = vegetationBatches(scene, groups, geos, distantModels(), stone, foliage);
+  const geos = { spruce: spruce(false), coned: spruce(true), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6), log: fallenLog(), stump: stump(), snag: snag() };
+  const far = distantModels();
+  const updateTrees = vegetationBatches(scene, { ...groups, spruce: plain, coned }, geos, { ...far, coned: far.spruce }, stone, foliage);
 
   // Tráva: pevný počet trsů, které se přesouvají kolem hráče. Do dálky postupně řídne, každý trs má vlastní dosah.
   const uCenter = { value: new THREE.Vector2() };
@@ -557,6 +593,7 @@ export function createVegetation(scene, dataTex, uTime) {
     flowers.update(camera);
     mushrooms.update(camera);
     twigs.update(camera);
+    cones.update(camera);
   }
-  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, twigs: twigItems, update };
+  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, twigs: twigItems, cones: coneItems, coned, spruces: groups.spruce, update };
 }
