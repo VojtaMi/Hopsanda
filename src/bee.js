@@ -270,7 +270,7 @@ export function createBee() {
   add(frame, std(0xff3a20, 0, 0.4, { emissive: 0xff2008, emissiveIntensity: 2 }), ball, [0, 0.225, -0.288], [0.65, 0, 0], [0.045, 0.014, 0.012]);
   finish();
 
-  const st = { air: 0, squash: 0, spin: 0, trail: 0, sway: 0, wave: 0, sus: 0, susSpeed: 0, grounded: true };
+  const st = { air: 0, squash: 0, spin: 0, trail: 0, sway: 0, wave: 0, sus: 0, susSpeed: 0, legs: 0, grounded: true };
   return {
     root, id: 'vcela',
     update(s, dt) {
@@ -284,16 +284,20 @@ export function createBee() {
 
       // Kolo zůstává na zemi, rám s jezdkyní se po dopadu zhoupne na tlumené pružině.
       if (s.grounded && !st.grounded) st.susSpeed -= Math.min(1.6, s.impact * 3.8);
+      if (!s.grounded && st.grounded && s.vy > 3) st.susSpeed += 0.45;
       st.grounded = s.grounded;
+      // Výskok: nohy se odrazí do natažení, na vrcholu skrčí kolena a před dopadem se zase natáhnou.
+      const top = 1 - clamp(Math.abs(s.vy) / 7.5) ** 2;
+      st.legs = damp(st.legs, s.grounded ? 0 : lerp(-0.03 - k * 0.08, 0.17, top), 15, dt);
       st.susSpeed += ((s.grounded ? 0 : 0.018) - st.sus) * 210 * dt; st.susSpeed *= Math.exp(-9 * dt);
       st.sus += st.susSpeed * dt;
       if (st.sus < -SUSPENSION) { st.sus = -SUSPENSION; st.susSpeed = 0; }
       frame.position.y = SUSPENSION + st.sus;
 
-      const crouch = 0.05 + k * 0.1 + st.squash * 0.18 + st.air * 0.12 - st.sus * 1.5, hh = 1.19 - crouch;
+      const crouch = 0.05 + k * 0.1 + st.squash * 0.18 + st.legs - st.sus * 1.5, hh = 1.19 - crouch;
       hips.position.set(0, hh + frame.position.y, -0.03 - crouch * 0.25);
       for (const l of legs) { legIK(l, 0.02 + crouch * 0.25, hh - 0.375, A, SHIN); l.hip.rotation.z = l.s * 0.07; l.foot.rotation.x = -(l.hip.rotation.x + l.knee.rotation.x); }
-      torso.rotation.x = 0.1 + k * 0.3 + st.squash * 0.3;
+      torso.rotation.x = 0.1 + k * 0.3 + st.squash * 0.3 + st.legs * 0.9;
       for (const a of arms) { a.sh.rotation.set(0.15 + k * 0.55 + swing * 3, 0, a.s * (0.2 + st.air * 0.85 + Math.abs(s.turn) * 0.4)); a.el.rotation.x = -0.35 - k * 0.2; }
       head.rotation.x = -torso.rotation.x * 0.8 - lean.rotation.x * 0.7; head.rotation.y = s.turn * 0.25;
 
