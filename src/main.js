@@ -104,10 +104,30 @@ const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: 4.35, idle: 9, target
 function choose(id) { player.setCharacter(id); hud.character(id); }
 function lock() { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* bez zámku myši jde kamera ovládat tažením */ } }
 function play() { playing = true; paused = false; document.body.classList.add('playing'); $('#menu').hidden = true; startAudio(); lock(); }
+/** Zpět do hlavního menu. Postup zůstává, hra čeká na pokračování. */
+function openMenu() {
+  if (!playing) return;
+  playing = false;
+  releaseKeys(); player.settle(); shake = 0;
+  document.body.classList.remove('playing');
+  $('#bigmap').hidden = true; $('#menu').hidden = false; $('#play').textContent = 'Pokračovat';
+  suspendAudio(true);
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function releaseKeys() {
+  keys.clear(); mouseJump = false;
+  player.held = false; player.charge = 0; player.sinceRelease = 9;
+}
+// Se zamknutou myší si první Esc nechá prohlížeč a jen zruší zámek, keydown nepřijde.
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) { if (!playing) document.exitPointerLock(); }
+  else if (document.hasFocus()) openMenu();
+});
 document.querySelectorAll('#cards [data-char]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.char)));
 $('#play').addEventListener('click', play);
 addEventListener('keydown', (e) => {
   if (!playing) { if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') play(); return; }
+  if (e.code === 'Escape') { openMenu(); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
@@ -129,10 +149,7 @@ addEventListener('keyup', (e) => {
   keys.delete(e.code);
   if (e.code === 'Space' && !mouseJump) player.setJump(false, e.timeStamp / 1000);
 });
-addEventListener('blur', () => {
-  keys.clear(); mouseJump = false;
-  player.held = false; player.charge = 0; player.sinceRelease = 9;
-});
+addEventListener('blur', releaseKeys);
 canvas.addEventListener('mousedown', (e) => {
   if (!playing) return;
   if (document.pointerLockElement !== canvas) lock();
@@ -150,12 +167,12 @@ addEventListener('mousemove', (e) => {
   if (!playing || (document.pointerLockElement !== canvas && !e.buttons)) return;
   cam.yaw -= e.movementX * 0.0024; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.5, 1.2); cam.idle = 0;
 });
-document.addEventListener('visibilitychange', () => { paused = document.hidden; suspendAudio(paused); resetStats(); });
+document.addEventListener('visibilitychange', () => { paused = document.hidden; suspendAudio(paused || !playing); resetStats(); });
 
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 function updateCamera(dt, t) {
   if (!playing) { // představení postavy v menu
-    const a = Math.PI / 2 - 0.48 + Math.sin(t * 0.15) * 0.095;
+    const a = player.yaw + Math.PI - 0.48 + Math.sin(t * 0.15) * 0.095;
     look.copy(player.pos); look.y += 1.52;
     camera.position.set(look.x + Math.sin(a) * 4.2, look.y + 0.68, look.z + Math.cos(a) * 4.2);
     camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 0.5);

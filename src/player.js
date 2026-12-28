@@ -40,6 +40,8 @@ export class Player {
     this.charge = 0; this.gliding = this.diving = false;
   }
   respawn(x, z) { this.pos.set(x, groundAt(x, z), z); this.resetMotion(); }
+  /** Zastaví postavu na zemi pod sebou. */
+  settle() { this.pos.y = groundAt(this.pos.x, this.pos.z, this.pos.y); this.resetMotion(); }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
 
   // Události tlačítka zpracujeme i při stisku a puštění mezi dvěma snímky.
