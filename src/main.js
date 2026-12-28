@@ -63,6 +63,7 @@ function smash(b) {
   puff(b.mesh.position, 26, 4);
 }
 const player = new Player(scene, {
+  step: sfx.step,
   jump(perfect, combo, power) { sfx.jump(combo, power); puff(player.pos, perfect ? 14 : 6, perfect ? 3 : 1.6); if (perfect) { sfx.perfect(combo); hud.combo(combo); } },
   land(force, dive) {
     if (force > 3) { sfx.land(force); puff(player.pos, Math.min(24, force), 0.6 + force * 0.08); }
@@ -88,6 +89,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') player.setJump(true, e.timeStamp / 1000);
   const id = { Digit1: 'kobylka', Digit2: 'vcela' }[e.code];
   if (id && id !== player.id) { choose(id); puff(player.pos, 20, 2.4); }
+  if (e.code === 'KeyP') showStats(stats.hidden);
+  if (e.code === 'KeyG') toggleGraphics();
   if (e.code === 'KeyH') $('#hints').classList.toggle('expanded');
   if (e.code === 'KeyM') $('#bigmap').hidden = !$('#bigmap').hidden;
   if (e.code === 'KeyN') hud.toast(toggleMute() ? 'Zvuk vypnutý' : 'Zvuk zapnutý', '', 1.2);
@@ -122,7 +125,7 @@ addEventListener('mousemove', (e) => {
   if (!playing || (document.pointerLockElement !== canvas && !e.buttons)) return;
   cam.yaw -= e.movementX * 0.0024; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.5, 1.2); cam.idle = 0;
 });
-document.addEventListener('visibilitychange', () => { paused = document.hidden; suspendAudio(paused); });
+document.addEventListener('visibilitychange', () => { paused = document.hidden; suspendAudio(paused); resetStats(); });
 
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 function updateCamera(dt, t) {
@@ -169,7 +172,60 @@ function readInput() {
 let scale = Math.min(devicePixelRatio, 1.25), slow = 0, fast = 0;
 function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
+const stats = $('#performance');
+const samples = [];
+let elapsed = 0, warmup = 0, adapter, normal = null;
+function resetStats() {
+  samples.length = 0;
+  elapsed = 0;
+  warmup = 0.6;
+  stats.textContent = 'Měřím výkon…';
+}
+function showStats(enabled) {
+  stats.hidden = !enabled;
+  if (!enabled) return;
+  if (!adapter) {
+    const gl = renderer.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    adapter = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'Neznámá grafika';
+  }
+  resetStats();
+}
+function measure(dt) {
+  if (stats.hidden || dt <= 0) return;
+  if (warmup > 0) { warmup -= dt; return; }
+  elapsed += dt;
+  samples.push(dt * 1000);
+  if (elapsed < 2) return;
+  samples.sort((a, b) => a - b);
+  const p95 = samples[Math.ceil(samples.length * 0.95) - 1];
+  stats.textContent = [
+    Math.round(samples.length / elapsed) + ' FPS  ·  95 % snímků do ' + Math.ceil(p95) + ' ms',
+    (normal ? 'Úsporná' : 'Automatická') + '  ·  ' + canvas.width + ' × ' + canvas.height + '  ·  G přepnout',
+    adapter,
+  ].join('\n');
+  elapsed = 0;
+  samples.length = 0;
+}
+function toggleGraphics() {
+  const grass = veg.grass.geometry;
+  if (normal) {
+    scale = normal.scale;
+    grass.instanceCount = normal.grass;
+    normal = null;
+  } else {
+    normal = { scale, grass: grass.instanceCount };
+    scale = Math.min(scale, 0.65, 1280 / innerWidth);
+    grass.instanceCount = 6000;
+  }
+  sun.castShadow = !normal;
+  veg.flowers.visible = !normal;
+  slow = fast = 0;
+  resize();
+  showStats(true);
+}
 function adapt(dt) {
+  if (normal) return;
   if (dt > 1 / 42) { slow += dt; fast = 0; } else { fast += dt; slow = Math.max(0, slow - dt * 2); }
   if (slow > 1.5 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; resize(); }
   else if (slow > 1.5 && veg.grass.geometry.instanceCount > 12000) { veg.grass.geometry.instanceCount -= 5500; slow = 0; }
@@ -208,6 +264,7 @@ let manual = false;
 renderer.setAnimationLoop((t) => {
   timer.update(t); const raw = timer.getDelta();
   if (paused || manual) return;
+  measure(raw);
   adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.05));
 });
 $('#loading').remove();

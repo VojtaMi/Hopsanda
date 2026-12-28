@@ -54,3 +54,6 @@ kbd { font: inherit; min-width: 74px; text-align: center; border: 1px solid rgb(
 @media (max-height: 660px) { #menu { gap: 12px; } h1 { font-size: 54px; } #cards button { padding: 7px 14px; } }
 @media (max-width: 960px) { #compass { width: 29vw; } #missions { transform: scale(.78); transform-origin: top left; } }
 @media (max-width: 700px) { #compass { display: none; } #menu { background: #1015119c; } #status { transform: scale(.75); transform-origin: bottom left; } #hints { transform: scale(.75); transform-origin: bottom right; } }
+
+#performance { left: 50%; bottom: 3vh; transform: translateX(-50%); background: #10110ee6; border-radius: 6px; padding: 8px 14px; white-space: pre-line; font: 13px/1.5 monospace; text-align: center; max-width: min(440px, 85vw); }
+@media (max-width: 1030px) { #performance { bottom: 115px; max-width: 40vw; } }

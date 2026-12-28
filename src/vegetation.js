@@ -178,6 +178,6 @@ export function createVegetation(scene, dataTex, uTime) {
   const fl = new Builder();
   fl.add(new THREE.CylinderGeometry(0.012, 0.016, 0.7, 4), 0x4d6b2c, 0, 0.35, 0);
   for (let i = 0; i < 6; i++) fl.add(new THREE.OctahedronGeometry(0.075 - i * 0.009, 0), i % 2 ? 0xb061c4 : 0x8d49b5, (i % 2 - 0.5) * 0.04, 0.5 + i * 0.085, ((i % 3) - 1) * 0.03);
-  carpet(fl.geometry(), 1900, 96, true);
-  return { uCenter, grass };
+  const flowers = carpet(fl.geometry(), 1900, 96, true);
+  return { uCenter, grass, flowers };
 }

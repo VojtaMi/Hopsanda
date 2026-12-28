@@ -103,6 +103,10 @@ export function ambience(s, dt) {
 }
 
 export const sfx = {
+  step(strength) {
+    thump(0.055 * strength, 300, 0.13);
+    tone(145, 202, 0.13, 0.004 * strength, { delay: 0.028, attack: 0.008 });
+  },
   jump(combo, power) { tone(125 + combo * 8, 200 + power * 5 + combo * 14, 0.2, 0.085, { attack: 0.03 }); thump(0.07, 420, 0.13); },
   // série stoupá po pentatonice, takže zní jako melodie
   perfect(combo) { const f = 523.25 * [1, 1.125, 1.25, 1.5, 1.6667][Math.min(4, combo - 1)]; tone(f, f, 0.7, 0.05, { out: air }); tone(f * 2, f * 2, 0.4, 0.012, { out: air }); },

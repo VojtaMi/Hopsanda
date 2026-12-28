@@ -96,3 +96,38 @@ test('Puštění před přistáním automaticky neodrazí Kobylku', () => {
   assert.ok(player.grounded && !player.diving);
   assert.equal(player.combo, 0);
 });
+
+test('Odrazy při běhu nemění fyziku a během skoku nezní došlapy', () => {
+  let steps = 0;
+  const player = new Player(new Scene(), { step() { steps++; }, jump() {}, land() {} });
+  const start = player.pos.clone();
+  for (const speed of [0, 9.5, 14]) {
+    player.vel.x = speed;
+    steps = 0;
+    for (let i = 0; i < 200; i++) player.animate(0.01);
+    assert.deepEqual(player.model.root.position, start);
+    assert.deepEqual(player.pos, start);
+    assert.ok(player.grounded);
+    if (!speed) assert.equal(steps, 0);
+    else if (speed === 9.5) assert.equal(steps, 4);
+    else assert.equal(steps, 5);
+  }
+  player.jump(false, 1);
+  steps = 0;
+  for (let i = 0; i < 100; i++) player.update({ x: 1, z: 0, jump: false }, 0.01);
+  assert.ok(!player.grounded);
+  assert.equal(steps, 0);
+});
+
+test('Při pružném běhu se boky pohybují o 24 cm', () => {
+  const { player } = setup();
+  player.vel.x = 9.5;
+  const hips = player.model.root.children[0].children[0];
+  const heights = [];
+  for (let i = 0; i < 200; i++) {
+    player.animate(0.01);
+    if (i >= 100) heights.push(hips.position.y);
+  }
+  const range = Math.max(...heights) - Math.min(...heights);
+  assert.ok(Math.abs(range - 0.24) < 0.01);
+});

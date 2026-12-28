@@ -1,7 +1,8 @@
 // Postavy z jednoduchých tvarů. Až budou modely z Tripa, stačí vrátit stejné rozhraní:
 // { root, update(state, dt) } – zbytek hry o podobě postavy nic neví.
 import * as THREE from 'three';
-import { clamp, damp, lerp } from './utils.js';
+import { clamp, damp, lerp, smooth } from './utils.js';
+
 
 export const CHARACTERS = {
   kobylka: {
@@ -155,7 +156,7 @@ export function createCharacter(id) {
     leg.hip.rotation.x = -hipA; leg.knee.rotation.x = bend;
   };
 
-  const st = { phase: 0, run: 0, air: 0, glide: 0, squash: 0, flap: 0, dive: 0, spin: 0 };
+  const st = { phase: 0, pace: 0, run: 0, air: 0, glide: 0, squash: 0, lag: 0, lagSpeed: 0, bounce: 0, dive: 0, spin: 0 };
   return {
     root, id,
     /** s: speed, grounded, charge, vy, gliding, diving, turn, impact, sprinting, time */
@@ -169,6 +170,7 @@ export function createCharacter(id) {
       const swing = Math.sin(s.time * 2.2) * 0.02;
       lean.rotation.z = damp(lean.rotation.z, -s.turn * (wheel ? 0.55 : 0.28), 7, dt);
 
+      let footfall = 0;
       if (wheel) {
         st.spin += (s.speed * dt) / 0.3; uni.userData.spin.rotation.x = st.spin;
         const crouch = 0.05 + k * 0.1 + st.squash * 0.18 + st.air * 0.12, hh = 0.33 + 0.86 - crouch;
@@ -185,35 +187,65 @@ export function createCharacter(id) {
         }
         p.needsUpdate = true; cape.geometry.computeVertexNormals();
       } else {
-        const hop = st.run * (0.5 + k * 0.5);
-        st.phase += dt * (4.2 + s.speed * 0.55) * (s.speed > 0.3 ? 1 : 0);
-        const comp = st.squash * 0.2, len = B - comp;
-        const bob = Math.abs(Math.sin(st.phase)) * 0.16 * hop;
-        const hh = 1.31 - st.squash * 0.36 - st.run * 0.07 + bob + swing * 0.3 * (1 - st.run);
-        hips.position.set(0, hh, -st.squash * 0.08);
-        lean.rotation.x = damp(lean.rotation.x, k * 0.16 * (1 - st.air) + st.glide * 0.75 - st.dive * 0.15, 6, dt);
+        // Půl otáčky odpovídá jednomu došlapu. Kamera sleduje kořen modelu.
+        st.pace = damp(st.pace, s.speed, 6, dt);
+        const bound = smooth(2, 8, st.pace);
+        const sprint = smooth(10, 14, st.pace);
+        const cadence = 1.65 + bound * 0.65 + sprint * 0.32;
+        const previous = st.phase;
+        const rate = s.grounded ? cadence * clamp(st.pace / 2) * Math.PI : 0;
+        st.phase = (previous + dt * rate) % (2 * Math.PI);
+        const step = (st.phase / Math.PI) % 1;
+        const motion = st.run * (1 - st.squash) * (1 - st.air);
+
+        // Krátké zatížení boty a delší let, se spojitou rychlostí v krajních polohách.
+        const wave = Math.sin(st.phase) ** 2;
+        const arc = wave * (1 + 0.42 * (1 - wave));
+        const contact = (1 - wave) ** 3;
+        const rise = 0.025 + 0.12 * bound + 0.055 * sprint;
+        const bounce = motion * lerp(-0.035 - 0.06 * bound, rise, arc);
+        const footLift = motion * wave * (rise + 0.08 * bound);
+        if (step < (previous / Math.PI) % 1 && s.speed > 1 && !s.impact) footfall = motion * (0.4 + 0.6 * k);
+
+        // Tykadla dobíhají pohyb těla jako tlumená pružina.
+        st.bounce = bounce;
+        st.lagSpeed += ((st.bounce - st.lag) * 170 - st.lagSpeed * 16) * dt;
+        st.lag += st.lagSpeed * dt;
+        const hh = 1.31 - st.squash * 0.36 + bounce + swing * (1 - st.run);
+        hips.position.set(0.018 * Math.cos(st.phase) * motion, hh, -st.squash * 0.08);
+        lean.rotation.x = damp(lean.rotation.x, st.glide * 0.75 - st.dive * 0.15, 8, dt);
         for (const l of legs) {
-          const ph = st.phase + (l.s > 0 ? Math.PI : 0), stride = (0.22 + k * 0.38) * st.run;
-          const lift = Math.max(0, Math.cos(ph)) * (0.16 + k * 0.32) * st.run;
-          let f = Math.sin(ph) * stride + (1 - st.run) * l.s * 0.05, d = hh - 0.03 - lift;
+          const ph = st.phase + (l.s > 0 ? Math.PI : 0);
+          const reach = Math.sin(ph), support = Math.cos(ph);
+          const comp = 0.2 * st.squash + Math.max(0, support) * contact * motion * (0.03 + 0.075 * bound);
+          const stride = -Math.tanh(reach * (1 + 0.52 * bound)) * (0.31 + 0.35 * bound + 0.11 * sprint);
+          const lift = Math.max(0, -support) ** 2 * (0.17 + 0.29 * bound);
+          const len = B - comp;
+          let f = stride * st.run + (1 - st.run) * l.s * 0.05;
+          let d = hh - 0.03 - lift * st.run - footLift;
           const tuck = st.air * (1 - st.dive);
           f = lerp(f, l.s * 0.24 - 0.1 - st.glide * 0.25, tuck); d = lerp(d, 1.02 + l.s * 0.1 + (s.vy < 0 ? 0.13 : 0) + st.glide * 0.12, tuck);
           ik(l, f, d, len); l.hip.rotation.z = l.s * (0.05 + st.air * 0.05);
           l.spring.scale.set(1, 1 - comp / 0.97, 1 + comp * 2.6);
         }
-        torso.rotation.set(0.08 + k * 0.22 * st.run + st.squash * 0.45 - st.air * 0.05, Math.sin(st.phase) * 0.14 * st.run, 0);
+        const pitch = (0.22 * k + 0.07 * sprint + 0.045 * arc) * motion;
+        torso.rotation.set(0.08 + pitch + st.squash * 0.45 - st.air * 0.05, Math.sin(st.phase) * 0.075 * st.run, 0);
+        const armSwing = 0.22 + k * 0.42;
         for (const a of arms) {
-          const run = Math.sin(st.phase + (a.s > 0 ? 0 : Math.PI)) * (0.35 + k * 0.65) * st.run;
+          const run = -Math.sin(st.phase + (a.s > 0 ? 0 : Math.PI)) * armSwing * st.run;
           a.sh.rotation.x = lerp(run + st.squash * 0.9, -0.5 - st.dive * 2, st.air); a.sh.rotation.z = a.s * (0.14 + st.air * 0.75 + st.glide * 0.45);
           a.el.rotation.x = -0.3 - st.run * 0.75 - st.squash * 0.4 + st.glide * 0.9;
         }
+        const sway = (bounce - st.lag) * 0.21;
         for (const w of wings) {
-          const flap = Math.sin(s.time * 34 + w.k) * 0.1 * st.glide + Math.sin(st.phase * 2) * 0.05 * st.run;
+          const flap = Math.sin(s.time * 34 + w.k) * 0.1 * st.glide + sway;
           w.g.rotation.set(0.42 + w.k * 0.2 + k * 0.25 * st.run - st.glide * 0.35, w.s * 0.35 * (1 - st.glide), w.s * (0.13 + w.k * 0.14 + st.air * 0.25 + st.glide * (1.05 - w.k * 0.5) + flap));
         }
       }
-      head.rotation.x = -torso.rotation.x * 0.8 - lean.rotation.x * 0.7; head.rotation.y = s.turn * 0.25;
-      antennae.forEach((a, i) => { a.rotation.x = (i > 1 ? 0 : (id === 'tesarik' ? -0.12 : 0)) - k * 0.22 + Math.sin(s.time * 6 + i) * (0.02 + k * 0.05) + clamp(s.vy * 0.012, -0.2, 0.2); });
+      head.position.y = 0.66 - (green ? st.bounce * 0.14 : 0);
+      head.rotation.x = -torso.rotation.x * (green ? 0.96 : 0.8) - lean.rotation.x * 0.7; head.rotation.y = s.turn * 0.25;
+      antennae.forEach((a, i) => { a.rotation.x = (i > 1 ? 0 : (id === 'tesarik' ? -0.12 : 0)) - k * 0.22 + Math.sin(s.time * 6 + i) * (0.02 + k * 0.05) + clamp(s.vy * 0.012, -0.2, 0.2) + (st.lag - st.bounce) * (green ? 0.22 : 0.5); });
+      return footfall;
     },
   };
 }

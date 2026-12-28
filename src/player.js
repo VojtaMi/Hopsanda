@@ -169,6 +169,7 @@ export class Player {
   animate(dt) {
     const r = this.model.root;
     r.position.copy(this.pos); r.rotation.y = this.yaw;
-    this.model.update({ speed: this.speed, grounded: this.grounded, charge: this.charge, vy: this.vel.y, gliding: this.gliding, diving: this.diving, turn: this.turn, impact: this.impact, time: this.time }, dt);
+    const footfall = this.model.update({ speed: this.speed, grounded: this.grounded, charge: this.charge, vy: this.vel.y, gliding: this.gliding, diving: this.diving, turn: this.turn, impact: this.impact, time: this.time }, dt);
+    if (footfall) this.events.step?.(footfall);
   }
 }
