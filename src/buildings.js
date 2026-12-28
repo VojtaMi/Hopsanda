@@ -3,15 +3,17 @@ import { rng } from './utils.js';
 import { TOWN, CASTLE, LOOKOUT, START, VIADUCT, heightAt, pathDist } from './terrain.js';
 import { addSolid } from './solids.js';
 import { Builder } from './builder.js';
+import { TOWN_HALL, townHall, square, gatehouse } from './landmarks.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
 const cone = (r, h, n = 12) => new THREE.ConeGeometry(r, h, n);
 
 export function createBuildings(scene) {
-  const rand = rng(11), b = new Builder(), glow = new Builder();
+  const rand = rng(11), deco = rng(47), b = new Builder(), glow = new Builder();
 
   // --- domy: hřeben podél místní osy z, štít s okny do ulice (+z) ---
   const plaster = [0xe8d3a8, 0xdfae86, 0xe9dfca, 0xc9d0b0, 0xe2b9a4, 0xd9c08a, 0xb9c6cf];
+  const shutters = [0x4f6b4a, 0x7a4030, 0x44607a, 0x8a6a3a], blooms = [0xd8433a, 0xe8b23a, 0xd76aa0];
   const roofs = [0x9c4a30, 0x8a3f2c, 0xa8573a, 0x74392b];
   const house = (x, z, rot, w, d, h) => {
     const y = heightAt(x, z), rh = w * 0.48, wall = plaster[Math.floor(rand() * plaster.length)], roof = roofs[Math.floor(rand() * 4)];
@@ -22,12 +24,22 @@ export function createBuildings(scene) {
     const r = new THREE.Shape([[-w / 2 - o, h - o * k], [0, h + rh], [w / 2 + o, h - o * k], [w / 2 + o, h - o * k + 0.35], [0, h + rh + 0.38], [-w / 2 - o, h - o * k + 0.35]].map((p) => new THREE.Vector2(...p)));
     b.add(new THREE.ExtrudeGeometry(r, { depth: d + 0.8, bevelEnabled: false }), roof, 0, 0, -d / 2 - 0.4);
     b.box(0.7, 1.7, 0.7, 0x7d5a4a, w * 0.22, h + rh * 0.85, -d * 0.2);
+    const shutter = shutters[Math.floor(deco() * 4)], bloom = blooms[Math.floor(deco() * 3)], timber = deco() < 0.3;
     const floors = Math.max(1, Math.floor(h / 2.7)), cols = Math.max(2, Math.floor(w / 2.4));
     for (const side of [1, -1]) for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
       const wx = (c - (cols - 1) / 2) * (w / cols), wy = 1.6 + f * 2.7, zz = side * (d / 2 + 0.03);
       if (side === 1 && f === 0 && c === 0) { b.box(1.25, 2.4, 0.12, 0x4b3021, wx, 1.1, zz); continue; }
       b.box(1.16, 1.5, 0.08, 0xf0e6d2, wx, wy, zz);
       (rand() < 0.6 ? glow : b).box(0.86, 1.2, 0.12, rand() < 0.5 ? 0xffb85c : 0x3a3f52, wx, wy, zz);
+      if (side < 0) continue;
+      for (const s of [-1, 1]) b.box(0.42, 1.46, 0.07, shutter, wx + s * 0.8, wy, zz + 0.02);
+      if (f && deco() < 0.6) { b.box(1.2, 0.2, 0.28, 0x6b4a2f, wx, wy - 0.84, zz + 0.16); for (let i = -2; i <= 2; i++) b.box(0.2, 0.18, 0.2, i % 2 ? bloom : 0x55722f, wx + i * 0.24, wy - 0.68, zz + 0.18, 0.3, i, 0); }
+    }
+    b.box(w + 0.12, 0.7, d + 0.12, 0x8f8576, 0, -0.1, 0); // kamenná podezdívka
+    if (timber) { // hrázděný štít
+      const D = 0x5a3d28, zz = d / 2 + 0.05;
+      b.box(w, 0.2, 0.08, D, 0, h, zz).box(0.18, rh - 0.3, 0.08, D, 0, h + rh / 2 - 0.1, zz);
+      for (const s of [-1, 1]) b.box(0.16, rh * 0.8, 0.08, D, s * w * 0.2, h + rh * 0.3, zz, 0, 0, s * 0.62);
     }
     for (const side of [1, -1]) for (let f = 0; f < floors; f++) for (let c = 0; c < Math.floor(d / 3); c++) {
       const wz = (c - (Math.floor(d / 3) - 1) / 2) * 3;
@@ -46,6 +58,8 @@ export function createBuildings(scene) {
     house(x, z, rot, w, d, h);
   };
   placed.push([tx + 4, tz - 34, 24]); // místo pro kostel
+  placed.push([TOWN_HALL.x, TOWN_HALL.z, 14]);
+  townHall(b, glow); square(b, glow);
   for (let i = -4; i <= 4; i++) {
     const h = () => 5.4 + Math.floor(rand() * 2) * 2.7;
     tryHouse(tx + i * 8.3, tz + 34, Math.PI, 8, 11, h());
@@ -73,12 +87,8 @@ export function createBuildings(scene) {
     addSolid({ x, z: z + 5, hw: 4.7, hd: 4.7, top: y + 26.4 });
     addSolid({ x, z: z - 7, hw: 5.5, hd: 8.5, top: y + 10 });
   }
-  // --- kašna a lampy na náměstí ---
+  // --- lampy na náměstí ---
   {
-    const y = heightAt(tx, tz);
-    b.at(tx, y, tz - 6).add(cyl(3.4, 3.6, 0.9, 10), 0x9a9088, 0, 0.45, 0).add(cyl(3, 3, 0.1, 10), 0x4f7480, 0, 0.92, 0)
-      .add(cyl(0.35, 0.5, 3, 8), 0x9a9088, 0, 1.6, 0).add(cyl(1.3, 0.5, 0.5, 10), 0x9a9088, 0, 3, 0);
-    addSolid({ x: tx, z: tz - 6, r: 3.5, top: y + 0.95 });
     for (const [lx, lz] of [[-20, -18], [20, -18], [-20, 16], [20, 16], [-8, 18], [9, 18]]) {
       const ly = heightAt(tx + lx, tz + lz);
       b.at(tx + lx, ly, tz + lz).add(cyl(0.07, 0.13, 4, 6), 0x24282a, 0, 2, 0).add(cone(0.42, 0.35, 6), 0x24282a, 0, 4.75, 0);
@@ -106,6 +116,7 @@ export function createBuildings(scene) {
     part(-13, 24, 18, 7, 2); part(14, 24, 16, 7, 2); part(0, -24, 44, 7, 2); part(-23, 0, 2, 7, 46); part(23, 0, 2, 7, 46);
     tower(-23, -24, 4, 13, 7); tower(23, -24, 4, 13, 7); tower(23, 24, 3.6, 11, 6); tower(-23, 24, 3.6, 11, 6);
     part(-8, -12, 16, 13, 13); tower(6, -13, 5.2, 27, 12); part(14, -8, 9, 10, 18);
+    gatehouse(b, glow);
     glow.at(x - 8, y, z - 5.4); for (let i = -2; i < 3; i++) for (const h of [4, 8.5]) glow.box(1, 1.7, 0.1, 0xffb050, i * 2.8, h, 0);
   }
 
