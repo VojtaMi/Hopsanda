@@ -131,3 +131,69 @@ test('Při pružném běhu se boky pohybují o 24 cm', () => {
   const range = Math.max(...heights) - Math.min(...heights);
   assert.ok(Math.abs(range - 0.24) < 0.01);
 });
+
+test('Po plném skoku se boty stlačí a právě jednou odrazí bez komba', () => {
+  const { player, run } = setup();
+  const floor = player.pos.y;
+  run(60, true);
+  run(1);
+  for (let i = 0; i < 200 && !player.grounded; i++) run(1);
+  run(6);
+  assert.ok(player.grounded && player.impact > 0);
+  let peak = 0, flights = 0;
+  for (let i = 0; i < 150; i++) {
+    const grounded = player.grounded;
+    run(1);
+    if (grounded && !player.grounded) flights++;
+    peak = Math.max(peak, player.pos.y - floor);
+  }
+  assert.equal(flights, 1);
+  assert.ok(peak > 0.4 && peak < 0.8);
+  assert.ok(player.grounded && !player.bouncing);
+  assert.equal(player.combo, 0);
+});
+
+test('Malý seskok, plachtění a jednokolka nevyvolají odskok', () => {
+  for (const [id, height, glide] of [['kobylka', 2, false], ['kobylka', 8, true], ['vcela', 8, false]]) {
+    const { player, run } = setup();
+    player.setCharacter(id);
+    player.pos.y += height;
+    player.grounded = false;
+    for (let i = 0; i < 500 && !player.grounded; i++) run(1, glide);
+    assert.ok(player.grounded);
+    for (let i = 0; i < 100; i++) {
+      run(1);
+      assert.ok(player.grounded);
+    }
+  }
+});
+
+test('Odskok ze skály je omezený a další tvrdé přistání ho nezopakuje', () => {
+  const { player, run } = setup();
+  const floor = player.pos.y;
+  player.pos.y += 30;
+  player.grounded = false;
+  run(180);
+  assert.ok(player.bouncing);
+  let peak = 0;
+  for (let i = 0; i < 35; i++) {
+    run(1);
+    peak = Math.max(peak, player.pos.y - floor);
+  }
+  assert.ok(peak > 1.4 && peak <= 1.5);
+  player.pos.y += 12;
+  run(120);
+  assert.ok(player.grounded && !player.bounceSpeed && !player.bouncing);
+});
+
+test('Ruční nabití odrazu po přistání má přednost před pasivním odskokem', () => {
+  const { player, run } = setup();
+  player.pos.y += 8;
+  player.grounded = false;
+  for (let i = 0; i < 150 && !player.grounded; i++) run(1);
+  assert.ok(player.bounceSpeed > 0);
+  run(60, true);
+  assert.ok(player.grounded && player.charge === 1);
+  run(1);
+  assert.ok(player.vel.y > 16 && !player.bouncing);
+});

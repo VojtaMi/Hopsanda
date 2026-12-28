@@ -110,6 +110,15 @@ export const sfx = {
   jump(combo, power) { tone(125 + combo * 8, 200 + power * 5 + combo * 14, 0.2, 0.085, { attack: 0.03 }); thump(0.07, 420, 0.13); },
   // série stoupá po pentatonice, takže zní jako melodie
   perfect(combo) { const f = 523.25 * [1, 1.125, 1.25, 1.5, 1.6667][Math.min(4, combo - 1)]; tone(f, f, 0.7, 0.05, { out: air }); tone(f * 2, f * 2, 0.4, 0.012, { out: air }); },
+  springLand(force) {
+    // Měkký kontakt patky se zemí a krátká rezonance kovového oblouku.
+    const strength = Math.min(1, force / 22);
+    const pitch = between(0.96, 1.04);
+    thump(0.04 + 0.26 * strength, 255 + 145 * strength, 0.19);
+    tone(116 * pitch, 59 * pitch, 0.17, 0.041 * strength, { attack: 0.008 });
+    tone(376 * pitch, 320 * pitch, 0.21, 0.013 * strength, { delay: 0.018, attack: 0.006 });
+    tone(877 * pitch, 818 * pitch, 0.12, 0.005 * strength, { delay: 0.021, attack: 0.004 });
+  },
   land(force) { thump(Math.min(0.75, 0.08 + force * 0.026), 200 + force * 6, 0.22); },
   smash() { thump(0.4, 700, 0.35); [0.05, 0.13, 0.22].forEach((d) => thump(0.14, 950, 0.09, d)); },
   pickup() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 0.7, 0.045, { delay: i * 0.09, out: air })); },

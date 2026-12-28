@@ -163,7 +163,7 @@ export function createCharacter(id) {
     update(s, dt) {
       const k = clamp(s.speed / 14);
       st.run = damp(st.run, s.grounded ? clamp(s.speed / 5) : 0, 10, dt);
-      st.air = damp(st.air, s.grounded ? 0 : 1, 12, dt);
+      st.air = damp(st.air, s.grounded ? 0 : s.bouncing && !s.gliding ? 0.4 : 1, 12, dt);
       st.glide = damp(st.glide, s.gliding ? 1 : 0, 9, dt);
       st.dive = damp(st.dive, s.diving ? 1 : 0, 12, dt);
       st.squash = damp(st.squash, s.grounded ? Math.max(s.charge, s.impact) : 0, 16, dt);

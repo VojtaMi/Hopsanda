@@ -6,6 +6,8 @@ import { CHARACTERS, createCharacter } from './characters.js';
 
 const TAP = 0.15, GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
 
+const SPRING_DELAY = 0.09, MIN_IMPACT = 12, MAX_BOUNCE_HEIGHT = 1.5;
+
 export class Player {
   constructor(scene, events, { advancedJumps = false } = {}) {
     this.advancedJumps = advancedJumps;
@@ -20,9 +22,16 @@ export class Player {
   }
   resetMotion() {
     this.vel.set(0, 0, 0);
+    this.resetBounce();
     Object.assign(this, { grounded: true, charge: 0, held: false, pressTime: 0, landingSpeed: 0, sinceLand: 9, sinceRelease: 9, airTime: 0, combo: 0, boost: 0, impact: 0, turn: 0, gliding: false, diving: false });
   }
+  resetBounce() {
+    this.bounceSpeed = 0;
+    this.bouncing = false;
+    this.landedGliding = false;
+  }
   setCharacter(id) {
+    this.resetBounce();
     if (this.model) this.scene.remove(this.model.root);
     this.id = id; this.def = CHARACTERS[id];
     this.model = this.models[id] ??= createCharacter(id);
@@ -38,12 +47,18 @@ export class Player {
     if (held === this.held) return;
     this.held = held;
     if (held) {
+      this.bounceSpeed = 0;
+      this.landedGliding = false;
       this.pressTime = now;
       this.sinceRelease = 9;
       if (this.grounded && this.id === 'vcela') this.jump(false, 1);
       return;
     }
     if (this.id !== 'kobylka') return;
+    if (this.landedGliding) {
+      this.landedGliding = false;
+      return;
+    }
     if (this.grounded) {
       this.jump(this.advancedJumps && this.sinceLand < PERFECT_AFTER && this.airTime > 0.35, this.charge, this.sinceLand / PERFECT_AFTER);
       return;
@@ -58,6 +73,7 @@ export class Player {
   }
 
   jump(perfect, charge, timingError = 0) {
+    this.resetBounce();
     const d = this.def;
     let v = lerp(d.jumpMin, d.jumpMax, charge);
     if (perfect) {
@@ -113,7 +129,16 @@ export class Player {
     // --- odraz ---
     if (this.grounded) {
       if (this.sinceLand > 0.6 && !this.held) this.combo = 0;
-      if (!wheel && this.held) this.charge = Math.min(1, this.charge + dt / 0.55);
+      if (!wheel && this.held && !this.landedGliding) this.charge = Math.min(1, this.charge + dt / 0.55);
+      // Nejprve stlačení bot, potom jediný odskok bez bonusu ke skoku či rychlosti.
+      if (this.bounceSpeed && this.sinceLand >= SPRING_DELAY) {
+        v.y = this.bounceSpeed;
+        this.bounceSpeed = 0;
+        this.bouncing = true;
+        this.grounded = false;
+        this.airTime = 0;
+        this.events.step?.(0.85);
+      }
     }
 
     // --- svislý pohyb ---
@@ -145,7 +170,7 @@ export class Player {
     if (this.grounded) {
       const g = groundAt(p.x, p.z, p.y);
       const stick = 0.12 + sp * dt * (wheel && sp > 17 ? 0.55 : 1.1);
-      if (g < p.y - stick) { this.grounded = false; this.airTime = 0; v.y = clamp(this.climb ?? 0, -10, 9); }
+      if (g < p.y - stick) { this.resetBounce(); this.grounded = false; this.airTime = 0; v.y = clamp(this.climb ?? 0, -10, 9); }
       else { this.climb = (g - prevY) / dt; p.y = g; v.y = 0; }
     } else {
       p.y += v.y * dt;
@@ -155,6 +180,12 @@ export class Player {
         p.y = g; v.y = 0; this.climb = 0; this.grounded = true; this.sinceLand = 0;
         this.landingSpeed = force;
         this.impact = clamp(force / 24);
+        this.landedGliding = this.gliding && !this.advancedJumps;
+        if (this.id === 'kobylka' && !this.advancedJumps && !this.bouncing && !this.held && force > MIN_IMPACT) {
+          const height = Math.min(MAX_BOUNCE_HEIGHT, (force - MIN_IMPACT) * 0.13);
+          this.bounceSpeed = Math.sqrt(2 * GRAVITY * height);
+        }
+        this.bouncing = false;
         this.diving = this.gliding = false;
         this.events.land(force, dive);
         if (!wheel && this.advancedJumps) {
@@ -169,7 +200,7 @@ export class Player {
   animate(dt) {
     const r = this.model.root;
     r.position.copy(this.pos); r.rotation.y = this.yaw;
-    const footfall = this.model.update({ speed: this.speed, grounded: this.grounded, charge: this.charge, vy: this.vel.y, gliding: this.gliding, diving: this.diving, turn: this.turn, impact: this.impact, time: this.time }, dt);
+    const footfall = this.model.update({ speed: this.speed, grounded: this.grounded, bouncing: this.bouncing, charge: this.charge, vy: this.vel.y, gliding: this.gliding, diving: this.diving, turn: this.turn, impact: this.impact, time: this.time }, dt);
     if (footfall) this.events.step?.(footfall);
   }
 }
