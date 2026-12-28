@@ -128,7 +128,6 @@ export const sfx = {
     tone(150 * pitch, 205 * pitch, 0.15, 0.022 * strength, { delay: 0.08, attack: 0.04 });
     tone(430 * pitch, 390 * pitch, 0.06, 0.008 * strength, { delay: 0.03, attack: 0.006 });
   },
-  land(force) { thump(Math.min(0.75, 0.08 + force * 0.026), 200 + force * 6, 0.22); },
   smash() { thump(0.4, 700, 0.35); [0.05, 0.13, 0.22].forEach((d) => thump(0.14, 950, 0.09, d)); },
   pickup() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 0.7, 0.045, { delay: i * 0.09, out: air })); },
   done() { [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 1.5, 0.05, { delay: i * 0.17, attack: 0.03, out: air })); },

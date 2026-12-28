@@ -1,10 +1,8 @@
 // Postavy z jednoduchých tvarů. Až budou modely z Tripa, stačí vrátit stejné rozhraní:
 // { root, update(state, dt) } – zbytek hry o podobě postavy nic neví.
-import * as THREE from 'three';
 import { createBee } from './bee.js';
 import { createGrasshopper } from './grasshopper.js';
 import { clamp, damp, legIK, lerp, smooth } from './utils.js';
-
 
 export const CHARACTERS = {
   kobylka: {
@@ -15,85 +13,7 @@ export const CHARACTERS = {
     name: 'Včela', vehicle: 'jednokolka', perk: 'Nejrychlejší, na cestě se dobíjí', air: 'Malý přeskok',
     color: '#ffc53d', speed: 16, sprint: 25, accel: 1.7, jumpMin: 8.5, jumpMax: 8.5,
   },
-  tesarik: {
-    name: 'Tesařík', vehicle: 'boty', perk: 'Těžký dopad prorazí klády', air: 'Drž ve vzduchu: střemhlavý dopad',
-    color: '#ff5340', speed: 8.5, sprint: 12.5, accel: 4, jumpMin: 7.5, jumpMax: 14.5,
-  },
 };
-
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const std = (color, metalness = 0, roughness = 0.6, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
-const mesh = (g, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o; };
-const sph = new THREE.SphereGeometry(1, 20, 14);
-const caps = (r, l) => new THREE.CapsuleGeometry(r, l, 5, 12);
-const tube = (pts, r, n = 20) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, 7);
-
-function createBeetle() {
-  const suit = std(0x15171a, 0.1, 0.75);
-  const armor = std(0x34363c, 0.75, 0.38);
-  const trim = std(0xff2a1c, 0.2, 0.4, { emissive: 0xff1408, emissiveIntensity: 1.6 });
-  const dark = std(0x1c1d20, 0.6, 0.4), visor = std(0x060708, 0.9, 0.08), leather = std(0x54301c, 0, 0.7);
-  const bulk = 1.14;
-
-  const root = new THREE.Group(), lean = new THREE.Group(), hips = new THREE.Group(), torso = new THREE.Group(), head = new THREE.Group();
-  root.add(lean); lean.add(hips); hips.add(torso); torso.add(head);
-  head.position.y = 0.66;
-
-  // trup
-  hips.add(mesh(sph, suit, 0, 0, 0, 0.17 * bulk, 0.14, 0.13), mesh(new THREE.CylinderGeometry(0.17 * bulk, 0.18 * bulk, 0.07, 16), leather, 0, 0.07, 0, 1, 1, 0.8));
-  hips.add(mesh(new THREE.BoxGeometry(0.07, 0.06, 0.02), trim, 0, 0.07, 0.145));
-  torso.add(mesh(caps(0.145 * bulk, 0.26), suit, 0, 0.27, 0, 1, 1, 0.78), mesh(sph, armor, 0, 0.4, 0.045, 0.19 * bulk, 0.17, 0.125), mesh(sph, armor, 0, 0.36, -0.05, 0.17 * bulk, 0.2, 0.11));
-  torso.add(mesh(sph, trim, 0, 0.4, 0.165, 0.022, 0.09, 0.012));
-  for (const s of [-1, 1]) {
-    torso.add(mesh(sph, armor, s * 0.235 * bulk, 0.5, 0, 0.115 * bulk, 0.085, 0.125));
-    torso.add(mesh(new THREE.TorusGeometry(0.1 * bulk, 0.013, 6, 18), trim, s * 0.245 * bulk, 0.47, 0).rotateX(Math.PI / 2));
-    const plate = mesh(sph, armor, s * 0.13, -0.09, 0.02, 0.075, 0.15, 0.12); plate.rotation.z = s * 0.25; hips.add(plate);
-  }
-
-  // hlava
-  head.add(mesh(sph, armor, 0, 0.1, 0, 0.135, 0.16, 0.15), mesh(sph, visor, 0, 0.115, 0.045, 0.127, 0.085, 0.128), mesh(sph, armor, 0, 0.015, 0.06, 0.085, 0.06, 0.09));
-  const antennae = [];
-  const white = std(0xefe8da, 0, 0.8);
-  for (const s of [-1, 1]) {
-    const g = new THREE.Group(); g.position.set(s * 0.06, 0.24, 0.02); g.rotation.set(-0.12, 0, -s * 0.2);
-    for (let i = 0; i < 11; i++) g.add(mesh(sph, i % 2 ? white : dark, 0, i * 0.075, -i * i * 0.0012, i < 4 ? 0.04 - i * 0.004 : 0.026 - i * 0.0018, 0.046, 0.016));
-    head.add(g); antennae.push(g);
-    const sp = mesh(new THREE.ConeGeometry(0.1, 0.24, 5), armor, s * 0.36, 0.53, 0, 1, 1, 1.2); sp.rotation.z = -s * 1.75; torso.add(sp);
-    const edge = mesh(new THREE.BoxGeometry(0.2, 0.018, 0.17), trim, s * 0.32, 0.475, 0); edge.rotation.z = -s * 0.15; torso.add(edge);
-  }
-  for (let i = 0; i < 13; i++) { const a = Math.PI + (i / 12 - 0.5) * 2.7, d = mesh(caps(0.017, 0.26), std(0x0d0c0c, 0, 0.9), Math.sin(a) * 0.135, 0.05, Math.cos(a) * 0.14); d.rotation.set(-Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25); head.add(d); }
-
-  // ruce
-  const arms = [-1, 1].map((s) => {
-    const sh = new THREE.Group(), el = new THREE.Group();
-    sh.position.set(s * 0.225 * bulk, 0.47, 0); el.position.y = -0.27; sh.add(el); torso.add(sh);
-    sh.add(mesh(caps(0.05 * bulk, 0.2), suit, 0, -0.13, 0));
-    el.add(mesh(caps(0.043 * bulk, 0.18), suit, 0, -0.11, 0), mesh(sph, armor, s * 0.012, -0.12, -0.008, 0.06 * bulk, 0.125, 0.062), mesh(sph, dark, 0, -0.29, 0.01, 0.042, 0.062, 0.05));
-    return { s, sh, el };
-  });
-
-  // nohy: spodní díl sahá u bot až k patce pružiny
-  const A = 0.45, SHIN = 0.45;
-  const legs = [-1, 1].map((s) => {
-    const hip = new THREE.Group(), knee = new THREE.Group();
-    hip.position.set(s * 0.1 * bulk, -0.03, 0); knee.position.y = -A; hip.add(knee); hips.add(hip);
-    hip.add(mesh(caps(0.075 * bulk, 0.3), suit, 0, -0.2, 0), mesh(sph, armor, s * 0.015, -0.2, 0.025, 0.08 * bulk, 0.17, 0.075));
-    knee.add(mesh(sph, armor, 0, 0, 0.045, 0.065, 0.085, 0.055), mesh(caps(0.055 * bulk, 0.28), suit, 0, -0.2, 0), mesh(sph, armor, 0, -0.2, 0.025, 0.056, 0.15, 0.05));
-    const foot = new THREE.Group(); foot.position.y = -SHIN; knee.add(foot);
-    foot.add(mesh(caps(0.05, 0.13), dark, 0, -0.03, 0.055).rotateX(Math.PI / 2), mesh(new THREE.BoxGeometry(0.11, 0.03, 0.29), dark, 0, -0.085, 0.05));
-    const spring = new THREE.Group(); knee.add(spring);
-    const bow = [V(0, 0.02, -0.07), V(0, -0.14, -0.23), V(0, -0.4, -0.33), V(0, -0.68, -0.25), V(0, -0.92, 0)];
-    const main = mesh(tube(bow, 0.024, 26), dark, 0, 0, 0, 1.5, 1, 1);
-    spring.add(main, mesh(tube(bow.map((p) => V(p.x, p.y, p.z + 0.03)), 0.017, 26), dark, 0, 0, 0, 1.3, 1, 1));
-    spring.add(mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.055, 14), dark, 0, -0.95, 0.005));
-    spring.add(mesh(tube([V(0, -0.54, 0.2), V(0, -0.68, 0.17), V(0, -0.76, 0.02), V(0, -0.9, -0.01)], 0.015), dark));
-    const toe = mesh(new THREE.ConeGeometry(0.06, 0.24, 5), dark, 0, -0.42, 0.24, 0.8, 1, 0.55); toe.rotation.x = 0.35; spring.add(toe);
-    knee.add(mesh(new THREE.TorusGeometry(0.068, 0.014, 6, 16), dark, 0, -0.03, 0).rotateX(Math.PI / 2));
-    return { s, hip, knee, foot, spring };
-  });
-
-  return { root, lean, hips, torso, head, antennae, arms, legs, wings: [] };
-}
 
 // Chůze: podíl cyklu, po který chodidlo stojí na zemi.
 const STANCE = 0.56;
@@ -107,9 +27,7 @@ function walkStep(ph, step, slope) {
 
 export function createCharacter(id) {
   if (id === 'vcela') return createBee();
-  const green = id === 'kobylka';
-  // Obě postavy na skákacích botách mají stejnou kostru i pohyb, liší se jen tvary.
-  const { root, lean, hips, torso, head, antennae, arms, legs, wings, follow } = green ? createGrasshopper() : createBeetle();
+  const { root, lean, hips, torso, head, antennae, arms, legs, wings, follow } = createGrasshopper();
   const A = 0.45, B = 0.97;
   const st = { phase: 0, pace: 0, run: 0, air: 0, glide: 0, squash: 0, lag: 0, lagSpeed: 0, bounce: 0, dive: 0, slope: 0, side: 0 };
   return {
@@ -191,9 +109,9 @@ export function createCharacter(id) {
         const flap = Math.sin(s.time * 34 + w.k) * 0.1 * st.glide + sway;
         w.g.rotation.set(0.42 + w.k * 0.2 + k * 0.25 * st.run - st.glide * 0.35, w.s * 0.35 * (1 - st.glide), w.s * (0.13 + w.k * 0.14 + st.air * 0.25 + st.glide * (1.05 - w.k * 0.5) + flap));
       }
-      head.position.y = 0.66 - (green ? st.bounce * 0.14 : 0);
-      head.rotation.x = -torso.rotation.x * (green ? 0.96 : 0.8) - lean.rotation.x * 0.7; head.rotation.y = s.turn * 0.25;
-      antennae.forEach((a, i) => { a.rotation.x = (i > 1 ? 0 : (id === 'tesarik' ? -0.12 : 0)) - k * 0.22 + Math.sin(s.time * 6 + i) * (0.02 + k * 0.05) + clamp(s.vy * 0.012, -0.2, 0.2) + (st.lag - st.bounce) * (green ? 0.22 : 0.5); });
+      head.position.y = 0.66 - st.bounce * 0.14;
+      head.rotation.x = -torso.rotation.x * 0.96 - lean.rotation.x * 0.7; head.rotation.y = s.turn * 0.25;
+      antennae.forEach((a, i) => { a.rotation.x = -k * 0.22 + Math.sin(s.time * 6 + i) * (0.02 + k * 0.05) + clamp(s.vy * 0.012, -0.2, 0.2) + (st.lag - st.bounce) * 0.22; });
       follow?.(s, dt, st);
       return footfall;
     },

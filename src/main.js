@@ -88,8 +88,7 @@ const player = new Player(scene, {
   land(force, dive) {
     if (force > 3) {
       if (player.id === 'kobylka') sfx.springLand(force);
-      else if (player.id === 'vcela') sfx.wheelLand(force);
-      else sfx.land(force);
+      else sfx.wheelLand(force);
       puff(player.pos, Math.min(24, force), 0.6 + force * 0.08);
     }
     if (dive && force > 16) { shake = 0.35; puff(player.pos, 30, 5); for (const b of barricades) if (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < 6) smash(b); }

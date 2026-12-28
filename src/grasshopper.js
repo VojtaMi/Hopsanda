@@ -1,4 +1,4 @@
-// Kobylka na skákacích botách. Staví jen tvary a klouby; pohyb má společný s Tesaříkem v characters.js.
+// Kobylka na skákacích botách. Staví jen tvary a klouby; pohyb je v characters.js.
 import * as THREE from 'three';
 import { clamp, damp, lerp } from './utils.js';
 import { V, std, tube, ball, box, refine, loft, onPlate, plate, rim, createParts } from './shapes.js';
