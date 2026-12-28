@@ -7,6 +7,7 @@ import { createVegetation } from './vegetation.js';
 import { createBuildings } from './buildings.js';
 import { createTrails } from './trails.js';
 import { createRuin } from './ruin.js';
+import { createPond } from './pond.js';
 import { Player } from './player.js';
 import { Hud } from './hud.js';
 import { Missions } from './missions.js';
@@ -58,6 +59,7 @@ const veg = createVegetation(scene, dataTex, uTime);
 const barricades = createBuildings(scene);
 createTrails(scene, veg);
 createRuin(scene);
+const pond = createPond(scene, uTime);
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };
@@ -97,6 +99,7 @@ const player = new Player(scene, {
     }
     if (dive && force > 16) { shake = 0.35; puff(player.pos, 30, 5); for (const b of barricades) if (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < 6) smash(b); }
   },
+  splash(deep, at) { puff(at, deep ? 34 : 14, deep ? 4 : 2); sfx.splash(deep); if (deep) hud.toast('Žbluňk!', 'Zpátky na břeh', 1.8); },
   smash(solid) { smash(barricades.find((b) => b.solid === solid)); },
 });
 const missions = new Missions(scene, hud);
@@ -308,6 +311,7 @@ function step(dt) {
     if ((q.t -= dt) < 0) { scene.remove(q.m); pieces.splice(i, 1); }
   }
   updateCamera(dt, uTime.value);
+  pond.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   snap.set(Math.round((player.pos.x + Math.sin(cam.yaw) * 28) / q) * q, player.pos.y, Math.round((player.pos.z + Math.cos(cam.yaw) * 28) / q) * q);

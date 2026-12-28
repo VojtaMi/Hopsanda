@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT } from './terrain.js';
+import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore } from './terrain.js';
 import { CHARACTERS } from './characters.js';
 const $ = (s) => document.querySelector(s);
 const MAP = 500;
@@ -17,6 +17,7 @@ export class Hud {
       const x = (i / MAP) * 2 * HALF - HALF, z = (j / MAP) * 2 * HALF - HALF, h = heightAt(x, z);
       colorAt(x, z, h, col); normalAt(x, z, n);
       const l = (0.55 + 0.75 * (n.y - n.x * 0.9 - n.z * 0.5)) * (forestAt(x, z) > 0.5 ? 0.85 : 1.15), o = (j * MAP + i) * 4;
+      if (shore(x, z) < 1.02) { img.data.set([88, 138, 164, 255], o); continue; }
       img.data[o] = Math.sqrt(col.r * l) * 255; img.data[o + 1] = Math.sqrt(col.g * l) * 255; img.data[o + 2] = Math.sqrt(col.b * l) * 255; img.data[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);

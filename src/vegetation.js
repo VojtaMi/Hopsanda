@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, TOWN, CASTLE, RUIN, VIADUCT } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, shore, POND, TOWN, CASTLE, RUIN, VIADUCT } from './terrain.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
@@ -270,6 +270,7 @@ function createFlowers(scene, dataTex, uTime) {
     if (open < 0.4) continue;
     for (let n = Math.floor(value(mask[k + 2]) * open * 2.2 + rand()); n > 0; n--) {
       const x = (i + rand() - 0.5) * CELL - HALF, z = (j + rand() - 0.5) * CELL - HALF;
+      if (shore(x, z) < 1.1) continue;
       items.push([speciesAt(x, z, models.length, rand), new THREE.Matrix4().compose(at.set(x, heightAt(x, z) - 0.04, z), q.setFromAxisAngle(up, rand() * 6.28), size.setScalar(0.65 + 0.7 * rand()))]);
     }
   }
@@ -451,7 +452,7 @@ export function createVegetation(scene, dataTex, uTime) {
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28), new THREE.Vector3(s, sy, s));
     groups[type].push(m);
   };
-  const free = (x, z, d) => pathDist(x, z) > d && Math.abs(x - VIADUCT.x) > 7 &&
+  const free = (x, z, d) => pathDist(x, z) > d && shore(x, z) > 1.12 && Math.hypot(x + 265.5, z - 297) > 13 && Math.abs(x - VIADUCT.x) > 7 &&
     Math.hypot(x - RUIN.x, z - RUIN.z) > 17 && Math.hypot(x - TOWN.x, z - TOWN.z) > 92 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 46;
 
   for (let gx = -HALF + 8; gx < HALF - 8; gx += 8.4) for (let gz = -HALF + 8; gz < HALF - 8; gz += 8.4) {
@@ -482,6 +483,13 @@ export function createVegetation(scene, dataTex, uTime) {
     put('leafy', x, z, scale);
     addSolid({ x, z, r: 0.36 * scale, top: heightAt(x, z) + 5 * scale, noStand: true, tree: true });
     put('bush', x - 1, z - 1, scale);
+  }
+  // staré stromy na hrázi rybníka
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * 6.28 + rand() * 0.12, r = 1.26 + rand() * 0.2, x = POND.x + Math.cos(a) * POND.rx * r, z = POND.z + Math.sin(a) * POND.rz * r, s = 1.15 + rand() * 0.6;
+    if (rand() < 0.3 || !free(x, z, 4.5) || shore(x, z) < 1.18) continue;
+    put('leafy', x, z, s);
+    addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
   }
   deadWood(groups, free);
   const mushroomItems = placeMushrooms(groups);

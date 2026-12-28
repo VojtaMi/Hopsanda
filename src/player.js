@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, angleDiff } from './utils.js';
 import { groundAt, collide } from './solids.js';
-import { heightAt, grassAt, pathDist, START, HALF } from './terrain.js';
+import { heightAt, grassAt, pathDist, waterDepth, POND, START, HALF } from './terrain.js';
 import { CHARACTERS, createCharacter } from './characters.js';
 
 const TAP = 0.15, GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
 
 // Odraz od překážky: svislá rychlost za každý metr výšky a m/s jízdy.
 const KICK = { jednokolka: 0.5, boty: 0.3 }, MAX_KICK = 5;
+const DEEP = 0.95; // hloubka, ze které hra vrací na břeh
 const SPRING_DELAY = 0.09, MIN_IMPACT = 12, MAX_BOUNCE_HEIGHT = 1.5;
 
 export class Player {
@@ -19,7 +20,7 @@ export class Player {
     this.yaw = -Math.PI / 2; // kouká na západ
     this.models = {}; this.time = 0;
     this.resetMotion();
-    this.energy = 100;
+    this.energy = 100; this.wading = 0; this.wet = false;
     this.setCharacter('kobylka');
   }
   resetMotion() {
@@ -133,6 +134,18 @@ export class Player {
         top *= clamp(1 - slope * loss, 0.3, 1.25);
       }
     }
+    // mělčina brzdí, z hloubky hra vrátí postavu na břeh
+    const depth = p.y < POND.level ? waterDepth(p.x, p.z) : 0;
+    this.wading = Math.min(depth, POND.level - p.y);
+    if (this.grounded && this.wading > 0) top *= Math.max(0.3, 1 - this.wading * 0.9);
+    if (this.wading > DEEP) {
+      const { x, z } = this.shore ?? START;
+      this.events.splash?.(true, { x: p.x, y: POND.level, z: p.z });
+      this.respawn(x, z);
+      return;
+    }
+    if (this.wading > 0 !== this.wet) { this.wet = this.wading > 0; if (this.wet) this.events.splash?.(false, { x: p.x, y: POND.level, z: p.z }); }
+    if (this.grounded && !depth) this.shore = { x: p.x, z: p.z };
     if (this.gliding) top += 3;
     if (wheel && this.grounded && mag === 0) {
       // Volný dojezd bez plynu. Valivý odpor a odpor vzduchu působí proti směru jízdy.

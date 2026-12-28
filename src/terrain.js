@@ -5,6 +5,15 @@ export const HALF = 500, N = 400, CELL = (HALF * 2) / N;
 export const START = { x: 262, z: 32 }, TOWN = { x: -170, z: 60 }, CASTLE = { x: -340, z: -70 }, LOOKOUT = { x: 215, z: -235 };
 /** Zřícenina na kopci u žluté trasy. Plocha pod ní je srovnaná, okno věže míří na hrad. */
 export const RUIN = { x: 288, z: 316, y: 83.4, rot: -0.55 };
+/** Rybník: střed, poloměry a hladina. Západní zátoka vede k mlýnskému kolu. */
+export const POND = { x: -215, z: 280, rx: 44, rz: 36, level: 15 };
+/** Poloha vůči břehu: pod 1 je voda, nad 1 souš. */
+export function shore(x, z) {
+  const dx = x - POND.x, dz = z - POND.z;
+  if (Math.abs(dx) > 100 || Math.abs(dz) > 90) return 9;
+  const wobble = (noise(x / 13 + 30, z / 13 + 9) - 0.5) * 0.16;
+  return Math.min(Math.hypot(dx / POND.rx, dz / POND.rz) + wobble, Math.hypot((dx + 41) / 9, (dz - 14) / 7));
+}
 export const VIADUCT = { x: -30, z0: -272, z1: 160, y: 30 };
 
 const TOWN_Y = 9, CASTLE_Y = 66;
@@ -41,6 +50,7 @@ export const FOOTPATHS = [
   [[268, 88], [281, 122], [287, 158], [302, 196], [299, 238], [306, 270], [303, 298]],
   [[222, -227], [236, -190], [246, -146], [262, -98], [258, -52], [270, -10], [264, 30]],
   [[-41, -300], [-44, -242], [-40, -186], [-45, -128], [-41, -66], [-46, -8], [-42, 40], [-45, 70]],
+  [[-170, 319], [-160, 300], [-157, 276], [-165, 252], [-184, 237], [-210, 232], [-236, 234], [-255, 236]],
   [[403, -168], [424, -158], [441, -132], [438, -102], [418, -84], [384, -79]],
 ].map((p) => { const c = curve(p, 'centripetal'); return c.getSpacedPoints(Math.round(c.getLength() / 3)); });
 /** Značené trasy, u každé úseky cest, kudy vede. */
@@ -62,6 +72,13 @@ export function rawHeight(x, z) {
   h += 330 * Math.exp(-Math.hypot(x - 90, z + 1350) / 330); // Ještěd na obzoru
   h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
   h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
+  const e = shore(x, z);
+  if (e < 2) {
+    // hráz kolem dokola a mísa pod hladinou
+    h = lerp(h, Math.max(h, POND.level + 0.75), smooth(1.55, 1.2, e));
+    h = lerp(h, POND.level + 0.6, smooth(1.3, 1.06, e));
+    h = lerp(h, POND.level - 1.9, smooth(1.12, 0.62, e));
+  }
   const dc = Math.hypot(x - CASTLE.x, z - CASTLE.z);
   h = lerp(h, CASTLE_Y, smooth(125, 30, dc));
   h = flat(h, x, z, { x: VIADUCT.x, z: VIADUCT.z0 - 6 }, VIADUCT.y, 12, 60);
@@ -170,11 +187,15 @@ function pavedAt(x, z) {
   return Math.max(town, castle);
 }
 export function grassAt(x, z) {
-  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z));
+  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z));
 }
 export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
   return PD[j * W + i];
+}
+/** Hloubka vody v daném místě, na souši 0. */
+export function waterDepth(x, z) {
+  return shore(x, z) < 1.12 ? Math.max(0, POND.level - heightAt(x, z)) : 0;
 }
 export function normalAt(x, z, out) {
   return out.set(heightAt(x - 1, z) - heightAt(x + 1, z), 2, heightAt(x, z - 1) - heightAt(x, z + 1)).normalize();
@@ -186,6 +207,7 @@ export function forestAt(x, z) {
   f = Math.max(f, smooth(0.54, 0.62, fbm(x / 95 + 3, z / 95 + 71, 3)));
   f *= smooth(100, 135, townDist(x, z)) * smooth(48, 75, Math.hypot(x - CASTLE.x, z - CASTLE.z));
   f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
+  f *= smooth(1.25, 1.7, shore(x, z));
   f *= smooth(19, 31, Math.hypot(x - RUIN.x, z - RUIN.z));
   // průhled z výchozího místa na městečko a hrad
   const dx = START.x - x, dz = z - START.z;
@@ -201,6 +223,7 @@ export function colorAt(x, z, h, out) {
   out.setRGB(lerp(0.11, 0.24, n), lerp(0.17, 0.27, n), 0.045);
   if (field > 0.62) out.lerp(new THREE.Color(0.42, 0.33, 0.10), smooth(0.62, 0.68, field) * 0.55);
   out.lerp(new THREE.Color(0.085, 0.085, 0.032), forestAt(x, z) * 0.8);
+  out.lerp(new THREE.Color(0.075, 0.06, 0.032), smooth(1.06, 0.94, shore(x, z))); // bahno u vody
   out.lerp(new THREE.Color(0.10, 0.12, 0.09), smooth(120, 330, h) * 0.6);
   return out;
 }
@@ -218,7 +241,7 @@ export function createTerrain(scene) {
     const forest = forestAt(x, z), needles = forest * smooth(0.35, 0.55, coniferAt(x, z));
     mask.set([PD[k], paved, needles, forest - needles], k * 4); // cesta, dlažba, jehličí, listí
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35));
+    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * smooth(0.98, 1.08, shore(x, z)) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     tex[k * 4 + 3] = half(1);
   }
