@@ -6,6 +6,8 @@ import { CHARACTERS, createCharacter } from './characters.js';
 
 const TAP = 0.15, GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
 
+// Odraz od překážky: svislá rychlost za každý metr výšky a m/s jízdy.
+const KICK = { jednokolka: 0.5, boty: 0.3 }, MAX_KICK = 5;
 const SPRING_DELAY = 0.09, MIN_IMPACT = 12, MAX_BOUNCE_HEIGHT = 1.5;
 
 export class Player {
@@ -23,6 +25,7 @@ export class Player {
   resetMotion() {
     this.vel.set(0, 0, 0);
     this.resetBounce();
+    this.lift = this.stepUp = 0;
     Object.assign(this, { grounded: true, charge: 0, held: false, pressTime: 0, landingSpeed: 0, sinceLand: 9, sinceRelease: 9, airTime: 0, combo: 0, boost: 0, impact: 0, turn: 0, gliding: false, diving: false });
   }
   resetBounce() {
@@ -197,8 +200,19 @@ export class Player {
     if (this.grounded) {
       const g = groundAt(p.x, p.z, p.y);
       const stick = 0.12 + sp * dt * (wheel && sp > 17 ? 0.55 : 1.1);
-      if (g < p.y - stick) { this.resetBounce(); this.grounded = false; this.airTime = 0; v.y = clamp(this.climb ?? 0, -10, 9); }
-      else { this.climb = (g - prevY) / dt; p.y = g; v.y = 0; }
+      // Kameny, kmeny a střechy: za hřebenem letí postava obloukem, místo aby kopírovala povrch.
+      const solid = Math.max(g - heightAt(p.x, p.z), prevY - prevGround) > 0.05;
+      const lift = this.lift - GRAVITY * dt, rise = g - prevY;
+      if (solid && sp > 2 && (wheel || !this.held) && prevY + lift * dt > g + 0.005) {
+        this.resetBounce(); this.grounded = false; this.airTime = 0; this.climb = this.lift = 0;
+        v.y = lift; p.y = prevY + lift * dt;
+      } else if (solid) {
+        const kick = Math.max(0, lift) + Math.max(0, rise) * sp * (wheel ? KICK.jednokolka : KICK.boty);
+        this.lift = Math.min(kick, MAX_KICK, Math.max(0, rise / dt)) + Math.min(0, rise / dt);
+        if (rise > 0.1) this.stepUp += rise;
+        this.climb = 0; p.y = g; v.y = 0;
+      } else if (g < p.y - stick) { this.resetBounce(); this.grounded = false; this.airTime = 0; v.y = clamp(this.climb ?? 0, -10, 9); }
+      else { this.climb = (g - prevY) / dt; this.lift = 0; p.y = g; v.y = 0; }
     } else {
       p.y += v.y * dt;
       const g = groundAt(p.x, p.z, Math.max(prevY, p.y));
@@ -206,7 +220,7 @@ export class Player {
       const hill = heightAt(p.x, p.z), climb = g === hill ? Math.max(0, (hill - prevGround) / dt) : 0;
       if (p.y <= g && v.y <= climb) {
         const force = Math.max(0, -v.y), dive = this.diving;
-        p.y = g; v.y = 0; this.climb = 0; this.grounded = true; this.sinceLand = 0;
+        p.y = g; v.y = 0; this.climb = this.lift = 0; this.grounded = true; this.sinceLand = 0;
         this.landingSpeed = force;
         this.impact = clamp(force / 24);
         this.landedGliding = this.gliding && !this.advancedJumps;
@@ -228,7 +242,9 @@ export class Player {
   }
   animate(dt) {
     const r = this.model.root;
-    r.position.copy(this.pos); r.rotation.y = this.yaw;
+    // Schod nahoru model dožene plynule.
+    this.stepUp = damp(this.stepUp, 0, 20, dt);
+    r.position.copy(this.pos); r.position.y -= this.stepUp; r.rotation.y = this.yaw;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const slope = this.slopeAlong(s, c), side = this.slopeAlong(c, -s);
     const footfall = this.model.update({ slope, side, speed: this.speed, grounded: this.grounded, bouncing: this.bouncing, charge: this.charge, vy: this.vel.y, gliding: this.gliding, diving: this.diving, turn: this.turn, impact: this.impact, time: this.time }, dt);
