@@ -163,8 +163,57 @@ function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
   };
 }
 
-// Květiny rostou na pevných místech v loukách. Do SWAP metrů mají plný tvar, dál jen barevnou skvrnu, která se ztratí až v dálce.
-const SWAP = 32, FADE = [130, 190], PATCH = 20; // PATCH = strana dílce v buňkách terénu
+// Drobnosti na pevných místech, rozdělené do dílců kvůli ořezu. Do vzdálenosti swap mají plný tvar, dál zjednodušený, který se v rozmezí fade ztratí.
+const PATCH = 50;
+/** items: [druh, matice]. Květiny (sway) se vlní ve větru a svítí shora, houby mají vlastní stínování. */
+function scatter(scene, models, items, uTime, { swap, fade, sway }) {
+  const material = (from, to0, to1) => {
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    mat.customProgramCacheKey = () => `drobnosti-${sway}`;
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { uTime, uRange: { value: new THREE.Vector3(from, to0, to1) } });
+      s.vertexShader = 'uniform float uTime; uniform vec3 uRange;\n' + s.vertexShader
+        .replace('#include <begin_vertex>', `
+          vec3 fp = instanceMatrix[3].xyz; float fd = distance(fp, cameraPosition);
+          float fs = step(uRange.x, fd) * (1.0 - smoothstep(uRange.y, uRange.z, fd)) * smoothstep(0.7, 2.2, fd);
+          vec3 transformed = position*fs;
+          ${sway ? `float fw = sin(uTime*1.7 + fp.x*0.22 + fp.z*0.17) + 0.5*sin(uTime*3.9 + fp.x*0.9);
+          transformed.xz += vec2(0.13,0.05)*fw*position.y*position.y*fs;
+          vColor.rgb *= mix(vec3(0.75,0.85,0.7), vec3(1.35,1.15,0.8), fract(fp.x*7.3));` : 'vColor.rgb *= 0.8 + 0.35*fract(fp.x*7.3);'}`);
+      if (!sway) return;
+      s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0,1.0,0.0);');
+      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('gl_FrontFacing', 'true'));
+    };
+    return mat;
+  };
+  const mats = [material(0, swap - 0.01, swap), material(swap, ...fade)], group = new THREE.Group(), cells = new Map();
+  for (const [kind, matrix] of items) {
+    const key = `${kind}|${Math.floor(matrix.elements[12] / PATCH)}|${Math.floor(matrix.elements[14] / PATCH)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(matrix);
+  }
+  const patches = [...cells].map(([key, list]) => {
+    const [near, far] = mats.map((mat, level) => {
+      const mesh = new THREE.InstancedMesh(models[key.split('|')[0]][level], mat, list.length);
+      list.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+      mesh.receiveShadow = true; mesh.computeBoundingSphere();
+      group.add(mesh);
+      return mesh;
+    });
+    return { near, far };
+  });
+  scene.add(group);
+  return {
+    group,
+    update(camera) {
+      for (const { near, far } of patches) {
+        const d = camera.position.distanceTo(near.boundingSphere.center), r = near.boundingSphere.radius;
+        near.visible = d - r < swap; far.visible = d + r > swap && d - r < fade[1];
+      }
+    },
+  };
+}
+
 const STEM = 0x4d6b2c;
 /** Druhy květin: [plný tvar, zjednodušený tvar do dálky]. */
 function flowerModels() {
@@ -208,59 +257,78 @@ function speciesAt(x, z, count, rand) {
   return best;
 }
 function createFlowers(scene, dataTex, uTime) {
-  const material = (from, to0, to1) => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uTime, uRange: { value: new THREE.Vector3(from, to0, to1) } });
-      s.vertexShader = 'uniform float uTime; uniform vec3 uRange;\n' + s.vertexShader
-        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0,1.0,0.0);')
-        .replace('#include <begin_vertex>', `
-          vec3 fp = instanceMatrix[3].xyz; float fd = distance(fp, cameraPosition);
-          float fs = step(uRange.x, fd) * (1.0 - smoothstep(uRange.y, uRange.z, fd)) * smoothstep(0.7, 2.2, fd);
-          vec3 transformed = position*fs;
-          float fw = sin(uTime*1.7 + fp.x*0.22 + fp.z*0.17) + 0.5*sin(uTime*3.9 + fp.x*0.9);
-          transformed.xz += vec2(0.13,0.05)*fw*position.y*position.y*fs;
-          vColor.rgb *= mix(vec3(0.75,0.85,0.7), vec3(1.35,1.15,0.8), fract(fp.x*7.3));`);
-      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replaceAll('gl_FrontFacing', 'true'));
-    };
-    return mat;
-  };
-  const nearMat = material(0, SWAP - 0.01, SWAP), farMat = material(SWAP, ...FADE);
-  const models = flowerModels(), group = new THREE.Group(), patches = [];
+  const models = flowerModels(), items = [];
   const rand = rng(501), mask = dataTex.image.data, value = THREE.DataUtils.fromHalfFloat;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
-  for (let row = 0; row < N; row += PATCH) for (let col = 0; col < N; col += PATCH) {
-    const lists = models.map(() => []);
-    for (let j = row; j < row + PATCH; j++) for (let i = col; i < col + PATCH; i++) {
-      const k = (j * (N + 1) + i) * 4, open = value(mask[k + 1]);
-      if (open < 0.4) continue;
-      for (let n = Math.floor(value(mask[k + 2]) * open * 2.2 + rand()); n > 0; n--) {
-        const x = (i + rand() - 0.5) * CELL - HALF, z = (j + rand() - 0.5) * CELL - HALF;
-        lists[speciesAt(x, z, models.length, rand)].push(m.compose(at.set(x, heightAt(x, z) - 0.04, z), q.setFromAxisAngle(up, rand() * 6.28), size.setScalar(0.65 + 0.7 * rand())).clone());
-      }
+  const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3();
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = (j * (N + 1) + i) * 4, open = value(mask[k + 1]);
+    if (open < 0.4) continue;
+    for (let n = Math.floor(value(mask[k + 2]) * open * 2.2 + rand()); n > 0; n--) {
+      const x = (i + rand() - 0.5) * CELL - HALF, z = (j + rand() - 0.5) * CELL - HALF;
+      items.push([speciesAt(x, z, models.length, rand), new THREE.Matrix4().compose(at.set(x, heightAt(x, z) - 0.04, z), q.setFromAxisAngle(up, rand() * 6.28), size.setScalar(0.65 + 0.7 * rand()))]);
     }
-    lists.forEach((list, k) => {
-      if (!list.length) return;
-      const [near, far] = [nearMat, farMat].map((mat, level) => {
-        const mesh = new THREE.InstancedMesh(models[k][level], mat, list.length);
-        list.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-        mesh.receiveShadow = true; mesh.computeBoundingSphere();
-        group.add(mesh);
-        return mesh;
-      });
-      patches.push({ near, far });
-    });
   }
-  scene.add(group);
-  return {
-    group,
-    update(camera) {
-      for (const { near, far } of patches) {
-        const d = camera.position.distanceTo(near.boundingSphere.center), r = near.boundingSphere.radius;
-        near.visible = d - r < SWAP; far.visible = d + r > SWAP && d - r < FADE[1];
-      }
-    },
+  return scatter(scene, models, items, uTime, { swap: 32, fade: [130, 190], sway: true });
+}
+
+const PARASOL = 0, FLY_AGARIC = 1, BOLETE = 2, BRACKET = 3;
+/** Houby: [plný tvar, zjednodušený tvar]. Pořadí odpovídá konstantám výš. */
+function mushroomModels() {
+  const cap = (b, r, squash, color, under, y) => b
+    .add(new THREE.SphereGeometry(r, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, squash, 1), color, 0, y, 0)
+    .add(new THREE.CircleGeometry(r, 10).rotateX(Math.PI / 2), under, 0, y, 0);
+  // skvrny leží na klobouku: a = směr, t = odklon od vrcholu
+  const spots = (b, r, squash, y, color, size, list) => list.forEach(([a, t]) => b.add(new THREE.OctahedronGeometry(size, 0).scale(1, 0.5, 1), color,
+    Math.sin(a) * Math.sin(t) * r, y + Math.cos(t) * r * squash, Math.cos(a) * Math.sin(t) * r, Math.cos(a) * t, 0, -Math.sin(a) * t));
+  const ring = [[0, 0], [0.4, 0.6], [1.7, 0.65], [2.9, 0.55], [4.2, 0.65], [5.4, 0.6], [1, 1.1], [2.2, 1.15], [3.5, 1.1], [4.8, 1.15], [6, 1.1]];
+  const far = (stem, color, h, r, squash) => new Builder().add(new THREE.CylinderGeometry(0.03, 0.045, h, 3, 1, true), stem, 0, h / 2, 0)
+    .add(new THREE.OctahedronGeometry(r, 0).scale(1, squash, 1), color, 0, h, 0).geometry();
+  const parasol = new Builder().add(new THREE.CylinderGeometry(0.02, 0.034, 0.52, 6), 0xcdbb9a, 0, 0.26, 0).add(new THREE.CylinderGeometry(0.045, 0.06, 0.025, 7), 0xe6d8ba, 0, 0.36, 0);
+  cap(parasol, 0.25, 0.42, 0xd2b88d, 0xeadfc4, 0.5);
+  spots(parasol, 0.25, 0.42, 0.5, 0x7d5732, 0.032, ring);
+  parasol.add(new THREE.SphereGeometry(0.05, 6, 3), 0x6f4a2a, 0, 0.6, 0);
+  const agaric = new Builder().add(new THREE.CylinderGeometry(0.03, 0.052, 0.32, 7), 0xf0eadc, 0, 0.16, 0).add(new THREE.CylinderGeometry(0.036, 0.068, 0.04, 7), 0xe4dcc8, 0, 0.23, 0);
+  cap(agaric, 0.18, 0.62, 0xc9200f, 0xf0e8d6, 0.3);
+  spots(agaric, 0.18, 0.62, 0.3, 0xfff6e6, 0.026, ring);
+  const bolete = new Builder().add(new THREE.CylinderGeometry(0.055, 0.1, 0.24, 8), 0xcfb68a, 0, 0.12, 0);
+  cap(bolete, 0.18, 0.7, 0x6e3f1f, 0xb5a55c, 0.22);
+  // choroš: půlkruhová police, roste ve směru +x
+  const bracket = new Builder().add(new THREE.CylinderGeometry(0.17, 0.09, 0.075, 8, 1, false, 0, Math.PI), 0xb8722f, 0, 0, 0).add(new THREE.CylinderGeometry(0.185, 0.175, 0.025, 8, 1, false, 0, Math.PI), 0xe8d3a4, 0, 0.012, 0);
+  return [
+    [parasol.geometry(), far(0xcdbb9a, 0xcdb48c, 0.52, 0.24, 0.4)],
+    [agaric.geometry(), far(0xf0eadc, 0xcf2c1a, 0.32, 0.18, 0.6)],
+    [bolete.geometry(), far(0xcfb68a, 0x6e3f1f, 0.24, 0.18, 0.7)],
+    [bracket.geometry(), new Builder().add(new THREE.CylinderGeometry(0.18, 0.1, 0.08, 4, 1, false, 0, Math.PI), 0xc98a48).geometry()],
+  ];
+}
+/** Bedly rostou v listnatém lese, muchomůrky a hřiby pod smrky, choroše na mrtvém dřevě. */
+function placeMushrooms(groups) {
+  const rand = rng(733), items = [], q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), size = new THREE.Vector3();
+  const cluster = (x, z, kind, count, r0, r1) => {
+    const a = rand() * 6.28;
+    for (let i = 0; i < count; i++) {
+      const b = a + (rand() - 0.5) * 1.5, r = lerp(r0, r1, rand()), px = x + Math.sin(b) * r, pz = z + Math.cos(b) * r;
+      if (pathDist(px, pz) < 3 || forestAt(px, pz) < 0.35) continue;
+      items.push([kind, new THREE.Matrix4().compose(at.set(px, heightAt(px, pz) - 0.02, pz), q.setFromEuler(e.set((rand() - 0.5) * 0.3, rand() * 6.28, (rand() - 0.5) * 0.3)), size.setScalar(0.6 + rand() * 0.75))]);
+    }
   };
+  for (const [type, chance] of [['spruce', 0.17], ['leafy', 0.13], ['stump', 0.4]]) for (const { elements: m } of groups[type]) {
+    const x = m[12], z = m[14], c = coniferAt(x, z);
+    if (rand() > chance || forestAt(x, z) < 0.5) continue;
+    // Ve smíšeném pásu rozhoduje strom, jinak musí sedět i druh lesa.
+    if (type !== 'leafy' && c > 0.42) cluster(x, z, rand() < 0.5 ? FLY_AGARIC : BOLETE, 2 + Math.floor(rand() * 4), 1.5, 3.4);
+    else if (type !== 'spruce' && c < 0.48) cluster(x, z, PARASOL, 2 + Math.floor(rand() * 4), 1, 2.8);
+  }
+  const shelf = (host, x, y, z, turn) => items.push([BRACKET, new THREE.Matrix4().compose(at.set(x, y, z), q.setFromEuler(e.set(0, turn, 0)), size.setScalar(0.75 + rand() * 0.7)).premultiply(host)]);
+  for (const log of groups.log) if (rand() < 0.6) {
+    const side = rand() < 0.5 ? 1 : -1, z0 = lerp(-2, 1.6, rand());
+    for (let i = 0; i < 4; i++) shelf(log, side * 0.38, (i % 2) * 0.17 - 0.03, z0 + i * 0.27, side > 0 ? 0 : Math.PI);
+  }
+  for (const snag of groups.snag) {
+    const a = rand() * 6.28;
+    for (let i = 0; i < 4; i++) { const y = 0.9 + i * 0.36, b = a + (i % 2) * 0.5, r = 0.36 - y * 0.041; shelf(snag, Math.cos(b) * r, y, -Math.sin(b) * r, b); }
+  }
+  return items;
 }
 
 /** Mrtvé dřevo v lese, stranou od cest a stromů. Padlé kmeny a soušky jen v horách za startem, pařezy všude. */
@@ -353,6 +421,8 @@ export function createVegetation(scene, dataTex, uTime) {
     put('bush', x - 1, z - 1, scale);
   }
   deadWood(groups, free);
+  const mushroomItems = placeMushrooms(groups);
+  const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
   const rockB = new Builder().add(jitter(new THREE.IcosahedronGeometry(1, 1), 0.7, 3), 0x8b8078);
   const geos = { spruce: spruce(), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6), log: fallenLog(), stump: stump(), snag: snag() };
   const updateTrees = vegetationBatches(scene, groups, geos, distantModels(), stone, foliage);
@@ -450,6 +520,7 @@ export function createVegetation(scene, dataTex, uTime) {
     const frustum = updateTrees(camera);
     grass.cull(frustum);
     flowers.update(camera);
+    mushrooms.update(camera);
   }
-  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, update };
+  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, update };
 }
