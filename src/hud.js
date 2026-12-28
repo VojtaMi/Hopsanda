@@ -33,6 +33,7 @@ export class Hud {
     const c = CHARACTERS[id];
     document.documentElement.style.setProperty('--accent', c.color);
     $('#who').textContent = c.name;
+    document.querySelectorAll('[data-badge]').forEach((e) => e.toggleAttribute('hidden', e.dataset.badge !== id));
     $('#jumphint').textContent = c.vehicle === 'boty' ? 'Drž a pusť' : 'Přeskok';
     $('#spring').style.visibility = c.vehicle === 'boty' ? 'visible' : 'hidden';
     document.querySelectorAll('[data-char]').forEach((e) => e.classList.toggle('on', e.dataset.char === id));

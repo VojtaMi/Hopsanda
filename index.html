@@ -28,8 +28,18 @@
     <canvas id="mini" width="190" height="190"></canvas>
     <section id="status">
       <svg viewBox="0 0 64 64" id="badge">
-        <circle cx="32" cy="32" r="30"/><path d="M32 21Q10 10 12 23Q13 30 28 31Q10 34 17 42Q22 46 28 35M32 21Q54 10 52 23Q51 30 36 31Q54 34 47 42Q42 46 36 35M28 22L24 13M36 22L40 13"/>
-        <ellipse cx="32" cy="34" rx="4" ry="14"/><path d="M28 30h8m-8 6h8"/>
+        <circle cx="32" cy="32" r="30"/>
+        <g data-badge="kobylka">
+          <path d="M52 31Q52 24 45 24Q41 24 38 27L12 38Q9 41 14 41L41 40Q52 39 52 31ZM38 27Q36 33 41 40M46 24Q46 15 37 11M48 25Q51 18 56 18"/>
+          <path fill="#1c1c12" d="M35 38L25 18Q22 14 20 18Q20 30 28 39Q32 42 35 38Z"/>
+          <path d="M20 18L15 49L11 50M41 40L45 46L43 52L47 53M35 40L36 47L32 52L36 53"/>
+          <circle cx="47" cy="29.5" r="1"/>
+        </g>
+        <g data-badge="vcela" hidden>
+          <path d="M38 31Q30 25 20 29Q10 34 10 43Q20 50 30 46Q38 43 40 39M10 43L8 45M29 27Q25 36 30 46M20 29Q16 38 20 47"/>
+          <circle cx="45" cy="34" r="7"/><circle cx="47.5" cy="32.5" r="1"/>
+          <path d="M35 28Q22 22 21 14Q23 7 30 11Q36 16 35 28Q36 14 43 11Q49 12 47 18Q44 25 35 28M46 27Q47 21 52 20M50 29Q53 25 57 26M37 42L40 48L38 52M31 46L33 51L31 55"/>
+        </g>
       </svg>
       <div id="who"></div>
       <div class="bar" id="energy"><i></i></div>

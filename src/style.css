@@ -42,6 +42,8 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #mini { top: 22px; right: 26px; width: min(23vh, 16vw, 190px); border-radius: 50%; box-shadow: 0 0 0 3px rgb(20 20 18 / .8), 0 0 0 4px rgb(255 235 200 / .5); }
 #status { left: 2vw; bottom: 4vh; width: 282px; background: var(--glass); padding: 6px 16px 10px 73px; display: grid; grid-template-columns: 1fr auto; gap: 5px; align-items: center; border-radius: 32px 4px 4px 32px; font-size: 13px; }
 #badge { position: absolute; left: -3px; color: var(--gold); width: 70px; background: #1c1c12; border-radius: 50%; }
+#badge [hidden] { display: none; }
+#badge:has([data-badge="kobylka"]:not([hidden])) { color: var(--accent); }
 #who { color: var(--accent); font-weight: bold; font-size: 16px; }
 #speed { font-size: 17px; font-weight: bold; font-variant-numeric: tabular-nums; }
 .bar { grid-column: 1 / -1; background: #0009; transform: skew(-20deg); }
