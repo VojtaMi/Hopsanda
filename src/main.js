@@ -114,20 +114,31 @@ function openMenu() {
   suspendAudio(true);
   if (document.pointerLockElement) document.exitPointerLock();
 }
+/** Velká mapa uvolní myš, aby na ni šlo kliknout. Hra běží dál. */
+function toggleMap(open) {
+  $('#bigmap').hidden = !open;
+  if (!open) lock();
+  else if (document.pointerLockElement) document.exitPointerLock();
+}
+function teleport(x, z) {
+  player.respawn(x, z);
+  cam.target.copy(player.pos);
+  toggleMap(false);
+}
 function releaseKeys() {
   keys.clear(); mouseJump = false;
   player.held = false; player.charge = 0; player.sinceRelease = 9;
 }
 // Se zamknutou myší si první Esc nechá prohlížeč a jen zruší zámek, keydown nepřijde.
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement) { if (!playing) document.exitPointerLock(); }
-  else if (document.hasFocus()) openMenu();
+  if (document.pointerLockElement) { if (!playing || !$('#bigmap').hidden) document.exitPointerLock(); }
+  else if (document.hasFocus() && $('#bigmap').hidden) openMenu();
 });
 document.querySelectorAll('#cards [data-char]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.char)));
 $('#play').addEventListener('click', play);
 addEventListener('keydown', (e) => {
   if (!playing) { if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') play(); return; }
-  if (e.code === 'Escape') { openMenu(); return; }
+  if (e.code === 'Escape') { if ($('#bigmap').hidden) openMenu(); else toggleMap(false); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
@@ -137,7 +148,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyP') showStats(stats.hidden);
   if (e.code === 'KeyG') toggleGraphics();
   if (e.code === 'KeyH') $('#hints').classList.toggle('expanded');
-  if (e.code === 'KeyM') $('#bigmap').hidden = !$('#bigmap').hidden;
+  if (e.code === 'KeyM') toggleMap($('#bigmap').hidden);
   if (e.code === 'KeyN') hud.toast(toggleMute() ? 'Zvuk vypnutý' : 'Zvuk zapnutý', '', 1.2);
   if (e.code === 'KeyR') {
     let best = null, bd = 1e9;
@@ -158,13 +169,17 @@ canvas.addEventListener('mousedown', (e) => {
     player.setJump(true, e.timeStamp / 1000);
   }
 });
+$('#bigmap canvas').addEventListener('click', (e) => {
+  const { x, z } = hud.mapPoint(e);
+  teleport(x, z);
+});
 addEventListener('mouseup', (e) => {
   if (!mouseJump || e.button !== 0) return;
   mouseJump = false;
   if (!keys.has('Space')) player.setJump(false, e.timeStamp / 1000);
 });
 addEventListener('mousemove', (e) => {
-  if (!playing || (document.pointerLockElement !== canvas && !e.buttons)) return;
+  if (!playing || !$('#bigmap').hidden || (document.pointerLockElement !== canvas && !e.buttons)) return;
   cam.yaw -= e.movementX * 0.0024; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.5, 1.2); cam.idle = 0;
 });
 document.addEventListener('visibilitychange', () => { paused = document.hidden; suspendAudio(paused || !playing); resetStats(); });

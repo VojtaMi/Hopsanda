@@ -58,6 +58,11 @@ export class Hud {
     if (!$('#bigmap').hidden) this.drawMap(this.big, 700, 1.4, player, markers, false);
     this.drawCompass(camYaw, player, markers);
   }
+  /** Místo v krajině, na které ukazuje myš na velké mapě. */
+  mapPoint(e) {
+    const r = this.big.canvas.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * 2 * HALF - HALF, z: ((e.clientY - r.top) / r.height) * 2 * HALF - HALF };
+  }
   drawMap(g, size, zoom, pl, markers, follow) {
     const s = follow ? zoom : size / MAP, px = ((pl.pos.x + HALF) / (2 * HALF)) * MAP, pz = ((pl.pos.z + HALF) / (2 * HALF)) * MAP;
     const ox = follow ? size / 2 - px * s : 0, oz = follow ? size / 2 - pz * s : 0;

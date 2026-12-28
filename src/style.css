@@ -10,7 +10,7 @@ body > canvas { position: fixed; inset: 0; display: block; }
 @keyframes pop { 0% { opacity: 0; transform: translateX(-50%) scale(.7); } 15% { opacity: 1; transform: translateX(-50%) scale(1.1); } 60% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-30px); } }
 #toast { top: 20%; left: 50%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity .3s; } #toast.show { opacity: 1; }
 #toast b { display: block; font-size: 38px; line-height: 1.15; } #toast span { font-size: 19px; }
-#bigmap { inset: 0; display: grid; place-items: center; background: rgb(15 14 12 / .6); } #bigmap canvas { height: min(86vh, 86vw); border-radius: 6px; }
+#bigmap { inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; pointer-events: auto; background: rgb(15 14 12 / .6); } #bigmap canvas { cursor: crosshair; height: min(86vh, 86vw); border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { #combo.pop { animation-duration: .01s; } }
 body::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 53% 45%, transparent 52%, #170d083f); z-index: 0; }
 #menu, #hud { position: relative; z-index: 1; }
