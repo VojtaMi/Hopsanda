@@ -86,8 +86,17 @@ export class Player {
       v = d.jumpMax * (1 + 0.055 * this.combo + 0.28 * rebound);
       this.energy = Math.min(100, this.energy + 12);
     } else this.combo = 0;
-    this.vel.y = v; this.grounded = false; this.airTime = 0; this.charge = 0; this.sinceRelease = 9;
+    // Odraz se přičítá ke stoupání, jinak by skok za běhu do kopce skončil ve svahu.
+    const rise = this.speed > 1 ? clamp(this.slopeAlong(this.vel.x / this.speed, this.vel.z / this.speed) * this.speed, 0, 5) : 0;
+    this.vel.y = v + rise; this.grounded = false; this.airTime = 0; this.charge = 0; this.sinceRelease = 9;
     this.events.jump(perfect, this.combo, v);
+  }
+
+  /** Sklon terénu ve směru (dx, dz). Na střechách a kamenech je nulový. */
+  slopeAlong(dx, dz) {
+    const { x, y, z } = this.pos;
+    if (this.grounded && y > heightAt(x, z) + 0.3) return 0;
+    return (heightAt(x + dx * 0.6, z + dz * 0.6) - heightAt(x - dx * 0.6, z - dz * 0.6)) / 1.2;
   }
 
   /** input: { x, z (směr ve světě, délka 0–1), sprint, jump } */
@@ -116,7 +125,9 @@ export class Player {
       if (sp > 1) {
         const nx = v.x / sp, nz = v.z / sp;
         slope = heightAt(p.x + nx, p.z + nz) - heightAt(p.x, p.z);
-        top *= clamp(1 - slope * (wheel ? 0.75 : 0.45), 0.35, 1.25);
+        // Motor kola do kopce táhne, chůze v botách ztrácí. Prudký svah se lépe skáče.
+        const loss = slope > 0 ? (wheel ? 0.45 : 0.9) : wheel ? 0.75 : 0.45;
+        top *= clamp(1 - slope * loss, 0.3, 1.25);
       }
     }
     if (this.gliding) top += 3;
@@ -168,7 +179,7 @@ export class Player {
       }
       v.y = Math.max(v.y, -48);
     }
-    const prevY = p.y;
+    const prevY = p.y, prevGround = heightAt(p.x, p.z);
     p.x += v.x * dt; p.z += v.z * dt;
     p.x = clamp(p.x, -HALF + 14, HALF - 14); p.z = clamp(p.z, -HALF + 14, HALF - 14);
 
@@ -191,8 +202,10 @@ export class Player {
     } else {
       p.y += v.y * dt;
       const g = groundAt(p.x, p.z, Math.max(prevY, p.y));
-      if (p.y <= g && v.y <= 0) {
-        const force = -v.y, dive = this.diving;
+      // Ve stoupání stačí, když se svah zvedá rychleji než postava.
+      const hill = heightAt(p.x, p.z), climb = g === hill ? Math.max(0, (hill - prevGround) / dt) : 0;
+      if (p.y <= g && v.y <= climb) {
+        const force = Math.max(0, -v.y), dive = this.diving;
         p.y = g; v.y = 0; this.climb = 0; this.grounded = true; this.sinceLand = 0;
         this.landingSpeed = force;
         this.impact = clamp(force / 24);
@@ -216,7 +229,9 @@ export class Player {
   animate(dt) {
     const r = this.model.root;
     r.position.copy(this.pos); r.rotation.y = this.yaw;
-    const footfall = this.model.update({ speed: this.speed, grounded: this.grounded, bouncing: this.bouncing, charge: this.charge, vy: this.vel.y, gliding: this.gliding, diving: this.diving, turn: this.turn, impact: this.impact, time: this.time }, dt);
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    const slope = this.slopeAlong(s, c), side = this.slopeAlong(c, -s);
+    const footfall = this.model.update({ slope, side, speed: this.speed, grounded: this.grounded, bouncing: this.bouncing, charge: this.charge, vy: this.vel.y, gliding: this.gliding, diving: this.diving, turn: this.turn, impact: this.impact, time: this.time }, dt);
     if (footfall) this.events.step?.(footfall);
   }
 }

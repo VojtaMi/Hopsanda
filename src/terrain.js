@@ -5,11 +5,17 @@ export const HALF = 500, N = 400, CELL = (HALF * 2) / N;
 export const START = { x: 262, z: 32 }, TOWN = { x: -170, z: 60 }, CASTLE = { x: -340, z: -70 }, LOOKOUT = { x: 215, z: -235 };
 export const VIADUCT = { x: -30, z0: -272, z1: 160, y: 30 };
 
+const TOWN_Y = 9, CASTLE_Y = 66;
 const PATHS = [
   [[380, 20], [320, 45], [262, 32], [215, 48], [165, 28], [110, 70], [50, 58], [-30, 72], [-100, 62], [-170, 60]],
-  [[-170, 60], [-215, 28], [-255, 5], [-288, -22], [-318, -24], [-338, -34], [-339, -58]],
+  // na hrad: mírná cesta kolem celého kopce
+  [[-170, 60], [-200, 37], [-224, 21], [-236, 6], [-234, -9], [-219, -37], [-222, -70], [-230, -100], [-250, -122], [-271, -139], [-295, -149], [-317, -154], [-340, -154],
+    [-361, -148], [-379, -137], [-393, -123], [-402, -106], [-405, -87], [-403, -70], [-398, -55], [-389, -42], [-377, -33], [-362, -27], [-347, -28], [-339, -40], [-339, -58]],
   [[165, 28], [195, -40], [172, -120], [205, -190], [215, -235]],
+  // vyšlapaná zkratka na hrad, nahoře se napojí na cestu
+  [[-224, 21], [-241, 18], [-256, 15], [-276, 21], [-297, 22], [-316, 19], [-333, 15], [-347, 7], [-358, -3], [-366, -14], [-371, -28]],
 ];
+export const CASTLE_ROAD = 1, CASTLE_TRAIL = 3;
 export const pathPoints = PATHS.map((p) =>
   new THREE.CatmullRomCurve3(p.map(([x, z]) => new THREE.Vector3(x, 0, z))).getSpacedPoints(160));
 
@@ -22,9 +28,9 @@ export function rawHeight(x, z) {
   h += 24 * Math.exp(-(((x - LOOKOUT.x) ** 2 + (z - LOOKOUT.z) ** 2) / 70 ** 2));
   h += smooth(430, 1500, r) * (fbm(x / 520 + 9, z / 520 + 3, 4) * 300 - 60);
   h += 330 * Math.exp(-Math.hypot(x - 90, z + 1350) / 330); // Ještěd na obzoru
-  h = flat(h, x, z, TOWN, 9, 78, 130);
+  h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
   const dc = Math.hypot(x - CASTLE.x, z - CASTLE.z);
-  h = lerp(h, 66, smooth(125, 30, dc));
+  h = lerp(h, CASTLE_Y, smooth(125, 30, dc));
   h = flat(h, x, z, { x: VIADUCT.x, z: VIADUCT.z0 - 6 }, VIADUCT.y, 12, 60);
   h = flat(h, x, z, { x: VIADUCT.x, z: VIADUCT.z1 + 6 }, VIADUCT.y, 12, 50);
   return h;
@@ -48,6 +54,37 @@ for (let k = 0; k < 4; k++) {
     const o = j * W + i, w = smooth(8, 3, PD[o]);
     if (w > 0) H[o] = lerp(src[o], (src[o - 1] + src[o + 1] + src[o - W] + src[o + W]) / 4, w);
   }
+}
+
+/** Zařízne cestu do svahu: napříč je rovná, podélně drží výšky z profilu. Větší wear cestu v masce zúží. */
+function carve(pts, profile, core, edge, wear) {
+  const near = new Map();
+  for (let k = 0; k < pts.length - 1; k++) {
+    const a = pts[k], b = pts[k + 1], dx = b.x - a.x, dz = b.z - a.z, ll = dx * dx + dz * dz;
+    const lo = (v) => Math.max(0, Math.floor((v - edge + HALF) / CELL)), hi = (v) => Math.min(N, Math.ceil((v + edge + HALF) / CELL));
+    for (let j = lo(Math.min(a.z, b.z)); j <= hi(Math.max(a.z, b.z)); j++) for (let i = lo(Math.min(a.x, b.x)); i <= hi(Math.max(a.x, b.x)); i++) {
+      const x = i * CELL - HALF, z = j * CELL - HALF, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / ll);
+      const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t), o = j * W + i;
+      if (d < edge && !(near.get(o)?.d <= d)) near.set(o, { d, h: lerp(profile[k], profile[k + 1], t) });
+    }
+  }
+  for (const [o, { d, h }] of near) {
+    H[o] = lerp(H[o], h, smooth(edge, core, d));
+    PD[o] = Math.min(PD[o], Math.max(0, d + wear));
+  }
+}
+/** Stálé stoupání mezi body i0 a i1, na obou koncích zaoblené. */
+function grade(pts, i0, i1, h0, h1) {
+  const raw = pts.map((_, i) => lerp(h0, h1, clamp((i - i0) / (i1 - i0))));
+  return raw.map((_, i) => { let s = 0; for (let k = -4; k <= 4; k++) s += raw[clamp(i + k, 0, raw.length - 1)]; return s / 9; });
+}
+{
+  const nearest = (pts, x, z) => pts.reduce((b, p, i) => Math.hypot(p.x - x, p.z - z) < Math.hypot(pts[b].x - x, pts[b].z - z) ? i : b, 0);
+  const road = pathPoints[CASTLE_ROAD], trail = pathPoints[CASTLE_TRAIL];
+  const roadH = grade(road, nearest(road, -230, 14), nearest(road, -339, -42), TOWN_Y, CASTLE_Y);
+  const top = roadH[nearest(road, trail.at(-1).x, trail.at(-1).z)];
+  carve(trail, grade(trail, nearest(trail, -241, 18), trail.length - 5, TOWN_Y, top), 2, 6.5, 0.35);
+  carve(road, roadH, 3.4, 11, -0.9);
 }
 
 function sampleGrid(grid, x, z) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, forestAt, VIADUCT } from './terrain.js';
+import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, forestAt, VIADUCT } from './terrain.js';
 import { CHARACTERS } from './characters.js';
 const $ = (s) => document.querySelector(s);
 const MAP = 500;
@@ -23,7 +23,7 @@ export class Hud {
     const P = (x, z) => [((x + HALF) / (2 * HALF)) * MAP, ((z + HALF) / (2 * HALF)) * MAP];
     g.lineCap = 'round';
     g.strokeStyle = '#8b7a6a'; g.lineWidth = 3; g.beginPath(); g.moveTo(...P(VIADUCT.x, VIADUCT.z0)); g.lineTo(...P(VIADUCT.x, VIADUCT.z1)); g.stroke();
-    for (const pts of pathPoints) { g.strokeStyle = '#e9b765'; g.lineWidth = 2.2; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
+    for (const pts of pathPoints) { const trail = pts === pathPoints[CASTLE_TRAIL]; g.strokeStyle = trail ? '#c99a5c' : '#e9b765'; g.lineWidth = trail ? 1.1 : 2.2; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.fillStyle = '#d9785a'; for (let i = 0; i < 60; i++) { const a = i * 2.4, r = 18 + ((i * 7) % 60); g.fillRect(...P(TOWN.x + Math.cos(a) * r, TOWN.z + Math.sin(a) * r), 4, 4); }
     g.fillStyle = '#ddd2c0'; const [cx, cy] = P(CASTLE.x, CASTLE.z); g.fillRect(cx - 9, cy - 7, 18, 14); g.fillRect(cx - 2, cy - 13, 7, 9);
     g.fillStyle = '#c98f4e'; const [lx, ly] = P(LOOKOUT.x, LOOKOUT.z); g.beginPath(); g.moveTo(lx, ly - 8); g.lineTo(lx + 6, ly + 5); g.lineTo(lx - 6, ly + 5); g.fill();

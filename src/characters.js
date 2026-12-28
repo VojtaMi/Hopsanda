@@ -101,10 +101,10 @@ export function createCharacter(id) {
   // Obě postavy na skákacích botách mají stejnou kostru i pohyb, liší se jen tvary.
   const { root, lean, hips, torso, head, antennae, arms, legs, wings, follow } = green ? createGrasshopper() : createBeetle();
   const A = 0.45, B = 0.97;
-  const st = { phase: 0, pace: 0, run: 0, air: 0, glide: 0, squash: 0, lag: 0, lagSpeed: 0, bounce: 0, dive: 0 };
+  const st = { phase: 0, pace: 0, run: 0, air: 0, glide: 0, squash: 0, lag: 0, lagSpeed: 0, bounce: 0, dive: 0, slope: 0, side: 0 };
   return {
     root, id,
-    /** s: speed, grounded, charge, vy, gliding, diving, turn, impact, sprinting, time */
+    /** s: speed, grounded, charge, vy, gliding, diving, turn, impact, sprinting, time, slope (dopředu), side (doleva, místní +x) */
     update(s, dt) {
       const k = clamp(s.speed / 14);
       st.run = damp(st.run, s.grounded ? clamp(s.speed / 5) : 0, 10, dt);
@@ -113,6 +113,9 @@ export function createCharacter(id) {
       st.dive = damp(st.dive, s.diving ? 1 : 0, 12, dt);
       st.squash = damp(st.squash, s.grounded ? Math.max(s.charge, s.impact) : 0, 16, dt);
       const swing = Math.sin(s.time * 2.2) * 0.02;
+      st.slope = damp(st.slope, s.grounded ? clamp(s.slope ?? 0, -1, 1) : 0, 10, dt);
+      st.side = damp(st.side, s.grounded ? clamp(s.side ?? 0, -1, 1) : 0, 10, dt);
+      const steep = Math.min(1, Math.hypot(st.slope, st.side)), shift = clamp(st.slope, -0.4, 0.8) * 0.13;
       lean.rotation.z = damp(lean.rotation.z, -s.turn * 0.28, 7, dt);
 
       let footfall = 0;
@@ -140,25 +143,28 @@ export function createCharacter(id) {
       st.bounce = bounce;
       st.lagSpeed += ((st.bounce - st.lag) * 170 - st.lagSpeed * 16) * dt;
       st.lag += st.lagSpeed * dt;
-      const hh = 1.31 - st.squash * 0.36 + bounce + swing * (1 - st.run);
-      hips.position.set(0.018 * Math.cos(st.phase) * motion, hh, -st.squash * 0.08);
+      const hh = 1.31 - st.squash * 0.36 + bounce + swing * (1 - st.run) - steep * (0.05 + 0.08 * st.run);
+      hips.position.set(0.018 * Math.cos(st.phase) * motion, hh, -st.squash * 0.08 + shift);
       lean.rotation.x = damp(lean.rotation.x, st.glide * 0.75 - st.dive * 0.15, 8, dt);
       for (const l of legs) {
         const ph = st.phase + (l.s > 0 ? Math.PI : 0);
         const reach = Math.sin(ph), support = Math.cos(ph);
         const comp = 0.2 * st.squash + Math.max(0, support) * contact * motion * (0.03 + 0.075 * bound);
-        const stride = -Math.tanh(reach * (1 + 0.52 * bound)) * (0.31 + 0.35 * bound + 0.11 * sprint);
+        const stride = -Math.tanh(reach * (1 + 0.52 * bound)) * (0.31 + 0.35 * bound + 0.11 * sprint) * (1 - 0.4 * steep);
         const lift = Math.max(0, -support) ** 2 * (0.17 + 0.29 * bound);
         const len = B - comp;
         let f = stride * st.run + (1 - st.run) * l.s * 0.05;
         let d = hh - 0.03 - lift * st.run - footLift;
+        // Každá noha hledá svou výšku svahu. Boky jsou posunuté do kopce, chodidla ne.
+        d -= st.slope * f + st.side * l.s * 0.14; f -= shift;
         const tuck = st.air * (1 - st.dive);
         f = lerp(f, l.s * 0.24 - 0.1 - st.glide * 0.25, tuck); d = lerp(d, 1.02 + l.s * 0.1 + (s.vy < 0 ? 0.13 : 0) + st.glide * 0.12, tuck);
         legIK(l, f, d, A, len); l.hip.rotation.z = l.s * (0.05 + st.air * 0.05);
+        l.pad?.rotation.set(-Math.atan(st.slope), 0, Math.atan(st.side));
         l.spring.scale.set(1, 1 - comp / 0.97, 1 + comp * 2.6);
       }
       const pitch = (0.22 * k + 0.07 * sprint + 0.045 * arc) * motion;
-      torso.rotation.set(0.08 + pitch + st.squash * 0.45 - st.air * 0.05, Math.sin(st.phase) * 0.075 * st.run, 0);
+      torso.rotation.set(0.08 + clamp(st.slope, -0.4, 0.8) * 0.4 + pitch + st.squash * 0.45 - st.air * 0.05, Math.sin(st.phase) * 0.075 * st.run, 0);
       const armSwing = 0.22 + k * 0.42;
       for (const a of arms) {
         const run = -Math.sin(st.phase + (a.s > 0 ? 0 : Math.PI)) * armSwing * st.run;

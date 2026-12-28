@@ -186,7 +186,7 @@ export function createBuildings(scene) {
   for (let i = 0; i < 3; i++) logs.add(cyl(0.34, 0.34, 5, 9), 0x7a5637, 0, 0.35 + i * 0.6, (i % 2) * 0.12, 0, 0, Math.PI / 2);
   for (const s of [-1, 1]) logs.box(0.22, 2.3, 0.22, 0x5a3d28, s * 2, 1.1, 0.42).box(0.22, 2.3, 0.22, 0x5a3d28, s * 2, 1.1, -0.42);
   const lg = logs.geometry(), lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-  return [[137, 46.5, 1.0], [80, 69.5, 1.45], [8, 59, 1.4], [187, -80, 0.3], [-238, 12, 1.0]].map(([x, z, rot]) => {
+  return [[137, 46.5, 1.0], [80, 69.5, 1.45], [8, 59, 1.4], [187, -80, 0.3], [-242, 17.8, 1.33]].map(([x, z, rot]) => {
     const m = new THREE.Mesh(lg, lm), y = heightAt(x, z);
     m.position.set(x, y - 0.1, z); m.rotation.y = rot; m.castShadow = m.receiveShadow = true;
     scene.add(m);

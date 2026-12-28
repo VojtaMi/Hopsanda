@@ -270,7 +270,7 @@ export function createBee() {
   add(frame, std(0xff3a20, 0, 0.4, { emissive: 0xff2008, emissiveIntensity: 2 }), ball, [0, 0.225, -0.288], [0.65, 0, 0], [0.045, 0.014, 0.012]);
   finish();
 
-  const st = { air: 0, squash: 0, spin: 0, trail: 0, sway: 0, wave: 0, sus: 0, susSpeed: 0, legs: 0, grounded: true };
+  const st = { air: 0, squash: 0, spin: 0, trail: 0, sway: 0, wave: 0, sus: 0, susSpeed: 0, legs: 0, slope: 0, grounded: true };
   return {
     root, id: 'vcela',
     update(s, dt) {
@@ -279,7 +279,10 @@ export function createBee() {
       st.squash = damp(st.squash, s.grounded ? Math.max(s.charge, s.impact) : 0, 16, dt);
       const swing = Math.sin(s.time * 2.2) * 0.02;
       lean.rotation.z = damp(lean.rotation.z, -s.turn * 0.55, 7, dt);
-      lean.rotation.x = damp(lean.rotation.x, 0.03 + k * 0.17, 5, dt);
+      // Kolo se svahu dotýká bokem pláště, proto se střed o kousek zvedne. Jezdkyně se nakloní proti svahu.
+      st.slope = damp(st.slope, s.grounded ? clamp(s.slope ?? 0, -1, 1) : 0, 8, dt);
+      lean.position.y = 0.3 * (Math.hypot(1, st.slope) - 1);
+      lean.rotation.x = damp(lean.rotation.x, 0.03 + k * 0.17 + clamp(st.slope, -0.5, 0.8) * 0.22, 5, dt);
       st.spin = (st.spin + s.speed * dt / 0.3) % (PI * 2); spin.rotation.x = st.spin;
 
       // Kolo zůstává na zemi, rám s jezdkyní se po dopadu zhoupne na tlumené pružině.

@@ -232,10 +232,10 @@ export function createGrasshopper() {
 
     // teleskop pod stupačkou; píst jezdí s kopýtkem dovnitř
     add(knee, dark, new THREE.CylinderGeometry(0.023, 0.027, 0.17, 14), [0, -0.625, 0]); add(knee, lime, new THREE.TorusGeometry(0.0245, 0.0055, 6, 18), [0, -0.705, 0], [PI / 2, 0, 0]);
-    const hoof = group(knee, 0, -TIP);
+    const hoof = group(knee, 0, -TIP), pad = group(hoof); // patka se natáčí podle svahu, píst ne
     add(hoof, brass, new THREE.CylinderGeometry(0.0125, 0.0125, 0.28, 10), [0, 0.19, 0]);
-    add(hoof, green, loft([[0.035, 0.05, 0.05, 0], [0.06, 0.045, 0.05, 0], [0.1, 0.03, 0.036, 0]], 16)); add(hoof, glow, new THREE.TorusGeometry(0.05, 0.0045, 5, 24), [0, 0.04, 0], [PI / 2, 0, 0]);
-    add(hoof, suit, loft([[-0.006, 0.046, 0.05, 0], [0.004, 0.058, 0.062, 0], [0.03, 0.054, 0.058, 0], [0.042, 0.044, 0.048, 0]], 18));
+    add(pad, green, loft([[0.035, 0.05, 0.05, 0], [0.06, 0.045, 0.05, 0], [0.1, 0.03, 0.036, 0]], 16)); add(pad, glow, new THREE.TorusGeometry(0.05, 0.0045, 5, 24), [0, 0.04, 0], [PI / 2, 0, 0]);
+    add(pad, suit, loft([[-0.006, 0.046, 0.05, 0], [0.004, 0.058, 0.062, 0], [0.03, 0.054, 0.058, 0], [0.042, 0.044, 0.048, 0]], 18));
 
     // listová pružina je upnutá do rámu i kopýtka; při stlačení se vyklene kolem spojnice obou konců
     const bow = group(knee, CLAMP.x, CLAMP.y, CLAMP.z), end = V(0, -TIP + 0.055, -0.03), rest = end.distanceTo(CLAMP);
@@ -244,7 +244,7 @@ export function createGrasshopper() {
     add(bow, dark, leaf(arc)); add(bow, black, leaf(arc.slice(1).map(([y, z, w, t], i, l) => [y, z + (i === l.length - 1 ? 0.01 : 0.022), w * 0.8, t])));
     add(bow, glow, leaf(arc.slice(1, 4).map(([y, z, w]) => [y, z - 0.011, w * 0.3, 0.007]), 18));
     for (const i of [1, 3]) add(bow, green, box(0.07, 0.034, 0.052), [0, arc[i][0], arc[i][1] + 0.01], [i === 1 ? 0.62 : -0.62, 0, 0]);
-    return { s, hip, knee, foot, hoof, bow, end, rest, spring: new THREE.Group() };
+    return { s, hip, knee, foot, hoof, pad, bow, end, rest, spring: new THREE.Group() };
   });
 
   // --- křídla: úzké krovky nahoře, široká blanitá pod nimi ---
