@@ -1,4 +1,4 @@
-# Plán: cesty, rybník, město, statky a větší mapa
+# Plán: cesty, zřícenina, rybník, město a statky
 
 Stav k 29. 12. 2026: domluvený směr, zatím nic z toho není postavené. Trasy, umístění a podoba jsou návrh a dají se měnit.
 
@@ -8,12 +8,12 @@ Stav k 29. 12. 2026: domluvený směr, zatím nic z toho není postavené. Trasy
 
 1. Síť cest
 2. Turistické značení (udělat rovnou s cestami)
-3. Rybník s mlýnem
-4. Město a hrad
-5. Pole, sady a statky
-6. Sektory a zvětšení mapy na 2 × 2 km
+3. Zřícenina s výhledem
+4. Rybník s mlýnem
+5. Město a hrad
+6. Pole, sady a statky
 
-Nejdřív zaplnit dnešní 1 × 1 km, potom zvětšovat. Prázdné 2 km by byly horší než plný 1 km.
+Zůstáváme u dnešní mapy 1 × 1 km, místa je na ní dost. Zvětšení je odložené, viz konec plánu.
 
 ## 1. a 2. Čtyři značené trasy
 
@@ -24,9 +24,13 @@ Sever je nahoře. Pilovité úseky náčrtu jsou prudké svahy, ve hře mají b�
 | Trasa | Kudy | Délka | Ráz |
 |---|---|---:|---|
 | Červená | hory – start – město – hrad | 1,4 km | hlavní cesta, už existuje |
-| Modrá | rozcestí u startu – rozhledna – pod severním koncem viaduktu – hrad | 1,6 km | lesy a výhledy |
+| Modrá | rozcestí u startu – rozhledna – pod severním koncem viaduktu – statky – hrad | 1,6 km | lesy a výhledy |
 | Zelená | start – jižní lesy a louky – hráz rybníka – jihozápadní pole – město | 1,7 km | pohodová |
-| Žlutá | rozhledna – horský les – jihovýchodní statky, tam se napojí na zelenou | 1,1 km | skoro rovná, na rychlou jízdu |
+| Žlutá | rozhledna – horský les – zřícenina, za ní se napojí na zelenou | 1,1 km | lesní, skoro rovná, na rychlou jízdu |
+
+K tomu **mlýnská cesta** z města rovnou k mlýnu, 0,3 km. Je to polní cesta pro povozy: širší než pěšiny, s vyjetými kolejemi, bez barevné značky, ale s rozcestníkem na obou koncích. Se zelenou trasou dá kratší okruh město – mlýn – pole – město.
+
+A **spojka pod viaduktem** mezi červenou a zelenou, 0,2 km, skoro rovná. Vede podél jižní části viaduktu, je široká jako značené trasy, bez barevné značky a s rozcestníkem na obou koncích. Jižní okruh rozdělí na dva kratší: východní přes start a západní přes město a rybník.
 
 Trasy tvoří dva velké okruhy, aby se hráč nevracel stejnou cestou.
 
@@ -40,7 +44,9 @@ Orientační body tras (x, z), kladné x je východ a kladné z jih:
 
 - Modrá: (165, 28), dál stávající cestou k rozhledně (215, −235), pak (90, −330), (−30, −290), (−190, −330), (−330, −260), (−340, −154)
 - Zelená: (262, 32), (250, 200), (130, 300), (−30, 230), (−155, 300), (−215, 335), (−330, 400), (−410, 300), (−330, 200), (−170, 60)
-- Žlutá: (215, −235), (330, −300), (410, −170), (380, 20), (400, 170), (330, 300), (250, 200)
+- Žlutá: (215, −235), (330, −300), (410, −170), (380, 20), (400, 170), (300, 318), (250, 200)
+- Mlýnská cesta: (−170, 60), (−215, 80), (−250, 110), (−230, 160), (−245, 205), (−255, 250), (−270, 305). Sklon většinou do 5 %, nejvýš kolem 12 %. Prvních asi 100 m z města má společných se zelenou, u mlýna ji zbývá dotáhnout na zelenou u hráze.
+- Spojka pod viaduktem: (−45, 70), (−60, 115), (−75, 165), (−45, 220). Sklon většinou kolem 1 %, nejvýš asi 5 %.
 
 Na co myslet:
 
@@ -49,27 +55,56 @@ Na co myslet:
 - `CASTLE_ROAD` a `CASTLE_TRAIL` jsou indexy do `pathPoints`, nové cesty proto přidávat na konec.
 - Klávesa R vrací hráče na nejbližší cestu, bude tedy platit i pro nové trasy.
 
-## 3. Rybník s mlýnem
+### Volitelně: neoficiální pěšiny
+
+Vyšlapané zkratky a odbočky bez značek, až budou hotové značené trasy.
+
+- Vzhled: úzký, místy přerušovaný pruh ušlapané hlíny a řidší trávy. Terén se kvůli nim neupravuje, takže můžou být prudší a hrbolatější než trasy.
+- Bez značek a rozcestníků. Na mapě nejsou, nebo se objeví jako tenká tečkovaná čára, až je hráč projede.
+- Každá musí být zkratka nebo někam vést: na houbové místo, k vyhlídce, na mýtinu.
+- Stačí 4 až 6 krátkých. Padlé kmeny přes pěšinu jen v horách za startem.
+- Klávesa R na ně nevrací, jen na cesty a značené trasy. Pěšiny proto nepatří do `pathPoints`, ale do vlastního seznamu.
+
+Náměty, přesné vedení se teprve najde podle terénu:
+
+- přímá zkratka od startu ke zřícenině
+- přímý sešup od rozhledny ke startu
+- propojka mezi modrou a červenou podél viaduktu, naváže na spojku k zelené
+- odbočka ze žluté na houbové místo v horském lese
+- strmá zkratka z města k hradu mimo točitou cestu
+- obchůzka kolem rybníka po břehu naproti hrázi
+
+## 3. Zřícenina s výhledem
+
+Cíl žluté trasy, aby měl horský les na východě svůj důvod.
+
+- Místo: kolem (290, 310). Kopec ve výšce 84 m, asi o 6 m nad okolím, kousek od napojení na zelenou trasu.
+- Z přízemí výhled není, brání mu les. Podle výpočtu je hrad vidět z očí 8 m nad zemí a město z 11 m, při stromech vysokých 12 m a vykáceném okruhu 25 m. Plošina věže proto musí být aspoň 11 m vysoko. Ověřit ve hře.
+- Podoba: pobořená věž s plošinou, zbytky hradeb, prázdné okno mířící na hrad, břečťan, mech a spadlé kameny.
+- Nahoru se musí dostat obě postavy: Včela po schodech nebo rampě kolem věže, Kobylka i skoky po zdech.
+- Objevení zříceniny může být další úkol, podobně jako vyhlídka na Ještěd.
+
+## 4. Rybník s mlýnem
 
 Jihozápad je prázdný a voda ve hře zatím nikde není.
 
 - Místo: kolem (−215, 280). Je tam přirozená prohlubeň ve výšce 12–17 m, okolí je asi o 3 m výš, takže stačí málo kopat.
 - Velikost asi 80–100 m, rákosí, molo a staré stromy na hrázi.
-- Po hrázi na jižní straně vede zelená trasa. U ní stojí mlýn, později třeba cíl další zakázky.
+- Po hrázi na jižní straně vede zelená trasa. Na jejím západním konci, kolem (−270, 305), stojí mlýn, kam vede i mlýnská cesta z města. Mlýn může být později cíl další zakázky.
 - Hladina nejdřív jednoduchá, bez skutečných odrazů, kvůli výkonu na Intelu.
 
 **Zbývá rozhodnout:** co se stane, když postava vjede do vody. Návrh: na mělkém kraji se jen zpomalí, z hloubky ji hra vrátí na břeh. Další možnost je odraz od hladiny.
 
-## 4. Město a hrad
+## 5. Město a hrad
 
 Oboje je zatím hodně jednoduché. Začít až po cestách, aby bylo jasné, odkud se do města přijíždí.
 
 - Město: nejdřív náměstí s radnicí a kašnou.
 - Hrad: hradby s bránou.
 
-## 5. Pole, sady a statky
+## 6. Pole, sady a statky
 
-- **Jihovýchod:** statky a pastviny, zhruba kolem (350, 300), u žluté a zelené trasy. Je to náhorní plošina ve výšce 75–90 m se sklonem kolem 10–16 %. Kvůli nim se vykácí část lesa. Horský les přímo za startem zůstane, i s padlými stromy.
+- **Severozápad:** statky a pastviny na otevřené louce kolem (−390, −280), druhé místo je (−230, −250). Okruh 60 m je bez lesa, sklon 8–11 %, modrá trasa vede kolem.
 - **Jihozápad:** pole a sady za rybníkem, zhruba kolem (−380, 370). Mapa tam má žluté plochy už teď.
 - Pár polí i u města.
 
@@ -79,9 +114,11 @@ Od nejsnazšího:
 2. Pole: barva a řádky v zemi, obilí stejnou technikou jako tráva.
 3. Statky: dům už ve hře je, přibude stodola, plot a dvůr na srovnaném terénu.
 
-Severozápad (hrad a lesy) je taky dost prázdný, zatím pro něj není nápad.
+Východ zůstane lesem. Kvůli statkům se nekácí: na východ od x = 100 není žádné otevřené mírné místo, jen svah se sklonem kolem 26 %.
 
-## 6. Sektory a větší mapa
+## Odloženo: sektory a větší mapa
+
+Teď se nedělá. Zapsané pro případ, že by dnešní mapa přestala stačit.
 
 Zvětšení na 2 × 2 km je dobře zvládnutelné a stačí na něj jednoduché sektory. Donačítání za běhu řešit až kolem 4 × 4 km.
 
@@ -108,7 +145,7 @@ Na celý snímek je při 60 FPS 16,7 ms.
 **Postup:**
 
 1. Sektory 125 m se seznamem stromů a budov, sektory mimo záběr se přeskočí celé.
-2. Mapa oblastí: pro každé místo určí les, louku, pole, sad, rybník nebo statek. Řídí se podle ní barva země, tráva, stromy i minimapa. Hodí se už pro rybník a pole, takže ji založit nejpozději s nimi.
+2. Mapa oblastí: pro každé místo určí les, louku, pole, sad, rybník nebo statek. Řídí se podle ní barva země, tráva, stromy i minimapa. Hodí se i bez zvětšení, založit ji nejpozději s rybníkem a poli.
 3. Zvětšit na 2 km. Město, hrad a cesty zůstanou na místě, nová krajina přibude kolem.
 
 ## Později
