@@ -103,6 +103,9 @@ function capeMaterial() {
   return std(0xffffff, 0, 0.55, { map: texture(color), emissiveMap: texture(light), emissive: 0xff9a10, emissiveIntensity: 0.75, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide });
 }
 
+/** Zdvih odpružení v metrech: v klidu je rám o tolik výš nad kolem. */
+const SUSPENSION = 0.06;
+
 export function createBee() {
   // Barvy nesou vrcholy, takže látka i zbroj potřebují v kloubu jen po jednom vykreslení.
   const matte = std(0xffffff, 0.05, 0.8, { vertexColors: true }), glossy = std(0xffffff, 0.25, 0.35, { vertexColors: true });
@@ -246,7 +249,7 @@ export function createBee() {
   });
 
   // --- jednokolka: hladký disk s jedním svítícím obloukem ---
-  const uni = group(lean, 0, 0.3), spin = group(uni);
+  const uni = group(lean, 0, 0.3), spin = group(uni), frame = group(uni, 0, SUSPENSION); frame.name = 'ram';
   add(spin, suit, ring([[0.2, -0.055], [0.255, -0.066], [0.285, -0.05], [0.3, 0], [0.285, 0.05], [0.255, 0.066], [0.2, 0.055]], 44));
   for (let i = 0; i < 28; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? 0.5 : 0)) / 28 * PI * 2; add(spin, black, box(0.045, 0.006, 0.014), [s * 0.026, Math.cos(a) * 0.296, Math.sin(a) * 0.296], [a, s * 0.5, 0]); }
   for (const s of [-1, 1]) {
@@ -255,19 +258,19 @@ export function createBee() {
     add(spin, black, new THREE.CylinderGeometry(0.155, 0.17, 0.014, 6), [s * 0.063, 0, 0], x);
     add(spin, gold, new THREE.CylinderGeometry(0.03, 0.03, 0.012, 6), [s * 0.072, 0, 0], x);
     add(spin, glow, new THREE.TorusGeometry(0.193, 0.0085, 6, 44, PI * 1.25), [s * 0.064, 0, 0], [0, PI / 2, 0]);
-    add(uni, black, tube([[s * 0.085, -0.06, 0], [s * 0.1, 0.08, -0.03], [s * 0.088, 0.26, -0.03]], 0.018, 12, 8));
-    add(uni, black, box(0.13, 0.022, 0.26), [s * 0.155, -0.062, 0.04]);
-    add(uni, glow, box(0.004, 0.008, 0.2), [s * 0.221, -0.062, 0.04]);
-    add(uni, suit, ball, [s * 0.084, 0.29, 0.01], none, [0.02, 0.075, 0.1]);
+    add(frame, black, tube([[s * 0.085, -0.06, 0], [s * 0.1, 0.08, -0.03], [s * 0.088, 0.26, -0.03]], 0.018, 12, 8));
+    add(frame, black, box(0.13, 0.022, 0.26), [s * 0.155, -0.062, 0.04]);
+    add(frame, glow, box(0.004, 0.008, 0.2), [s * 0.221, -0.062, 0.04]);
+    add(frame, suit, ball, [s * 0.084, 0.29, 0.01], none, [0.02, 0.075, 0.1]);
   }
-  add(uni, dark, ring([[0.314, -0.082], [0.327, -0.082], [0.352, -0.058], [0.364, 0], [0.352, 0.058], [0.327, 0.082], [0.314, 0.082], [0.314, -0.082]], 28, PI / 2 - 1.15, 2.3));
-  for (const s of [-1, 1]) add(uni, gold, ring([[0.345, -0.007], [0.352, 0], [0.345, 0.007]], 28, PI / 2 - 1.1, 2.2), [s * 0.066, 0, 0]);
-  add(uni, black, loft([[0.3, 0.078, 0.17, 0], [0.38, 0.074, 0.15, 0], [0.43, 0.05, 0.11, 0], [0.445, 0.02, 0.06, 0]]));
-  add(uni, std(0xfff2d0, 0, 0.3, { emissive: 0xfff0c0, emissiveIntensity: 3 }), ball, [0, 0.238, 0.277], [-0.7, 0, 0], [0.04, 0.02, 0.014]);
-  add(uni, std(0xff3a20, 0, 0.4, { emissive: 0xff2008, emissiveIntensity: 2 }), ball, [0, 0.225, -0.288], [0.65, 0, 0], [0.045, 0.014, 0.012]);
+  add(frame, dark, ring([[0.314, -0.082], [0.327, -0.082], [0.352, -0.058], [0.364, 0], [0.352, 0.058], [0.327, 0.082], [0.314, 0.082], [0.314, -0.082]], 28, PI / 2 - 1.15, 2.3));
+  for (const s of [-1, 1]) add(frame, gold, ring([[0.345, -0.007], [0.352, 0], [0.345, 0.007]], 28, PI / 2 - 1.1, 2.2), [s * 0.066, 0, 0]);
+  add(frame, black, loft([[0.3, 0.078, 0.17, 0], [0.38, 0.074, 0.15, 0], [0.43, 0.05, 0.11, 0], [0.445, 0.02, 0.06, 0]]));
+  add(frame, std(0xfff2d0, 0, 0.3, { emissive: 0xfff0c0, emissiveIntensity: 3 }), ball, [0, 0.238, 0.277], [-0.7, 0, 0], [0.04, 0.02, 0.014]);
+  add(frame, std(0xff3a20, 0, 0.4, { emissive: 0xff2008, emissiveIntensity: 2 }), ball, [0, 0.225, -0.288], [0.65, 0, 0], [0.045, 0.014, 0.012]);
   finish();
 
-  const st = { air: 0, squash: 0, spin: 0, trail: 0, sway: 0, wave: 0 };
+  const st = { air: 0, squash: 0, spin: 0, trail: 0, sway: 0, wave: 0, sus: 0, susSpeed: 0, grounded: true };
   return {
     root, id: 'vcela',
     update(s, dt) {
@@ -279,8 +282,16 @@ export function createBee() {
       lean.rotation.x = damp(lean.rotation.x, 0.03 + k * 0.17, 5, dt);
       st.spin = (st.spin + s.speed * dt / 0.3) % (PI * 2); spin.rotation.x = st.spin;
 
-      const crouch = 0.05 + k * 0.1 + st.squash * 0.18 + st.air * 0.12, hh = 1.19 - crouch;
-      hips.position.set(0, hh, -0.03 - crouch * 0.25);
+      // Kolo zůstává na zemi, rám s jezdkyní se po dopadu zhoupne na tlumené pružině.
+      if (s.grounded && !st.grounded) st.susSpeed -= Math.min(1.6, s.impact * 3.8);
+      st.grounded = s.grounded;
+      st.susSpeed += ((s.grounded ? 0 : 0.018) - st.sus) * 210 * dt; st.susSpeed *= Math.exp(-9 * dt);
+      st.sus += st.susSpeed * dt;
+      if (st.sus < -SUSPENSION) { st.sus = -SUSPENSION; st.susSpeed = 0; }
+      frame.position.y = SUSPENSION + st.sus;
+
+      const crouch = 0.05 + k * 0.1 + st.squash * 0.18 + st.air * 0.12 - st.sus * 1.5, hh = 1.19 - crouch;
+      hips.position.set(0, hh + frame.position.y, -0.03 - crouch * 0.25);
       for (const l of legs) { legIK(l, 0.02 + crouch * 0.25, hh - 0.375, A, SHIN); l.hip.rotation.z = l.s * 0.07; l.foot.rotation.x = -(l.hip.rotation.x + l.knee.rotation.x); }
       torso.rotation.x = 0.1 + k * 0.3 + st.squash * 0.3;
       for (const a of arms) { a.sh.rotation.set(0.15 + k * 0.55 + swing * 3, 0, a.s * (0.2 + st.air * 0.85 + Math.abs(s.turn) * 0.4)); a.el.rotation.x = -0.35 - k * 0.2; }

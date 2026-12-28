@@ -88,6 +88,7 @@ const player = new Player(scene, {
   land(force, dive) {
     if (force > 3) {
       if (player.id === 'kobylka') sfx.springLand(force);
+      else if (player.id === 'vcela') sfx.wheelLand(force);
       else sfx.land(force);
       puff(player.pos, Math.min(24, force), 0.6 + force * 0.08);
     }

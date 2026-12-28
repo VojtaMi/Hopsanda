@@ -119,6 +119,15 @@ export const sfx = {
     tone(376 * pitch, 320 * pitch, 0.21, 0.013 * strength, { delay: 0.018, attack: 0.006 });
     tone(877 * pitch, 818 * pitch, 0.12, 0.005 * strength, { delay: 0.021, attack: 0.004 });
   },
+  wheelLand(force) {
+    // Kulaté žuchnutí pneumatiky, po něm tichý zdvih tlumiče a lehké ťuknutí krytu.
+    const strength = Math.min(1, force / 20), pitch = between(0.95, 1.05);
+    thump(0.04 + 0.24 * strength, 170 + 110 * strength, 0.2);
+    tone(98 * pitch, 50 * pitch, 0.2, 0.008 + 0.058 * strength, { attack: 0.01 });
+    thump(0.05 * strength, 620, 0.16, 0.07);
+    tone(150 * pitch, 205 * pitch, 0.15, 0.022 * strength, { delay: 0.08, attack: 0.04 });
+    tone(430 * pitch, 390 * pitch, 0.06, 0.008 * strength, { delay: 0.03, attack: 0.006 });
+  },
   land(force) { thump(Math.min(0.75, 0.08 + force * 0.026), 200 + force * 6, 0.22); },
   smash() { thump(0.4, 700, 0.35); [0.05, 0.13, 0.22].forEach((d) => thump(0.14, 950, 0.09, d)); },
   pickup() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 0.7, 0.045, { delay: i * 0.09, out: air })); },
