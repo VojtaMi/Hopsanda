@@ -95,6 +95,16 @@ function createBeetle() {
   return { root, lean, hips, torso, head, antennae, arms, legs, wings: [] };
 }
 
+// Chůze: podíl cyklu, po který chodidlo stojí na zemi.
+const STANCE = 0.56;
+/** Poloha chodidla při chůzi vůči bokům. Na zemi couvá přesně tak rychle, jak jde tělo dopředu. */
+function walkStep(ph, step, slope) {
+  const a = Math.atan2(Math.sin(ph), Math.cos(ph)) / Math.PI, reach = step * STANCE, centre = slope * 0.3;
+  if (Math.abs(a) <= STANCE) return { f: centre - a * step, lift: 0 };
+  const u = ((a + 2) % 2 - STANCE) / (2 - 2 * STANCE), steep = Math.min(1, Math.abs(slope));
+  return { f: centre + reach * (2 * u * u * (3 - 2 * u) - 1), lift: Math.sin(Math.PI * u) * (0.13 + 0.12 * steep) };
+}
+
 export function createCharacter(id) {
   if (id === 'vcela') return createBee();
   const green = id === 'kobylka';
@@ -125,10 +135,14 @@ export function createCharacter(id) {
       const sprint = smooth(10, 14, st.pace);
       const cadence = 1.65 + bound * 0.65 + sprint * 0.32;
       const previous = st.phase;
-      const rate = s.grounded ? cadence * clamp(st.pace / 2) * Math.PI : 0;
+      // Pomalý pohyb je chůze s pevným došlapem, od 12 do 20 km/h přejde v pružný běh.
+      const walk = 1 - smooth(3.3, 5.5, Math.max(st.pace, s.speed)), going = walk * clamp(s.speed / 0.8);
+      const stepLength = clamp(0.5 + 0.1 * s.speed, 0.5, 0.85);
+      const rate = s.grounded ? lerp(cadence * clamp(st.pace / 2), s.speed / stepLength, walk) * Math.PI : 0;
       st.phase = (previous + dt * rate) % (2 * Math.PI);
-      const step = (st.phase / Math.PI) % 1;
-      const motion = st.run * (1 - st.squash) * (1 - st.air);
+      const land = walk > 0.5 ? STANCE : 1; // chůze došlapuje před tělem, běh pod ním
+      const beat = (phase) => (phase / Math.PI + land) % 1;
+      const active = (1 - st.squash) * (1 - st.air), motion = st.run * active * (1 - walk);
 
       // Krátké zatížení boty a delší let, se spojitou rychlostí v krajních polohách.
       const wave = Math.sin(st.phase) ** 2;
@@ -137,13 +151,13 @@ export function createCharacter(id) {
       const rise = 0.025 + 0.12 * bound + 0.055 * sprint;
       const bounce = motion * lerp(-0.035 - 0.06 * bound, rise, arc);
       const footLift = motion * wave * (rise + 0.08 * bound);
-      if (step < (previous / Math.PI) % 1 && s.speed > 1 && !s.impact) footfall = motion * (0.4 + 0.6 * k);
+      if (s.grounded && beat(st.phase) < beat(previous) && s.speed > 1 && !s.impact) footfall = motion * (0.4 + 0.6 * k) + going * active * 0.32;
 
       // Tykadla dobíhají pohyb těla jako tlumená pružina.
       st.bounce = bounce;
       st.lagSpeed += ((st.bounce - st.lag) * 170 - st.lagSpeed * 16) * dt;
       st.lag += st.lagSpeed * dt;
-      const hh = 1.31 - st.squash * 0.36 + bounce + swing * (1 - st.run) - steep * (0.05 + 0.08 * st.run);
+      const hh = 1.31 - st.squash * 0.36 + bounce + swing * (1 - st.run) - steep * (0.05 + 0.08 * Math.max(st.run, going)) + 0.014 * Math.cos(2 * st.phase) * going * active;
       hips.position.set(0.018 * Math.cos(st.phase) * motion, hh, -st.squash * 0.08 + shift);
       lean.rotation.x = damp(lean.rotation.x, st.glide * 0.75 - st.dive * 0.15, 8, dt);
       for (const l of legs) {
@@ -153,8 +167,9 @@ export function createCharacter(id) {
         const stride = -Math.tanh(reach * (1 + 0.52 * bound)) * (0.31 + 0.35 * bound + 0.11 * sprint) * (1 - 0.4 * steep);
         const lift = Math.max(0, -support) ** 2 * (0.17 + 0.29 * bound);
         const len = B - comp;
-        let f = stride * st.run + (1 - st.run) * l.s * 0.05;
-        let d = hh - 0.03 - lift * st.run - footLift;
+        const w = walkStep(ph, stepLength, st.slope), rest = l.s * 0.05, on = clamp(s.speed / 0.8);
+        let f = lerp(lerp(rest, stride, st.run), lerp(rest, w.f, on), walk);
+        let d = hh - 0.03 - lerp(lift * st.run, w.lift * on, walk) - footLift;
         // Každá noha hledá svou výšku svahu. Boky jsou posunuté do kopce, chodidla ne.
         d -= st.slope * f + st.side * l.s * 0.14; f -= shift;
         const tuck = st.air * (1 - st.dive);
@@ -165,9 +180,9 @@ export function createCharacter(id) {
       }
       const pitch = (0.22 * k + 0.07 * sprint + 0.045 * arc) * motion;
       torso.rotation.set(0.08 + clamp(st.slope, -0.4, 0.8) * 0.4 + pitch + st.squash * 0.45 - st.air * 0.05, Math.sin(st.phase) * 0.075 * st.run, 0);
-      const armSwing = 0.22 + k * 0.42;
+      const armSwing = 0.22 + k * 0.42, armRun = Math.max(st.run, going * 0.8);
       for (const a of arms) {
-        const run = -Math.sin(st.phase + (a.s > 0 ? 0 : Math.PI)) * armSwing * st.run;
+        const run = -Math.sin(st.phase + (a.s > 0 ? 0 : Math.PI)) * armSwing * armRun;
         a.sh.rotation.x = lerp(run + st.squash * 0.9, -0.5 - st.dive * 2, st.air); a.sh.rotation.z = a.s * (0.14 + st.air * 0.75 + st.glide * 0.45);
         a.el.rotation.x = -0.3 - st.run * 0.75 - st.squash * 0.4 + st.glide * 0.9;
       }
