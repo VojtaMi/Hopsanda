@@ -1,0 +1,82 @@
+import * as THREE from 'three';
+import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, forestAt, VIADUCT } from './terrain.js';
+import { CHARACTERS } from './characters.js';
+const $ = (s) => document.querySelector(s);
+const MAP = 500;
+
+export class Hud {
+  constructor() {
+    this.map = this.paintMap();
+    this.mini = $('#mini').getContext('2d'); this.big = $('#bigmap canvas').getContext('2d'); this.comp = $('#compass').getContext('2d');
+    this.toastT = 0;
+  }
+  paintMap() {
+    const c = document.createElement('canvas'); c.width = c.height = MAP;
+    const g = c.getContext('2d'), img = g.createImageData(MAP, MAP), col = new THREE.Color(), n = new THREE.Vector3();
+    for (let j = 0; j < MAP; j++) for (let i = 0; i < MAP; i++) {
+      const x = (i / MAP) * 2 * HALF - HALF, z = (j / MAP) * 2 * HALF - HALF, h = heightAt(x, z);
+      colorAt(x, z, h, col); normalAt(x, z, n);
+      const l = (0.55 + 0.75 * (n.y - n.x * 0.9 - n.z * 0.5)) * (forestAt(x, z) > 0.5 ? 0.85 : 1.15), o = (j * MAP + i) * 4;
+      img.data[o] = Math.sqrt(col.r * l) * 255; img.data[o + 1] = Math.sqrt(col.g * l) * 255; img.data[o + 2] = Math.sqrt(col.b * l) * 255; img.data[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    const P = (x, z) => [((x + HALF) / (2 * HALF)) * MAP, ((z + HALF) / (2 * HALF)) * MAP];
+    g.lineCap = 'round';
+    g.strokeStyle = '#8b7a6a'; g.lineWidth = 3; g.beginPath(); g.moveTo(...P(VIADUCT.x, VIADUCT.z0)); g.lineTo(...P(VIADUCT.x, VIADUCT.z1)); g.stroke();
+    for (const pts of pathPoints) { g.strokeStyle = '#e9b765'; g.lineWidth = 2.2; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
+    g.fillStyle = '#d9785a'; for (let i = 0; i < 60; i++) { const a = i * 2.4, r = 18 + ((i * 7) % 60); g.fillRect(...P(TOWN.x + Math.cos(a) * r, TOWN.z + Math.sin(a) * r), 4, 4); }
+    g.fillStyle = '#ddd2c0'; const [cx, cy] = P(CASTLE.x, CASTLE.z); g.fillRect(cx - 9, cy - 7, 18, 14); g.fillRect(cx - 2, cy - 13, 7, 9);
+    g.fillStyle = '#c98f4e'; const [lx, ly] = P(LOOKOUT.x, LOOKOUT.z); g.beginPath(); g.moveTo(lx, ly - 8); g.lineTo(lx + 6, ly + 5); g.lineTo(lx - 6, ly + 5); g.fill();
+    return c;
+  }
+  character(id) {
+    const c = CHARACTERS[id];
+    document.documentElement.style.setProperty('--accent', c.color);
+    $('#who').textContent = c.name; $('#airhint').textContent = c.air;
+    $('#jumphint').textContent = c.vehicle === 'boty' ? 'Drž a pusť: odraz' : 'Přeskok';
+    $('#spring').style.visibility = c.vehicle === 'boty' ? 'visible' : 'hidden';
+    document.querySelectorAll('[data-char]').forEach((e) => e.classList.toggle('on', e.dataset.char === id));
+  }
+  toast(t, sub = '', dur = 2.6) { $('#toast').innerHTML = ''; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = t; s.textContent = sub; $('#toast').append(b, s); $('#toast').className = 'show'; this.toastT = dur; }
+  combo(n) { const e = $('#combo'); e.textContent = n > 1 ? `Přesný odraz ×${n}` : 'Přesný odraz'; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+  missions(list) {
+    list.forEach((m, i) => { const e = $(`#m${i}`); e.classList.toggle('done', m.done); e.querySelector('p').textContent = m.text; e.querySelector('i').textContent = m.done ? '✓' : m.dist != null ? (m.dist < 1000 ? `${Math.round(m.dist)} m` : `${(m.dist / 1000).toFixed(1).replace('.', ',')} km`) : ''; });
+  }
+  draw(player, camYaw, markers, dt) {
+    if (this.toastT > 0 && (this.toastT -= dt) <= 0) $('#toast').className = '';
+    $('#energy i').style.width = `${player.energy}%`; $('#spring i').style.width = `${(player.held && player.grounded ? player.charge : 0) * 100}%`;
+    $('#speed').textContent = Math.round(player.speed * 3.6);
+    this.drawMap(this.mini, 190, 0.85, player, markers, true);
+    if (!$('#bigmap').hidden) this.drawMap(this.big, 700, 1.4, player, markers, false);
+    this.drawCompass(camYaw, player, markers);
+  }
+  drawMap(g, size, zoom, pl, markers, follow) {
+    const s = follow ? zoom : size / MAP, px = ((pl.pos.x + HALF) / (2 * HALF)) * MAP, pz = ((pl.pos.z + HALF) / (2 * HALF)) * MAP;
+    const ox = follow ? size / 2 - px * s : 0, oz = follow ? size / 2 - pz * s : 0;
+    g.clearRect(0, 0, size, size); g.save();
+    if (follow) { g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, 7); g.clip(); g.fillStyle = '#26301c'; g.fillRect(0, 0, size, size); }
+    g.drawImage(this.map, ox, oz, MAP * s, MAP * s);
+    for (const m of markers) {
+      let x = ox + ((m.x + HALF) / (2 * HALF)) * MAP * s, y = oz + ((m.z + HALF) / (2 * HALF)) * MAP * s;
+      if (follow && m.main) { const dx = x - size / 2, dy = y - size / 2, l = Math.hypot(dx, dy), R = size / 2 - 9; if (l > R) { x = size / 2 + (dx / l) * R; y = size / 2 + (dy / l) * R; } }
+      g.fillStyle = m.color; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, m.main ? 6 : 4, 0, 7); g.fill(); g.stroke();
+    }
+    g.translate(ox + px * s, oz + pz * s); g.rotate(Math.PI - pl.yaw);
+    g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+  }
+  drawCompass(yaw, pl, markers) {
+    const g = this.comp, W = 420, span = Math.PI * 0.9; g.clearRect(0, 0, W, 44);
+    const at = (a) => { const d = Math.atan2(Math.sin(a), Math.cos(a)); return Math.abs(d) < span / 2 ? W / 2 + (d / span) * W : null; };
+    const head = Math.atan2(Math.sin(yaw), -Math.cos(yaw)); // 0 = sever, po směru hodin
+    const names = ['S', 'SV', 'V', 'JV', 'J', 'JZ', 'Z', 'SZ'];
+    g.textAlign = 'center'; g.fillStyle = '#fff';
+    for (let i = 0; i < 48; i++) {
+      const x = at((i / 48) * Math.PI * 2 - head); if (x == null) continue;
+      g.globalAlpha = 1 - Math.abs(x / W - 0.5) * 1.7;
+      if (i % 6 === 0) { g.font = `${i % 12 ? 14 : 18}px "PT Sans", "Noto Sans", sans-serif`; g.fillText(names[i / 6], x, 21); } else g.fillRect(x, i % 3 ? 14 : 11, 1, i % 3 ? 5 : 9);
+    }
+    for (const m of markers) { if (!m.main) continue; const x = at(Math.atan2(m.x - pl.pos.x, -(m.z - pl.pos.z)) - head); if (x == null) continue; g.globalAlpha = 1; g.fillStyle = m.color; g.beginPath(); g.moveTo(x, 28); g.lineTo(x + 6, 38); g.lineTo(x - 6, 38); g.fill(); }
+    g.globalAlpha = 1;
+  }
+}

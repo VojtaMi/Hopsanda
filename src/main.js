@@ -1,0 +1,191 @@
+import * as THREE from 'three';
+import './style.css';
+import { clamp, damp, angleDiff } from './utils.js';
+import { installFog, createSky, SUN_DIR, FOG_DENSITY } from './sky.js';
+import { createTerrain, heightAt, pathPoints, forestAt, TOWN } from './terrain.js';
+import { createVegetation } from './vegetation.js';
+import { createBuildings } from './buildings.js';
+import { Player } from './player.js';
+import { CHARACTERS } from './characters.js';
+import { Hud } from './hud.js';
+import { Missions } from './missions.js';
+import { startAudio, suspendAudio, toggleMute, ambience, sfx } from './audio.js';
+
+const $ = (s) => document.querySelector(s);
+installFog();
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 5000), uTime = { value: 0 };
+scene.fog = new THREE.FogExp2(new THREE.Color(0.42, 0.33, 0.42), FOG_DENSITY);
+const sky = createSky(uTime);
+{ // odlesky z oblohy
+  const s = new THREE.Scene(); s.add(sky);
+  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(s, 0.02).texture; scene.environmentIntensity = 0.55; pm.dispose();
+}
+scene.add(sky);
+const sun = new THREE.DirectionalLight(0xffa766, 4.4);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
+Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 420 });
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xb0a6c4, 0x6b5638, 1.6));
+
+const { dataTex } = createTerrain(scene);
+const veg = createVegetation(scene, dataTex, uTime);
+const barricades = createBuildings(scene);
+
+// --- prach a třísky ---
+const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };
+const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dust.p, 3)); dustGeo.setAttribute('life', new THREE.BufferAttribute(dust.life, 1));
+const dustMesh = new THREE.Points(dustGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+  vertexShader: 'attribute float life; varying float l; void main(){ l=life; vec4 m=modelViewMatrix*vec4(position,1.0); gl_PointSize=(1.6-life)*420.0/max(1.0,-m.z); gl_Position=projectionMatrix*m; }',
+  fragmentShader: 'varying float l; void main(){ float d=length(gl_PointCoord-0.5); if(l<=0.0||d>0.5) discard; gl_FragColor=vec4(0.78,0.58,0.42,(0.5-d)*0.75*l); }' }));
+dustMesh.frustumCulled = false; scene.add(dustMesh);
+function puff(p, n, spread) {
+  for (let k = 0; k < n; k++) {
+    const i = dust.i = (dust.i + 1) % DUST, a = Math.random() * 6.28, s = spread * (0.3 + Math.random());
+    dust.p.set([p.x, p.y + 0.12, p.z], i * 3); dust.v.set([Math.cos(a) * s, 0.4 + Math.random() * spread * 0.4, Math.sin(a) * s], i * 3); dust.life[i] = 1;
+  }
+}
+
+const hud = new Hud();
+let shake = 0;
+const pieces = [], pieceGeo = new THREE.BoxGeometry(0.2, 0.2, 1.1), pieceMat = new THREE.MeshStandardMaterial({ color: 0x8a6340, roughness: 0.9 });
+function smash(b) {
+  if (b.solid.off) return;
+  b.solid.off = true; b.mesh.visible = false; shake = 0.5; sfx.smash(); hud.toast('Proraženo', '', 1.2);
+  for (let i = 0; i < 14; i++) {
+    const m = new THREE.Mesh(pieceGeo, pieceMat); m.castShadow = true;
+    m.position.set(b.x + (Math.random() - 0.5) * 4, b.mesh.position.y + 0.5 + Math.random() * 1.4, b.z + (Math.random() - 0.5) * 2);
+    scene.add(m); pieces.push({ m, v: new THREE.Vector3(player.vel.x * 0.7 + (Math.random() - 0.5) * 9, 4 + Math.random() * 7, player.vel.z * 0.7 + (Math.random() - 0.5) * 9), t: 3 });
+  }
+  puff(b.mesh.position, 26, 4);
+}
+const player = new Player(scene, {
+  jump(perfect, combo, power) { sfx.jump(combo, power); puff(player.pos, perfect ? 14 : 6, perfect ? 3 : 1.6); if (perfect) { sfx.perfect(combo); hud.combo(combo); } },
+  land(force, dive) {
+    if (force > 3) { sfx.land(force); puff(player.pos, Math.min(24, force), 0.6 + force * 0.08); }
+    if (dive && force > 16) { shake = 0.35; puff(player.pos, 30, 5); for (const b of barricades) if (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < 6) smash(b); }
+  },
+  smash(solid) { smash(barricades.find((b) => b.solid === solid)); },
+});
+const missions = new Missions(scene, hud);
+
+// --- ovládání ---
+const keys = new Set(); let mouseJump = false, playing = false, paused = false;
+const cam = { yaw: -Math.PI / 2 - 0.12, pitch: 0.16, dist: 4.6, idle: 9, target: player.pos.clone() };
+function choose(id) { player.setCharacter(id); hud.character(id); }
+function lock() { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* bez zámku myši jde kamera ovládat tažením */ } }
+function play() { playing = true; paused = false; document.body.classList.add('playing'); $('#menu').hidden = true; startAudio(); lock(); }
+document.querySelectorAll('#cards [data-char]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.char)));
+$('#play').addEventListener('click', play);
+addEventListener('keydown', (e) => {
+  if (!playing) { if (e.code === 'Enter' && e.target.tagName !== 'BUTTON') play(); return; }
+  if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys.add(e.code);
+  const n = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code];
+  if (n !== undefined) { const id = Object.keys(CHARACTERS)[n]; if (id !== player.id) { choose(id); puff(player.pos, 20, 2.4); } }
+  if (e.code === 'KeyM') $('#bigmap').hidden = !$('#bigmap').hidden;
+  if (e.code === 'KeyN') hud.toast(toggleMute() ? 'Zvuk vypnutý' : 'Zvuk zapnutý', '', 1.2);
+  if (e.code === 'KeyR') {
+    let best = null, bd = 1e9;
+    for (const pts of pathPoints) for (const p of pts) { const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d < bd) { bd = d; best = p; } }
+    player.respawn(best.x, best.z);
+  }
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => { keys.clear(); mouseJump = false; });
+canvas.addEventListener('mousedown', (e) => { if (!playing) return; if (document.pointerLockElement !== canvas) lock(); else if (e.button === 0) mouseJump = true; });
+addEventListener('mouseup', () => { mouseJump = false; });
+addEventListener('mousemove', (e) => {
+  if (!playing || (document.pointerLockElement !== canvas && !e.buttons)) return;
+  cam.yaw -= e.movementX * 0.0024; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, -0.5, 1.2); cam.idle = 0;
+});
+document.addEventListener('visibilitychange', () => { paused = document.hidden; suspendAudio(paused); });
+
+const look = new THREE.Vector3(), want = new THREE.Vector3();
+function updateCamera(dt, t) {
+  if (!playing) { // představení postavy v menu
+    const a = -Math.PI / 2 + 0.75 + Math.sin(t * 0.25) * 0.35;
+    look.copy(player.pos); look.y += 1.25;
+    camera.position.set(look.x + Math.sin(a) * 4.2, look.y + 0.35, look.z + Math.cos(a) * 4.2);
+    camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 0.5);
+    camera.fov = 50; camera.setViewOffset(innerWidth, innerHeight, -innerWidth * (innerWidth > 900 ? 0.2 : 0), 0, innerWidth, innerHeight);
+    camera.lookAt(look); camera.updateProjectionMatrix(); return;
+  }
+  if (camera.view?.enabled) camera.clearViewOffset();
+  cam.idle += dt;
+  if (cam.idle > 1.4 && player.speed > 3) {
+    const diff = angleDiff(cam.yaw, player.yaw);
+    if (Math.abs(diff) < 2.4) cam.yaw += diff * (1 - Math.exp(-1.5 * dt));
+  }
+  cam.target.x = damp(cam.target.x, player.pos.x, 18, dt); cam.target.z = damp(cam.target.z, player.pos.z, 18, dt); cam.target.y = damp(cam.target.y, player.pos.y, 9, dt);
+  look.copy(cam.target); look.y += 1.75;
+  const d = cam.dist + player.speed * 0.07, cp = Math.cos(cam.pitch);
+  want.set(look.x - Math.sin(cam.yaw) * cp * d, look.y + Math.sin(cam.pitch) * d, look.z - Math.cos(cam.yaw) * cp * d);
+  want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.45);
+  shake = Math.max(0, shake - dt);
+  camera.position.copy(want).add({ x: (Math.random() - 0.5) * shake * 0.5, y: (Math.random() - 0.5) * shake * 0.5, z: 0 });
+  camera.lookAt(look);
+  camera.fov = damp(camera.fov, 60 + clamp((player.speed - 7) / 18) * 17, 4, dt); camera.updateProjectionMatrix();
+}
+
+const input = { x: 0, z: 0, sprint: false, jump: false };
+function readInput() {
+  const has = (...c) => c.some((k) => keys.has(k));
+  const f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), r = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'), l = Math.hypot(f, r) || 1;
+  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
+  input.x = (s * f - c * r) / l; input.z = (c * f + s * r) / l;
+  input.sprint = has('ShiftLeft', 'ShiftRight'); input.jump = has('Space') || mouseJump;
+}
+
+// --- rozlišení se přizpůsobí výkonu ---
+let scale = Math.min(devicePixelRatio, 1.25), slow = 0, fast = 0;
+function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+function adapt(dt) {
+  if (dt > 1 / 42) { slow += dt; fast = 0; } else { fast += dt; slow = Math.max(0, slow - dt * 2); }
+  if (slow > 1.5 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; resize(); }
+  else if (slow > 1.5 && veg.grass.geometry.instanceCount > 12000) { veg.grass.geometry.instanceCount -= 5500; slow = 0; }
+  if (fast > 15 && scale < Math.min(devicePixelRatio, 1.25)) { scale = Math.min(devicePixelRatio, 1.25, scale + 0.08); fast = 0; resize(); }
+}
+
+const snap = new THREE.Vector3();
+function step(dt) {
+  uTime.value += dt;
+  if (playing) {
+    readInput();
+    const n = Math.max(1, Math.ceil(dt / 0.012));
+    for (let i = 0; i < n; i++) player.update(input, dt / n);
+    missions.update(player, dt);
+    if (player.grounded && player.speed > 9 && Math.random() < dt * 16) puff(player.pos, 1, 0.7);
+    ambience({ speed: player.speed, wheel: player.id === 'vcela', grounded: player.grounded, gliding: player.gliding, forest: forestAt(player.pos.x, player.pos.z), town: clamp(1 - (Math.hypot(player.pos.x - TOWN.x, player.pos.z - TOWN.z) - 45) / 260) }, dt);
+  } else { player.time += dt; player.animate(dt); }
+  for (let i = 0; i < DUST; i++) if (dust.life[i] > 0) { dust.life[i] -= dt * 1.5; for (let a = 0; a < 3; a++) dust.p[i * 3 + a] += dust.v[i * 3 + a] * dt; }
+  dustGeo.attributes.position.needsUpdate = dustGeo.attributes.life.needsUpdate = true;
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    const q = pieces[i]; q.v.y -= 20 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.x += dt * 7; q.m.rotation.z += dt * 5;
+    const g = heightAt(q.m.position.x, q.m.position.z) + 0.1; if (q.m.position.y < g) { q.m.position.y = g; q.v.multiplyScalar(0.3); q.v.y = Math.abs(q.v.y); }
+    if ((q.t -= dt) < 0) { scene.remove(q.m); pieces.splice(i, 1); }
+  }
+  updateCamera(dt, uTime.value);
+  veg.uCenter.value.set(player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
+  const q = 124 / 2048 * 8; // stín se posouvá po krocích, aby neblikal
+  snap.set(Math.round((player.pos.x + Math.sin(cam.yaw) * 28) / q) * q, player.pos.y, Math.round((player.pos.z + Math.cos(cam.yaw) * 28) / q) * q);
+  sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN_DIR, 220);
+  if (playing) hud.draw(player, cam.yaw, missions.markers(), dt);
+  renderer.render(scene, camera);
+}
+const timer = new THREE.Timer();
+choose('kobylka');
+let manual = false;
+renderer.setAnimationLoop((t) => {
+  timer.update(t); const raw = timer.getDelta();
+  if (paused || manual) return;
+  adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.05));
+});
+$('#loading').remove();
+if (import.meta.env.DEV) window.__game = { player, cam, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };

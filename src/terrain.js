@@ -1,0 +1,166 @@
+import * as THREE from 'three';
+import { clamp, lerp, smooth, fbm, noise } from './utils.js';
+
+export const HALF = 500, N = 400, CELL = (HALF * 2) / N;
+export const START = { x: 262, z: 32 }, TOWN = { x: -170, z: 60 }, CASTLE = { x: -340, z: -70 }, LOOKOUT = { x: 215, z: -235 };
+export const VIADUCT = { x: -30, z0: -272, z1: 160, y: 30 };
+
+const PATHS = [
+  [[380, 20], [320, 45], [262, 32], [215, 48], [165, 28], [110, 70], [50, 58], [-30, 72], [-100, 62], [-170, 60]],
+  [[-170, 60], [-215, 28], [-255, 5], [-288, -22], [-318, -24], [-338, -34], [-339, -58]],
+  [[165, 28], [195, -40], [172, -120], [205, -190], [215, -235]],
+];
+export const pathPoints = PATHS.map((p) =>
+  new THREE.CatmullRomCurve3(p.map(([x, z]) => new THREE.Vector3(x, 0, z))).getSpacedPoints(160));
+
+const flat = (h, x, z, p, target, r0, r1) => lerp(h, target, smooth(r1, r0, Math.hypot(x - p.x, z - p.z)));
+
+export function rawHeight(x, z) {
+  const r = Math.hypot(x, z);
+  let h = 4 + fbm(x / 130 + 40, z / 130 + 40, 4) * 24;
+  h += 58 * (0.35 * smooth(10, 250, x) + 0.65 * clamp((x - 5) / 250));
+  h += 24 * Math.exp(-(((x - LOOKOUT.x) ** 2 + (z - LOOKOUT.z) ** 2) / 70 ** 2));
+  h += smooth(430, 1500, r) * (fbm(x / 520 + 9, z / 520 + 3, 4) * 300 - 60);
+  h += 330 * Math.exp(-Math.hypot(x - 90, z + 1350) / 330); // Ještěd na obzoru
+  h = flat(h, x, z, TOWN, 9, 78, 130);
+  const dc = Math.hypot(x - CASTLE.x, z - CASTLE.z);
+  h = lerp(h, 66, smooth(125, 30, dc));
+  h = flat(h, x, z, { x: VIADUCT.x, z: VIADUCT.z0 - 6 }, VIADUCT.y, 12, 60);
+  h = flat(h, x, z, { x: VIADUCT.x, z: VIADUCT.z1 + 6 }, VIADUCT.y, 12, 50);
+  return h;
+}
+
+// --- mřížka výšek a masek ---
+const W = N + 1;
+const H = new Float32Array(W * W), PD = new Float32Array(W * W).fill(999);
+for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = rawHeight(i * CELL - HALF, j * CELL - HALF);
+for (const pts of pathPoints) for (const p of pts) {
+  const ci = Math.round((p.x + HALF) / CELL), cj = Math.round((p.z + HALF) / CELL);
+  for (let j = Math.max(0, cj - 8); j <= Math.min(N, cj + 8); j++) for (let i = Math.max(0, ci - 8); i <= Math.min(N, ci + 8); i++) {
+    const d = Math.hypot(i * CELL - HALF - p.x, j * CELL - HALF - p.z);
+    if (d < PD[j * W + i]) PD[j * W + i] = d;
+  }
+}
+// cesty jsou uhlazené
+for (let k = 0; k < 4; k++) {
+  const src = H.slice();
+  for (let j = 1; j < N; j++) for (let i = 1; i < N; i++) {
+    const o = j * W + i, w = smooth(8, 3, PD[o]);
+    if (w > 0) H[o] = lerp(src[o], (src[o - 1] + src[o + 1] + src[o - W] + src[o + W]) / 4, w);
+  }
+}
+
+export function heightAt(x, z) {
+  const gx = clamp((x + HALF) / CELL, 0, N - 0.001), gz = clamp((z + HALF) / CELL, 0, N - 0.001);
+  const i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j, o = j * W + i;
+  // stejné rozdělení na trojúhelníky jako PlaneGeometry
+  if (u + v <= 1) return H[o] + (H[o + 1] - H[o]) * u + (H[o + W] - H[o]) * v;
+  return H[o + W + 1] + (H[o + W] - H[o + W + 1]) * (1 - u) + (H[o + 1] - H[o + W + 1]) * (1 - v);
+}
+export function pathDist(x, z) {
+  const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
+  return PD[j * W + i];
+}
+export function normalAt(x, z, out) {
+  return out.set(heightAt(x - 1, z) - heightAt(x + 1, z), 2, heightAt(x, z - 1) - heightAt(x, z + 1)).normalize();
+}
+const townDist = (x, z) => Math.hypot(x - TOWN.x, z - TOWN.z);
+
+export function forestAt(x, z) {
+  let f = smooth(165, 225, x + (noise(x / 40, z / 40) - 0.5) * 70);
+  f = Math.max(f, smooth(0.54, 0.62, fbm(x / 95 + 3, z / 95 + 71, 3)));
+  f *= smooth(100, 135, townDist(x, z)) * smooth(48, 75, Math.hypot(x - CASTLE.x, z - CASTLE.z));
+  f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
+  // průhled z výchozího místa na městečko a hrad
+  const dx = START.x - x, dz = z - START.z;
+  if (dx > 0 && dx < 230) f *= smooth(0, 14, Math.max(dz - 7 - dx * 0.3, -dz - 9 - dx * 0.5));
+  return f;
+}
+export const flowersAt = (x, z) => smooth(0.52, 0.66, fbm(x / 28 + 5, z / 28 + 90, 2)) * (1 - forestAt(x, z) * 0.6);
+
+export function colorAt(x, z, h, out) {
+  const n = fbm(x / 34, z / 34, 3), field = noise(x / 75 + 20, z / 75);
+  out.setRGB(lerp(0.11, 0.24, n), lerp(0.17, 0.27, n), 0.045);
+  if (field > 0.62) out.lerp(new THREE.Color(0.42, 0.33, 0.10), smooth(0.62, 0.68, field) * 0.55);
+  out.lerp(new THREE.Color(0.085, 0.085, 0.032), forestAt(x, z) * 0.8);
+  out.lerp(new THREE.Color(0.10, 0.12, 0.09), smooth(120, 330, h) * 0.6);
+  return out;
+}
+
+export function createTerrain(scene) {
+  const group = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N).rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), mask = new Float32Array(pos.count * 2);
+  const tex = new Uint16Array(pos.count * 4), c = new THREE.Color(), half = THREE.DataUtils.toHalfFloat;
+  for (let k = 0; k < pos.count; k++) {
+    const x = pos.getX(k), z = pos.getZ(k), h = H[k];
+    pos.setY(k, h);
+    colorAt(x, z, h, c).toArray(col, k * 3);
+    const town = smooth(44, 36, Math.max(Math.abs(x - TOWN.x), Math.abs(z - TOWN.z) + 6));
+    const castle = smooth(32, 26, Math.hypot(x - CASTLE.x, z - CASTLE.z));
+    const paved = Math.max(town, castle);
+    mask[k * 2] = PD[k]; mask[k * 2 + 1] = paved;
+    tex[k * 4] = half(h);
+    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * (1 - paved) * (1 - forestAt(x, z) * 0.55));
+    tex[k * 4 + 2] = half(flowersAt(x, z));
+    tex[k * 4 + 3] = half(1);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aMask', new THREE.BufferAttribute(mask, 2));
+  geo.computeVertexNormals();
+
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 });
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMask; varying vec2 vMask; varying vec3 vW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vW = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 vMask; varying vec3 vW;
+      float th(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
+      float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y); }
+      float bump; `)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float nA = tn(vW.xz*0.9), nB = tn(vW.xz*4.3), nC = tn(vW.xz*17.0);
+      float fd = 1.0 - smoothstep(20.0, 90.0, length(vViewPosition));
+      bump = (nB*0.6 + nC*0.4*fd);
+      diffuseColor.rgb *= 0.62 + 0.4*nA + 0.36*bump;
+      float path = 1.0 - smoothstep(1.3, 2.7, vMask.x + (nA-0.5)*1.5 + (nB-0.5)*0.7);
+      vec3 dirt = mix(vec3(0.17,0.115,0.055), vec3(0.31,0.215,0.115), bump) * (0.8+0.35*nA);
+      dirt = mix(dirt, vec3(0.34,0.28,0.20), smoothstep(0.80, 0.95, nC)*fd*0.35);
+      diffuseColor.rgb = mix(diffuseColor.rgb, dirt, path);
+      vec2 cb = vW.xz*1.5; cb.x += 0.5*mod(floor(cb.y),2.0); vec2 cf = abs(fract(cb)-0.5);
+      float gap = smoothstep(0.38,0.49,max(cf.x,cf.y))*fd;
+      vec3 cob = mix(vec3(0.17,0.15,0.15), vec3(0.29,0.26,0.24), th(floor(cb)))*(1.0-0.6*gap);
+      diffuseColor.rgb = mix(diffuseColor.rgb, cob, vMask.y);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.62, vMask.y);');
+  };
+  const near = new THREE.Mesh(geo, mat);
+  near.receiveShadow = true;
+  group.add(near);
+
+  // vzdálené kopce: hrubá síť, pod hratelnou plochou zapuštěná
+  const far = new THREE.PlaneGeometry(6000, 6000, 150, 150).rotateX(-Math.PI / 2);
+  const fp = far.attributes.position, fc = new Float32Array(fp.count * 3);
+  for (let k = 0; k < fp.count; k++) {
+    const x = fp.getX(k), z = fp.getZ(k), h = rawHeight(x, z), inside = Math.max(Math.abs(x), Math.abs(z)) < HALF - 1;
+    fp.setY(k, inside ? h - 40 : h);
+    colorAt(x, z, h, c);
+    if (fbm(x / 260, z / 260, 3) > 0.48) c.lerp(new THREE.Color(0.03, 0.06, 0.035), 0.75);
+    c.toArray(fc, k * 3);
+  }
+  far.setAttribute('color', new THREE.BufferAttribute(fc, 3));
+  far.computeVertexNormals();
+  group.add(new THREE.Mesh(far, new THREE.MeshLambertMaterial({ vertexColors: true })));
+
+  // vysílač na Ještědu
+  const prof = [[17, 0], [12, 10], [8, 24], [5, 44], [3, 66], [1.6, 82], [0.5, 100], [0, 112]].map(([r, y]) => new THREE.Vector2(r, y));
+  const tower = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), new THREE.MeshLambertMaterial({ color: 0xb9b4bd }));
+  tower.position.set(90, rawHeight(90, -1350) - 4, -1350);
+  group.add(tower);
+  scene.add(group);
+
+  const dataTex = new THREE.DataTexture(tex, W, W, THREE.RGBAFormat, THREE.HalfFloatType);
+  dataTex.minFilter = dataTex.magFilter = THREE.LinearFilter;
+  dataTex.needsUpdate = true;
+  return { dataTex };
+}

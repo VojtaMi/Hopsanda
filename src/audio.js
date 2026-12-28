@@ -1,0 +1,113 @@
+// Zvuky počítané za běhu, bez zvukových souborů. Ladění: klidné, tiché, bez ostrých hran.
+let ctx, master, air, room, noiseBuf, loops, muted = false;
+const VOLUME = 2.2;
+const next = { bird: 2.5, cricket: 5, bell: 14, pecker: 18, cuckoo: 25 };
+const between = (a, b) => a + Math.random() * (b - a);
+
+export function startAudio(context) {
+  if (ctx) return ctx.resume();
+  ctx = context || new AudioContext();
+  master = ctx.createGain(); master.gain.value = VOLUME;
+  const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -16; limit.ratio.value = 5;
+  master.connect(limit).connect(ctx.destination);
+
+  const sr = ctx.sampleRate;
+  noiseBuf = ctx.createBuffer(1, sr * 4, sr);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+
+  // měkký prostor pro přírodu a cinknutí
+  const ir = ctx.createBuffer(2, sr * 2.2, sr);
+  for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let lp = 0; for (let i = 0; i < q.length; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.3; q[i] = lp * (1 - i / q.length) ** 3; } }
+  room = ctx.createConvolver(); room.buffer = ir;
+  const wet = ctx.createGain(); wet.gain.value = 0.5; room.connect(wet).connect(master);
+  air = ctx.createGain(); air.connect(master); air.connect(room);
+
+  const loop = (type, freq, q, offset) => {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
+    s.connect(f).connect(g).connect(master); s.start(0, offset);
+    return { f: f.frequency, g: g.gain };
+  };
+  loops = { wind: loop('lowpass', 260, 0.2, 0), leaves: loop('bandpass', 1500, 0.35, 1.3), tyre: loop('lowpass', 240, 0.3, 2.6) };
+}
+export function suspendAudio(off) { if (ctx) off ? ctx.suspend() : ctx.resume(); }
+export function toggleMute() {
+  muted = !muted;
+  if (ctx) master.gain.setTargetAtTime(muted ? 0 : VOLUME, ctx.currentTime, 0.08);
+  return muted;
+}
+
+/** Jeden měkký tón. bend = kam se výška posune. */
+function tone(f, bend, dur, vol, { delay = 0, attack = 0.02, out = master, type = 'sine' } = {}) {
+  if (!ctx) return;
+  const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(bend, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(attack, dur * 0.5)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.03);
+}
+function thump(vol, freq, dur, delay = 0, out = master) {
+  if (!ctx) return;
+  const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = freq;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 3); s.stop(t + dur + 0.03);
+}
+/** Náhodné místo v okolí: směr a vzdálenost (tišší a tlumenější). */
+function place(level) {
+  const p = ctx.createStereoPanner(), f = ctx.createBiquadFilter(), g = ctx.createGain(), far = Math.random();
+  p.pan.value = between(-0.8, 0.8); f.type = 'lowpass'; f.frequency.value = 6500 - far * 3500; g.gain.value = level * (1 - far * 0.65);
+  f.connect(g).connect(p).connect(air); setTimeout(() => p.disconnect(), 12000);
+  return f;
+}
+
+const nature = {
+  bird() {
+    const out = place(0.05), kind = Math.floor(Math.random() * 3);
+    if (kind === 0) { // kos: pár flétnových tónů
+      const base = between(1500, 2000), scale = [1, 1.125, 1.25, 1.5, 1.335]; let t = 0;
+      for (let i = 0, n = 3 + Math.floor(Math.random() * 4); i < n; i++) { const f = base * scale[Math.floor(Math.random() * 5)], l = between(0.13, 0.3); tone(f, f * between(0.92, 1.1), l, 1, { delay: t, attack: 0.04, out }); t += l + between(0.02, 0.09); }
+    } else if (kind === 1) { // sýkora: dva střídavé tóny
+      const f = between(3000, 3500);
+      for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) { tone(f, f * 0.98, 0.11, 0.55, { delay: i * 0.3, out }); tone(f * 0.78, f * 0.77, 0.12, 0.5, { delay: i * 0.3 + 0.14, out }); }
+    } else { // pěnkava: klesající trylek
+      const f = between(3300, 3900);
+      for (let i = 0; i < 9; i++) tone(f * (1 - i * 0.045), f * (0.93 - i * 0.045), 0.07, 0.45, { delay: i * 0.095, out });
+    }
+  },
+  cricket() {
+    const out = place(0.013), f = between(3900, 4400);
+    for (let c = 0, n = 5 + Math.floor(Math.random() * 6); c < n; c++) for (let i = 0; i < 3; i++) tone(f, f, 0.035, 1, { delay: c * 0.42 + i * 0.045, attack: 0.012, out });
+  },
+  cuckoo() { const out = place(0.045); for (let i = 0; i < 3; i++) { tone(700, 690, 0.22, 1, { delay: i * 1.25, attack: 0.05, out }); tone(565, 555, 0.34, 0.9, { delay: i * 1.25 + 0.36, attack: 0.06, out }); } },
+  pecker() { const out = place(0.22); for (let i = 0; i < 11; i++) thump(0.8 - i * 0.05, 1100, 0.04, i * 0.055, out); },
+  bell(near) { for (let k = 0; k < 3; k++) [[1, 1], [2.0, 0.45], [2.4, 0.3], [3.0, 0.16]].forEach(([m, v]) => tone(262 * m, 261 * m, 3.2 / Math.sqrt(m), 0.05 * v * near, { delay: k * 1.9, attack: 0.015, out: air })); },
+};
+
+/** s: { speed, wheel, grounded, gliding, forest 0–1, town 0–1 (blízkost) } */
+export function ambience(s, dt) {
+  if (!ctx) return;
+  const t = ctx.currentTime, set = (p, v, k = 0.4) => p.setTargetAtTime(v, t, k), gust = 0.75 + 0.25 * Math.sin(t * 0.37) * Math.sin(t * 0.23 + 1);
+  set(loops.wind.g, 0.035 * gust + Math.min(s.speed, 25) * 0.0016 + (s.gliding ? 0.05 : 0)); set(loops.wind.f, 240 + s.speed * 9);
+  set(loops.leaves.g, (0.004 + 0.016 * s.forest) * gust * (1 - s.town * 0.6), 0.9);
+  // elektrická jednokolka: jen pneumatika po cestě, ve vzduchu ticho
+  const roll = s.wheel && s.grounded ? Math.min(1, s.speed / 20) : 0;
+  set(loops.tyre.g, roll * 0.055, 0.12); set(loops.tyre.f, 170 + roll * 190, 0.2);
+
+  const due = (k, a, b) => { if ((next[k] -= dt) > 0) return false; next[k] = between(a, b); return true; };
+  if (due('bird', 5, 14) && Math.random() > s.town * 0.6) nature.bird();
+  if (due('cricket', 7, 16) && s.forest < 0.5 && s.town < 0.8) nature.cricket();
+  if (due('cuckoo', 50, 110) && s.town < 0.5) nature.cuckoo();
+  if (due('pecker', 28, 65) && s.forest > 0.4) nature.pecker();
+  if (due('bell', 70, 120) && s.town > 0.05) nature.bell(0.3 + 0.7 * s.town);
+}
+
+export const sfx = {
+  jump(combo, power) { tone(125 + combo * 8, 200 + power * 5 + combo * 14, 0.2, 0.085, { attack: 0.03 }); thump(0.07, 420, 0.13); },
+  // série stoupá po pentatonice, takže zní jako melodie
+  perfect(combo) { const f = 523.25 * [1, 1.125, 1.25, 1.5, 1.6667][Math.min(4, combo - 1)]; tone(f, f, 0.7, 0.05, { out: air }); tone(f * 2, f * 2, 0.4, 0.012, { out: air }); },
+  land(force) { thump(Math.min(0.75, 0.08 + force * 0.026), 200 + force * 6, 0.22); },
+  smash() { thump(0.4, 700, 0.35); [0.05, 0.13, 0.22].forEach((d) => thump(0.14, 950, 0.09, d)); },
+  pickup() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 0.7, 0.045, { delay: i * 0.09, out: air })); },
+  done() { [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 1.5, 0.05, { delay: i * 0.17, attack: 0.03, out: air })); },
+};

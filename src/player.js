@@ -1,0 +1,148 @@
+import * as THREE from 'three';
+import { clamp, damp, lerp, angleDiff } from './utils.js';
+import { groundAt, collide } from './solids.js';
+import { heightAt, pathDist, START, HALF } from './terrain.js';
+import { CHARACTERS, createCharacter } from './characters.js';
+
+const GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
+
+export class Player {
+  constructor(scene, events) {
+    this.scene = scene; this.events = events;
+    this.pos = new THREE.Vector3(START.x, heightAt(START.x, START.z), START.z);
+    this.vel = new THREE.Vector3();
+    this.yaw = -Math.PI / 2; // kouká na západ
+    this.models = {}; this.time = 0;
+    this.resetMotion();
+    this.energy = 100;
+    this.setCharacter('kobylka');
+  }
+  resetMotion() {
+    this.vel.set(0, 0, 0);
+    Object.assign(this, { grounded: true, charge: 0, held: false, sinceLand: 9, sinceRelease: 9, airTime: 0, combo: 0, boost: 0, impact: 0, turn: 0, gliding: false, diving: false });
+  }
+  setCharacter(id) {
+    if (this.model) this.scene.remove(this.model.root);
+    this.id = id; this.def = CHARACTERS[id];
+    this.model = this.models[id] ??= createCharacter(id);
+    this.scene.add(this.model.root);
+    this.charge = 0; this.gliding = this.diving = false;
+  }
+  respawn(x, z) { this.pos.set(x, groundAt(x, z), z); this.resetMotion(); }
+  get speed() { return Math.hypot(this.vel.x, this.vel.z); }
+
+  jump(perfect, charge) {
+    const d = this.def;
+    let v = lerp(d.jumpMin, d.jumpMax, charge);
+    if (perfect) {
+      this.combo = Math.min(5, this.combo + 1);
+      this.boost = Math.min(9, this.boost + 2);
+      v = d.jumpMax * (1 + 0.055 * this.combo);
+      this.energy = Math.min(100, this.energy + 12);
+    } else this.combo = 0;
+    this.vel.y = v; this.grounded = false; this.airTime = 0; this.charge = 0; this.sinceRelease = 9;
+    this.events.jump(perfect, this.combo, v);
+  }
+
+  /** input: { x, z (směr ve světě, délka 0–1), sprint, jump } */
+  update(input, dt) {
+    const d = this.def, p = this.pos, v = this.vel, wheel = d.vehicle === 'jednokolka';
+    this.time += dt;
+    const pressed = input.jump && !this.held, released = !input.jump && this.held;
+    this.held = input.jump;
+    this.sinceLand += dt; this.sinceRelease += dt;
+    this.impact = Math.max(0, this.impact - dt * 4);
+
+    // --- vodorovný pohyb ---
+    const mag = Math.min(1, Math.hypot(input.x, input.z)), onPath = pathDist(p.x, p.z) < 3.2 || heightAt(p.x, p.z) < p.y - 0.5;
+    const sprint = input.sprint && mag > 0.1 && this.energy > 1;
+    if (sprint && this.grounded) this.energy -= (wheel ? 17 : 10) * dt;
+    else if (this.grounded) this.energy += (wheel && onPath && this.speed > 5 ? 26 : 13) * dt;
+    let top = (sprint ? d.sprint : d.speed) + this.boost;
+    if (this.grounded) {
+      this.boost = Math.max(0, this.boost - dt * (this.sinceLand > 0.4 ? 9 : 1));
+      if (wheel && !onPath) top *= 0.72;
+      if (!wheel && this.held) top *= 1 - this.charge * 0.35;
+      const sp = this.speed;
+      if (sp > 1) {
+        const nx = v.x / sp, nz = v.z / sp;
+        const grad = heightAt(p.x + nx, p.z + nz) - heightAt(p.x, p.z);
+        top *= clamp(1 - grad * (wheel ? 0.75 : 0.45), 0.35, 1.25);
+      }
+    }
+    if (this.gliding) top += 3;
+    const tx = input.x * top, tz = input.z * top;
+    const k = this.grounded ? (mag > 0.05 ? d.accel : wheel ? 1.5 : 7) : mag > 0.05 ? 1.6 : 0.15;
+    v.x = damp(v.x, tx, k, dt); v.z = damp(v.z, tz, k, dt);
+
+    const sp = this.speed;
+    if (sp > 0.6) {
+      const want = Math.atan2(v.x, v.z), diff = angleDiff(this.yaw, want);
+      this.yaw += diff * (1 - Math.exp(-(wheel ? 9 : 12) * dt));
+      const steer = mag > 0.1 ? angleDiff(want, Math.atan2(input.x, input.z)) : 0;
+      this.turn = damp(this.turn, clamp(-steer * 1.1, -1, 1) * clamp(sp / 8), 7, dt);
+    } else this.turn = damp(this.turn, 0, 7, dt);
+
+    // --- odraz ---
+    if (released) this.sinceRelease = 0;
+    if (this.grounded) {
+      if (this.sinceLand > 0.6 && !this.held) this.combo = 0;
+      if (wheel) { if (pressed) this.jump(false, 1); }
+      else if (released) this.jump(this.sinceLand < PERFECT_AFTER && this.airTime > 0.35, this.charge);
+      else if (this.held) this.charge = Math.min(1, this.charge + dt / 0.55);
+    }
+
+    // --- svislý pohyb ---
+    this.gliding = this.diving = false;
+    if (!this.grounded) {
+      this.airTime += dt;
+      v.y -= GRAVITY * dt;
+      if (this.held && this.id === 'kobylka' && v.y < 0 && this.energy > 0 && this.airTime > 0.2) {
+        this.gliding = true; this.energy -= 15 * dt; v.y = Math.max(v.y, damp(v.y, -2.6, 9, dt));
+      }
+      if (this.held && this.id === 'tesarik' && v.y < 6 && this.airTime > 0.2) { this.diving = true; v.y -= 48 * dt; }
+      v.y = Math.max(v.y, -48);
+    }
+    const prevY = p.y;
+    p.x += v.x * dt; p.z += v.z * dt;
+    p.x = clamp(p.x, -HALF + 14, HALF - 14); p.z = clamp(p.z, -HALF + 14, HALF - 14);
+
+    const hit = collide(p, 0.36);
+    if (hit) {
+      if (hit.barricade && this.id === 'tesarik' && (sp > 10 || this.diving)) this.events.smash(hit);
+      else {
+        const nx = p.x - hit.x, nz = p.z - hit.z, l = Math.hypot(nx, nz) || 1, dot = (v.x * nx + v.z * nz) / l;
+        if (hit.r && dot < 0) { v.x -= (dot * nx) / l; v.z -= (dot * nz) / l; }
+        else if (!hit.r) { const f = Math.exp(-6 * dt); v.x *= f; v.z *= f; }
+        this.boost *= 0.9;
+      }
+    }
+
+    if (this.grounded) {
+      const g = groundAt(p.x, p.z, p.y);
+      const stick = 0.12 + sp * dt * (wheel && sp > 17 ? 0.55 : 1.1);
+      if (g < p.y - stick) { this.grounded = false; this.airTime = 0; v.y = clamp(this.climb ?? 0, -10, 9); }
+      else { this.climb = (g - prevY) / dt; p.y = g; v.y = 0; }
+    } else {
+      p.y += v.y * dt;
+      const g = groundAt(p.x, p.z, Math.max(prevY, p.y));
+      if (p.y <= g && v.y <= 0) {
+        const force = -v.y, dive = this.diving;
+        p.y = g; v.y = 0; this.climb = 0; this.grounded = true; this.sinceLand = 0;
+        this.impact = clamp(force / 24);
+        this.events.land(force, dive);
+        if (!wheel) {
+          if (this.sinceRelease < PERFECT_BEFORE && this.airTime > 0.35) this.jump(true, 1);
+          else if (this.held) this.charge = clamp(force / 26, 0.15, 0.8);
+        }
+      }
+    }
+    this.energy = clamp(this.energy, 0, 100);
+    this.animate(dt);
+  }
+  animate(dt) {
+    const r = this.model.root;
+    r.position.copy(this.pos); r.rotation.y = this.yaw;
+    this.model.update({ speed: this.speed, grounded: this.grounded, charge: this.charge, vy: this.vel.y, gliding: this.gliding, diving: this.diving, turn: this.turn, impact: this.impact, time: this.time }, dt);
+  }
+}
