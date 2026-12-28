@@ -124,6 +124,8 @@ export function forestAt(x, z) {
   if (dx > 0 && dx < 230) f *= smooth(0, 14, Math.max(dz - 7 - dx * 0.3, -dz - 9 - dx * 0.5));
   return f;
 }
+/** Nad 0,45 převažují smrky, pod tím listnáče. */
+export const coniferAt = (x, z) => noise(x / 60 + 8, z / 60);
 export const flowersAt = (x, z) => smooth(0.52, 0.66, fbm(x / 28 + 5, z / 28 + 90, 2)) * (1 - forestAt(x, z) * 0.6);
 
 export function colorAt(x, z, h, out) {
@@ -138,29 +140,30 @@ export function colorAt(x, z, h, out) {
 export function createTerrain(scene) {
   const group = new THREE.Group();
   const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N).rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), mask = new Float32Array(pos.count * 2);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), mask = new Float32Array(pos.count * 4);
   const tex = new Uint16Array(pos.count * 4), c = new THREE.Color(), half = THREE.DataUtils.toHalfFloat;
   for (let k = 0; k < pos.count; k++) {
     const x = pos.getX(k), z = pos.getZ(k), h = H[k];
     pos.setY(k, h);
     colorAt(x, z, h, c).toArray(col, k * 3);
     const paved = pavedAt(x, z);
-    mask[k * 2] = PD[k]; mask[k * 2 + 1] = paved;
+    const forest = forestAt(x, z), needles = forest * smooth(0.35, 0.55, coniferAt(x, z));
+    mask.set([PD[k], paved, needles, forest - needles], k * 4); // cesta, dlažba, jehličí, listí
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * (1 - paved) * (1 - forestAt(x, z) * 0.55));
+    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * (1 - paved) * (1 - forest * 0.55 - needles * 0.2));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     tex[k * 4 + 3] = half(1);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('aMask', new THREE.BufferAttribute(mask, 2));
+  geo.setAttribute('aMask', new THREE.BufferAttribute(mask, 4));
   geo.computeVertexNormals();
 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 });
   mat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aMask; varying vec2 vMask; varying vec3 vW;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMask; varying vec4 vMask; varying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vW = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vMask; varying vec3 vW;
+      varying vec4 vMask; varying vec3 vW;
       float th(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
       float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y); }
@@ -170,6 +173,17 @@ export function createTerrain(scene) {
       float fd = 1.0 - smoothstep(20.0, 90.0, length(vViewPosition));
       bump = (nB*0.6 + nC*0.4*fd);
       diffuseColor.rgb *= 0.62 + 0.4*nA + 0.36*bump;
+      // lesní podklad: rezavé jehličí pod smrky, okrové listí pod listnáči
+      if (vMask.z + vMask.w > 0.01) {
+        vec2 litter = smoothstep(0.3, 0.8, vMask.zw + (nA-0.5)*0.55 + (nB-0.5)*0.35);
+        vec3 needle = mix(vec3(0.12,0.066,0.026), vec3(0.27,0.15,0.056), nB*0.5 + mix(0.5, nC, fd)*0.5);
+        vec2 lp = vW.xz*5.5 + vec2(nB, nA)*1.6; float leafId = th(floor(lp));
+        vec3 leaf = mix(vec3(0.15,0.085,0.03), vec3(0.27,0.165,0.05), nB);
+        vec3 fallen = leafId > 0.8 ? vec3(0.46,0.27,0.045) : leafId > 0.62 ? vec3(0.36,0.13,0.035) : leafId > 0.4 ? vec3(0.22,0.12,0.04) : leaf;
+        leaf = mix(leaf, fallen, fd*0.75*(1.0 - smoothstep(0.32, 0.48, length(fract(lp)-0.5))));
+        diffuseColor.rgb = mix(diffuseColor.rgb, needle, litter.x*mix(0.5, 0.9, smoothstep(0.25, 0.6, tn(vW.xz*0.33 + 40.0)))); // místy prosvítá mech
+        diffuseColor.rgb = mix(diffuseColor.rgb, leaf, litter.y*0.8);
+      }
       float path = 1.0 - smoothstep(1.3, 2.7, vMask.x + (nA-0.5)*1.5 + (nB-0.5)*0.7);
       vec3 dirt = mix(vec3(0.17,0.115,0.055), vec3(0.31,0.215,0.115), bump) * (0.8+0.35*nA);
       dirt = mix(dirt, vec3(0.34,0.28,0.20), smoothstep(0.80, 0.95, nC)*fd*0.35);

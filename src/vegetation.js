@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, pathDist, forestAt, TOWN, CASTLE, VIADUCT } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, pathDist, forestAt, coniferAt, TOWN, CASTLE, VIADUCT } from './terrain.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
@@ -59,6 +59,37 @@ function bush() {
   return shade(b.geometry(), 0, 1.3, 0.5);
 }
 
+// Mrtvé dřevo. Kmen leží podél osy z a má délku LOG.
+const LOG = 6.4, BARK = 0x5b4632, BARK_DARK = 0x433325, WOOD = 0xb08a58, MOSS = 0x5f7a2c;
+function fallenLog() {
+  const b = new Builder(), flat = Math.PI / 2;
+  b.add(new THREE.CylinderGeometry(0.36, 0.47, LOG, 9, 3, true), BARK, 0, 0, 0, flat);
+  b.add(new THREE.CylinderGeometry(0.416, 0.466, LOG * 0.46, 3, 2, true, Math.PI * 2 / 3, Math.PI * 2 / 3), MOSS, 0, 0.02, -0.7, flat);
+  for (const [z, r, turn] of [[LOG / 2, 0.36, 0], [-LOG / 2, 0.47, Math.PI]]) {
+    b.add(new THREE.CircleGeometry(r, 9), WOOD, 0, 0, z, 0, turn).add(new THREE.CircleGeometry(r * 0.45, 7), 0x7d5a35, 0, 0, z + Math.sign(z) * 0.012, 0, turn);
+  }
+  b.add(new THREE.CylinderGeometry(0.05, 0.11, 1.1, 5), BARK_DARK, 0.5, 0.42, 0.9, 0.35, 0, -0.95);
+  b.add(new THREE.CylinderGeometry(0.03, 0.09, 1.5, 5), BARK_DARK, -0.62, 0.3, 1.9, 0.6, 0, 1.15);
+  b.add(new THREE.CylinderGeometry(0.06, 0.1, 0.5, 5), BARK_DARK, 0.42, 0.18, -1.2, 0, 0, -1.2);
+  return b.geometry();
+}
+function stump() {
+  const b = new Builder().add(new THREE.CylinderGeometry(0.42, 0.56, 0.9, 9, 1, true), BARK, 0, 0.2, 0);
+  b.add(new THREE.CircleGeometry(0.42, 9).rotateX(-Math.PI / 2), WOOD, 0, 0.65, 0).add(new THREE.CircleGeometry(0.2, 7).rotateX(-Math.PI / 2), 0x8c6539, 0.03, 0.662, 0);
+  for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.3; b.add(new THREE.ConeGeometry(0.17, 0.95, 4), i % 2 ? BARK_DARK : BARK, Math.sin(a) * 0.55, 0.08, Math.cos(a) * 0.55, 1.15 * Math.cos(a), 0, -1.15 * Math.sin(a)); }
+  b.add(new THREE.CylinderGeometry(0.44, 0.55, 0.5, 6, 1, true, 0.4, 1.9), MOSS, 0, 0.36, 0);
+  return b.geometry();
+}
+/** Souška: ulomený strom bez koruny. */
+function snag() {
+  const b = new Builder().add(new THREE.CylinderGeometry(0.2, 0.42, 5.4, 8, 2, true), 0x6d5f50, 0, 2.5, 0);
+  for (const [x, z, h] of [[0.08, 0, 1], [-0.09, 0.05, 0.6], [0, -0.1, 0.75]]) b.add(new THREE.ConeGeometry(0.11, h, 4), WOOD, x, 5.1 + h / 2, z);
+  for (const [y, a, l] of [[2.6, 0.4, 1.3], [3.4, 2.5, 1.7], [4.2, 4.6, 1.2], [4.6, 1.3, 0.8]]) {
+    b.add(new THREE.CylinderGeometry(0.02, 0.085, l, 5).translate(0, l / 2, 0).rotateX(1.05).rotateY(a), 0x5a4d40, Math.sin(a) * 0.18, y, Math.cos(a) * 0.18);
+  }
+  return shade(b.geometry(), 0, 3, 0.6);
+}
+
 // V dálce stačí zachovat obrys koruny a odstíny původních modelů.
 function distantModels() {
   const trunk = new THREE.CylinderGeometry(0.13, 0.32, 4.5, 4, 1, true);
@@ -76,6 +107,9 @@ function distantModels() {
     leafy: shade(crown.geometry(), 3, 8.4, 0.5),
     bush: shade(new Builder().add(cluster.clone().scale(1.45, 0.9, 1.1), 0x66803a, 0, 0.5, 0).geometry(), 0, 1.3, 0.5),
     rock: shade(new Builder().add(cluster, 0x8b8078).geometry(), -0.6, 0.9, 0.6),
+    log: new Builder().add(new THREE.CylinderGeometry(0.36, 0.47, LOG, 5), BARK, 0, 0, 0, Math.PI / 2).geometry(),
+    stump: new Builder().add(new THREE.CylinderGeometry(0.42, 0.6, 0.9, 5), BARK, 0, 0.2, 0).geometry(),
+    snag: new Builder().add(new THREE.CylinderGeometry(0.15, 0.42, 6, 4, 1, true), 0x6d5f50, 0, 2.8, 0).geometry(),
   };
 }
 
@@ -83,7 +117,7 @@ function distantModels() {
 function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
   const batches = Object.entries(groups).map(([type, list]) => {
     const make = (geometry, near) => {
-      const mesh = new THREE.InstancedMesh(geometry, type === 'rock' ? stone : foliage, list.length);
+      const mesh = new THREE.InstancedMesh(geometry, ['spruce', 'leafy', 'bush'].includes(type) ? foliage : stone, list.length);
       mesh.castShadow = near;
       mesh.receiveShadow = near;
       mesh.frustumCulled = false;
@@ -222,6 +256,42 @@ function createFlowers(scene, dataTex, uTime) {
   };
 }
 
+/** Mrtvé dřevo v lese, stranou od cest a stromů. Padlé kmeny a soušky jen v horách za startem, pařezy všude. */
+function deadWood(groups, free) {
+  const rand = rng(911), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
+  const taken = [...groups.spruce, ...groups.leafy, ...groups.rock].map(({ elements: m }) => ({ x: m[12], z: m[14] }));
+  const clear = (x, z, d) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > d);
+  const put = (type, x, y, z, rot, tilt, s) => {
+    groups[type].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(tilt, rot, 0)), new THREE.Vector3(s, s, s)));
+    taken.push({ x, z });
+  };
+  for (let i = 0; i < 2600; i++) {
+    const x = (rand() - 0.5) * 940, z = (rand() - 0.5) * 940, kind = rand(), rot = rand() * 6.28, s = 0.85 + rand() * 0.5;
+    if (forestAt(x, z) < 0.6 || Math.hypot(x - START.x, z - START.z) < 22) continue;
+    const y = heightAt(x, z), wild = x > START.x - 10;
+    if (!wild && (kind < 0.42 || kind >= 0.93)) continue;
+    if (kind < 0.42) {
+      const half = LOG / 2 * s, dx = Math.sin(rot), dz = Math.cos(rot);
+      const spots = [-1, -0.5, 0, 0.5, 1].map((t) => [x + dx * half * t, z + dz * half * t]);
+      if (!spots.every(([px, pz]) => free(px, pz, 6) && clear(px, pz, 1.6))) continue;
+      const [a, , mid, , b] = spots.map(([px, pz]) => heightAt(px, pz)), rise = (b - a) / 2, bend = mid - (a + b) / 2;
+      if (Math.abs(rise) > half * 0.4 || Math.abs(bend) > 0.3) continue;
+      const base = Math.max(mid, (a + b) / 2) + 0.3 * s;
+      put('log', x, base, z, rot, -Math.atan2(rise, half), s);
+      const hw = 0.42 * s;
+      addSolid({ x, z, rot, hw, hd: half, top: (lx, lz) => base + rise * lz / half + hw * Math.sqrt(Math.max(0, 1 - (lx / hw) ** 2)) });
+    } else if (free(x, z, 5) && clear(x, z, 1.8)) {
+      if (kind < 0.93) {
+        put('stump', x, y - 0.05, z, rot, 0, s);
+        addSolid({ x, z, r: 0.45 * s, top: y - 0.05 + 0.65 * s });
+      } else {
+        put('snag', x, y - 0.15, z, rot, 0.06, s);
+        addSolid({ x, z, r: 0.36 * s, top: y + 5 * s, noStand: true, tree: true });
+      }
+    }
+  }
+}
+
 export function createVegetation(scene, dataTex, uTime) {
   const sway = (mat, k) => {
     mat.onBeforeCompile = (s) => {
@@ -237,7 +307,7 @@ export function createVegetation(scene, dataTex, uTime) {
   const foliage = sway(leafMaterial(), '0.0012');
   const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, envMapIntensity: 0.5 });
 
-  const groups = { spruce: [], leafy: [], bush: [], rock: [] };
+  const groups = { spruce: [], leafy: [], bush: [], rock: [], log: [], stump: [], snag: [] };
   const put = (type, x, z, s, sy = s, sink = 0.15) => {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - sink, z),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28), new THREE.Vector3(s, sy, s));
@@ -249,7 +319,7 @@ export function createVegetation(scene, dataTex, uTime) {
   for (let gx = -HALF + 8; gx < HALF - 8; gx += 8.4) for (let gz = -HALF + 8; gz < HALF - 8; gz += 8.4) {
     const x = gx + (rand() - 0.5) * 7, z = gz + (rand() - 0.5) * 7, f = forestAt(x, z);
     if (rand() > f * 0.8 + 0.012 || !free(x, z, 4.5)) continue;
-    const con = noise(x / 60 + 8, z / 60) + (rand() - 0.5) * 0.4 > 0.45, s = 0.85 + rand() * 0.8;
+    const con = coniferAt(x, z) + (rand() - 0.5) * 0.4 > 0.45, s = 0.85 + rand() * 0.8;
     put(con ? 'spruce' : 'leafy', x, z, s, s * (0.9 + rand() * 0.3));
     addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
   }
@@ -275,8 +345,9 @@ export function createVegetation(scene, dataTex, uTime) {
     addSolid({ x, z, r: 0.36 * scale, top: heightAt(x, z) + 5 * scale, noStand: true, tree: true });
     put('bush', x - 1, z - 1, scale);
   }
+  deadWood(groups, free);
   const rockB = new Builder().add(jitter(new THREE.IcosahedronGeometry(1, 1), 0.7, 3), 0x8b8078);
-  const geos = { spruce: spruce(), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6) };
+  const geos = { spruce: spruce(), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6), log: fallenLog(), stump: stump(), snag: snag() };
   const updateTrees = vegetationBatches(scene, groups, geos, distantModels(), stone, foliage);
 
   // Tráva: pevný počet trsů, které se přesouvají kolem hráče. Do dálky postupně řídne, každý trs má vlastní dosah.
@@ -370,5 +441,5 @@ export function createVegetation(scene, dataTex, uTime) {
     grass.cull(frustum);
     flowers.update(camera);
   }
-  return { grass, flowers: flowers.group, update };
+  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, update };
 }
