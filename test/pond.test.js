@@ -54,3 +54,14 @@ for (const id of ['kobylka', 'vcela']) test(`${id}: síla šplouchnutí odpovíd
   const low = fall(0.5), high = fall(8);
   assert.ok(low > 0 && high > low * 2, `z malé výšky ${low}, z velké ${high}`);
 });
+
+test('Jednokolka při rychlém vjezdu do rybníka zabublá naplno, při pomalém potichu', () => {
+  const ride = (gas) => {
+    const events = [], player = new Player(new Scene(), { jump() {}, land() {}, step() {}, splash: (force) => events.push(force) });
+    player.setCharacter('vcela'); player.respawn(POND.x, POND.z - 47);
+    for (let t = 0; t < 20 && !events.length; t += 0.01) player.update({ x: 0, z: gas }, 0.01);
+    return events[0];
+  };
+  const fast = ride(1), slow = ride(0.3);
+  assert.ok(fast > 7 && slow < 7, `rychle ${fast}, pomalu ${slow}`);
+});

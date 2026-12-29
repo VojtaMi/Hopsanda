@@ -149,7 +149,8 @@ export class Player {
     if (this.wading > 0 !== this.wet) {
       this.wet = this.wading > 0;
       // V mělčině je postava na dně dřív, než se pozná voda, proto platí i rychlost právě skončeného dopadu.
-      if (this.wet) this.events.splash?.(Math.max(0, -v.y, this.sinceLand <= dt ? this.landingSpeed : 0), { x: p.x, y: POND.level, z: p.z });
+      // Jednokolka do vody hlavně vjíždí, počítá se jí i rychlost jízdy.
+      if (this.wet) this.events.splash?.(Math.max(wheel ? this.speed * 0.8 : 0, -v.y, this.sinceLand <= dt ? this.landingSpeed : 0), { x: p.x, y: POND.level, z: p.z });
     }
     if (this.gliding) top += 3;
     if (wheel && this.grounded && mag === 0) {
