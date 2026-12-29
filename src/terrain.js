@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
+import { BED, bankDist, bankGrass, bedHeight, bedSize, brookDist, digBrook, inBed, waterwayDist } from './brookbed.js';
+export { BROOK, FLUME, waterwayDist } from './brookbed.js';
 
 export const HALF = 500, N = 400, CELL = (HALF * 2) / N;
 export const START = { x: 262, z: 32 }, TOWN = { x: -170, z: 60 }, CASTLE = { x: -340, z: -70 }, LOOKOUT = { x: 215, z: -235 };
@@ -11,19 +13,6 @@ export const SHELTER = { x: 377, z: 20, rot: 0.5 };
 export const GLADE = { x: 430, z: 140 };
 /** Větrný mlýn na louce východně od rybníka, lopatkami k vodě. */
 export const WINDMILL = { x: -149, z: 285, y: 17.4, rot: -0.95 };
-/** Potok od pramene na stráni po začátek náhonu. */
-export const BROOK = [[-342, 247], [-336, 249.5], [-330, 249], [-324, 251.5], [-317, 251], [-310, 249.5], [-303.5, 250.5]].flatMap(([x, z], i, all) => {
-  const [u, v] = all[i + 1] ?? [x, z];
-  return Array.from({ length: i < all.length - 1 ? 4 : 1 }, (_, k) => ({ x: lerp(x, u, k / 4), z: lerp(z, v, k / 4) }));
-});
-/** Náhon: od potoka nad cestu, nakonec kolmo nad mlýnské kolo. */
-export const FLUME = { x0: -303, z0: 251, x1: -260.1, z1: 288.6, x2: -260.1, z2: 293.7, y0: 19.65, y1: 19.4 };
-const brookDist = (x, z) => (x < -346 || x > -299 || z < 243 || z > 256 ? 99 : Math.min(...BROOK.map((p) => Math.hypot(x - p.x, z - p.z))));
-/** Vzdálenost od potoka i náhonu, aby v nich nerostly stromy. */
-export const waterwayDist = (x, z) => {
-  const { x0, z0, x1, z1 } = FLUME, t = clamp(((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2));
-  return Math.min(brookDist(x, z), Math.hypot(x - x0 - (x1 - x0) * t, z - z0 - (z1 - z0) * t));
-};
 /** Rybník: střed, poloměry a hladina. Západní zátoka vede k mlýnskému kolu. */
 export const POND = { x: -215, z: 280, rx: 44, rz: 36, level: 15 };
 /** Poloha vůči břehu: pod 1 je voda, nad 1 souš. */
@@ -100,6 +89,8 @@ export const FOOTPATHS = [
   [[-170, 319], [-160, 300], [-157, 276], [-165, 252], [-184, 237], [-210, 232], [-236, 234], [-255, 236]],
   [[403, -168], [424, -158], [441, -132], [438, -102], [418, -84], [384, -79]],
 ].map((p) => { const c = curve(p, 'centripetal'); return c.getSpacedPoints(Math.round(c.getLength() / 3)); });
+/** Značená odbočka ze zelené ke studánce u pramene. */
+export const SPRING_TRAIL = curve([[-361.7, 225.8], [-355.5, 230], [-348.5, 237.5], [-342.5, 242.3], [-339.8, 245]], 'centripetal').getSpacedPoints(11);
 /** Značené trasy, u každé úseky cest, kudy vede. */
 export const TRAILS = [
   { id: 'cervena', color: 0xd22b24, parts: [oldPaths[0], oldPaths[1]] },
@@ -139,7 +130,6 @@ export function rawHeight(x, z, natural = false) {
   h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
   h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
   h = flat(h, x, z, WINDMILL, WINDMILL.y, 6, 15);
-  h -= 0.55 * smooth(2.8, 0.6, brookDist(x, z));
   for (const f of FARMS) h = flat(h, x, z, f, f.y, 17, 32);
   const e = shore(x, z);
   if (e < 2) {
@@ -250,6 +240,28 @@ for (const { pts, half } of STREETS) for (const p of pts) {
   }
 }
 
+/**
+ * Poloha vůči odbočce ke studánce: vzdálenost od osy, na každé straně s jiným znaménkem, a kolik metrů je místo za koncem.
+ * Znaménko udrží mezi body hrubé sítě i úzkou pěšinu. Osa za konci pomyslně pokračuje, proto se tam musí pěšina utnout podle druhé hodnoty.
+ */
+export function springAxis(x, z) {
+  let best = Infinity, out;
+  const last = SPRING_TRAIL.length - 1;
+  for (let k = 1; k <= last; k++) {
+    const a = SPRING_TRAIL[k - 1], b = SPRING_TRAIL[k], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz);
+    const along = ((x - a.x) * dx + (z - a.z) * dz) / l, side = ((x - a.x) * dz - (z - a.z) * dx) / l, d = Math.hypot(side, along - clamp(along, 0, l));
+    if (d >= best) continue;
+    best = d;
+    const over = k === 1 && along < 0 ? -along : k === last && along > l ? along - l : 0;
+    out = [over ? side : d * (side < 0 ? -1 : 1), over];
+  }
+  return out;
+}
+/** Vzdálenost od pěšiny ke studánce, dál od ní 99. */
+export function springTrail(x, z) {
+  return x < -372 || x > -329 || z < 215 || z > 256 ? 99 : Math.hypot(...springAxis(x, z));
+}
+
 function sampleGrid(grid, x, z) {
   const gx = clamp((x + HALF) / CELL, 0, N - 0.001), gz = clamp((z + HALF) / CELL, 0, N - 0.001);
   const i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j, o = j * W + i;
@@ -257,8 +269,9 @@ function sampleGrid(grid, x, z) {
   if (u + v <= 1) return grid[o] + (grid[o + 1] - grid[o]) * u + (grid[o + W] - grid[o]) * v;
   return grid[o + W + 1] + (grid[o + W] - grid[o + W + 1]) * (1 - u) + (grid[o + 1] - grid[o + W + 1]) * (1 - v);
 }
+digBrook((x, z) => sampleGrid(H, x, z));
 export function heightAt(x, z) {
-  return sampleGrid(H, x, z);
+  return inBed(x, z) ? bedHeight(x, z) : sampleGrid(H, x, z);
 }
 function pavedAt(x, z) {
   const square = smooth(44, 36, Math.max(Math.abs(x - TOWN.x), Math.abs(z - TOWN.z) + 6));
@@ -266,7 +279,7 @@ function pavedAt(x, z) {
   return Math.max(square, castle, smooth(1.5, -0.2, sampleGrid(SD, x, z)));
 }
 export function grassAt(x, z) {
-  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z);
+  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z));
 }
 export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
@@ -314,8 +327,55 @@ const CROP_SOIL = { obili: [0.42, 0.29, 0.075], zeli: [0.15, 0.10, 0.055], slune
 /** Kolik trávy zbude: na oraných polích a na dvoře statku žádná. */
 const meadow = (x, z) => {
   const { field, inside } = fieldAt(x, z);
-  return (CROP_SOIL[field.kind] ? smooth(1, -1, inside) : 1) * smooth(9, 16, farmDist(x, z)) * smooth(2.5, 4.5, Math.hypot(x - SHELTER.x, z - SHELTER.z)) * smooth(0.9, 2, brookDist(x, z));
+  return (CROP_SOIL[field.kind] ? smooth(1, -1, inside) : 1) * smooth(9, 16, farmDist(x, z)) * smooth(2.5, 4.5, Math.hypot(x - SHELTER.x, z - SHELTER.z));
 };
+/** Výška trávy pro vykreslení, v lese a na pasece nižší. */
+function turf(x, z, pd, paved, forest, needles) {
+  return smooth(1.6, 3.6, pd) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35) * (1 - gladeAt(x, z) * 0.6 * noise(x / 4 + 7, z / 4));
+}
+/** Totéž s břehem potoka, jen uvnitř jemné sítě. */
+export function bankTurf(x, z) {
+  const forest = forestAt(x, z);
+  return turf(x, z, sampleGrid(PD, x, z), pavedAt(x, z), forest, forest * needleShare(x, z)) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z));
+}
+/** Výška země a trávy kolem potoka pro shader trávy. */
+export function bankTexture() {
+  const [nx, nz] = bedSize, data = new Uint16Array(nx * nz * 4), half = THREE.DataUtils.toHalfFloat;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = BED.x + i * BED.cell, z = BED.z + j * BED.cell;
+    data.set([half(bedHeight(x, z)), half(bankTurf(x, z)), 0, half(1)], (j * nx + i) * 4);
+  }
+  const t = new THREE.DataTexture(data, nx, nz, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+/** Jemná síť země kolem potoka. Barvy, masky i normály na okraji navazují na hrubou síť. */
+function brookGround(col, mask, normal, mat) {
+  const [nx, nz] = bedSize, geo = new THREE.PlaneGeometry(BED.w, BED.d, nx - 1, nz - 1).rotateX(-Math.PI / 2).translate(BED.x + BED.w / 2, 0, BED.z + BED.d / 2);
+  const pos = geo.attributes.position, colors = [], masks = [], spur = [], normals = [], c = new THREE.Color(), n = new THREE.Vector3();
+  const clay = new THREE.Color(0.17, 0.105, 0.052), mud = new THREE.Color(0.062, 0.046, 0.028), gravel = new THREE.Color(0.17, 0.145, 0.10);
+  const pick = (attr, size, x, z) => {
+    const gx = clamp((x + HALF) / CELL, 0, N - 0.001), gz = clamp((z + HALF) / CELL, 0, N - 0.001), i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j, o = j * W + i;
+    const at = (k, a) => attr[k * size + a];
+    return Array.from({ length: size }, (_, a) => u + v <= 1 ? at(o, a) + (at(o + 1, a) - at(o, a)) * u + (at(o + W, a) - at(o, a)) * v
+      : at(o + W + 1, a) + (at(o + W, a) - at(o + W + 1, a)) * (1 - u) + (at(o + 1, a) - at(o + W + 1, a)) * (1 - v));
+  };
+  const dug = (x, z) => heightAt(x, z) - sampleGrid(H, x, z), e = BED.cell;
+  for (let k = 0; k < pos.count; k++) {
+    const x = pos.getX(k), z = pos.getZ(k), s = bankDist(x, z) + (noise(x * 1.9, z * 1.9) - 0.5) * 0.3;
+    pos.setY(k, bedHeight(x, z));
+    c.fromArray(pick(col, 3, x, z));
+    c.lerp(clay, smooth(1, 0.45, s) * 0.85).lerp(mud, smooth(0.35, 0.08, s) * 0.9).lerp(gravel, smooth(-0.1, -0.4, s) * 0.8);
+    colors.push(c.r, c.g, c.b); masks.push(...pick(mask, 4, x, z)); spur.push(...springAxis(x, z));
+    n.fromArray(pick(normal, 3, x, z)); n.divideScalar(n.y);
+    n.x -= (dug(x + e, z) - dug(x - e, z)) / (2 * e); n.z -= (dug(x, z + e) - dug(x, z - e)) / (2 * e);
+    normals.push(...n.normalize());
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); geo.setAttribute('aMask', new THREE.Float32BufferAttribute(masks, 4)); geo.setAttribute('aSpur', new THREE.Float32BufferAttribute(spur, 2)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.renderOrder = 1;
+  return mesh;
+}
 export function colorAt(x, z, h, out) {
   const n = fbm(x / 34, z / 34, 3), field = noise(x / 75 + 20, z / 75);
   out.setRGB(lerp(0.11, 0.24, n), lerp(0.17, 0.27, n), 0.045);
@@ -334,7 +394,7 @@ export function colorAt(x, z, h, out) {
 export function createTerrain(scene) {
   const group = new THREE.Group();
   const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N).rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), mask = new Float32Array(pos.count * 4);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), mask = new Float32Array(pos.count * 4), spur = new Float32Array(pos.count * 2);
   const tex = new Uint16Array(pos.count * 4), c = new THREE.Color(), half = THREE.DataUtils.toHalfFloat;
   for (let k = 0; k < pos.count; k++) {
     const x = pos.getX(k), z = pos.getZ(k), h = H[k];
@@ -344,20 +404,22 @@ export function createTerrain(scene) {
     const forest = forestAt(x, z), needles = forest * needleShare(x, z);
     mask.set([PD[k], paved, needles, forest - needles], k * 4); // cesta, dlažba, jehličí, listí
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35) * (1 - gladeAt(x, z) * 0.6 * noise(x / 4 + 7, z / 4)));
+    tex[k * 4 + 1] = half(turf(x, z, PD[k], paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
     tex[k * 4 + 2] = half(flowersAt(x, z));
+    spur.set(springAxis(x, z), k * 2);
     tex[k * 4 + 3] = half(1);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('aMask', new THREE.BufferAttribute(mask, 4));
+  geo.setAttribute('aSpur', new THREE.BufferAttribute(spur, 2));
   geo.computeVertexNormals();
 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 });
   mat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMask; varying vec4 vMask; varying vec3 vW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vW = position;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute vec2 aSpur; varying vec2 vSpur; varying vec4 vMask; varying vec3 vW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vSpur = aSpur; vW = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vMask; varying vec3 vW;
+      varying vec4 vMask; varying vec2 vSpur; varying vec3 vW;
       float th(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
       float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y); }
@@ -379,6 +441,7 @@ export function createTerrain(scene) {
         diffuseColor.rgb = mix(diffuseColor.rgb, leaf, litter.y*0.8);
       }
       float path = 1.0 - smoothstep(1.3, 2.7, vMask.x + (nA-0.5)*1.5 + (nB-0.5)*0.7);
+      path = max(path, 0.9*(1.0 - smoothstep(0.3, 0.75, abs(vSpur.x) + (nA-0.5)*0.3 + (nB-0.5)*0.3))*(1.0 - smoothstep(0.0, 0.6, vSpur.y))); // úzká pěšina ke studánce
       vec3 dirt = mix(vec3(0.17,0.115,0.055), vec3(0.31,0.215,0.115), bump) * (0.8+0.35*nA);
       dirt = mix(dirt, vec3(0.34,0.28,0.20), smoothstep(0.80, 0.95, nC)*fd*0.35);
       dirt *= 1.0 + 0.45*clamp(vMask.z + vMask.w, 0.0, 1.0); // v lese je pěšina světlejší než podklad
@@ -389,11 +452,17 @@ export function createTerrain(scene) {
       diffuseColor.rgb = mix(diffuseColor.rgb, cob, vMask.y);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.62, vMask.y);');
   };
+  group.add(brookGround(col, mask, geo.attributes.normal.array, mat));
+  // pod jemnou sítí potoka hrubá není
+  for (let z = BED.z; z < BED.z + BED.d; z += CELL) {
+    const first = ((z + HALF) / CELL * N + (BED.x + HALF) / CELL) * 6;
+    geo.index.array.fill(0, first, first + BED.w / CELL * 6);
+  }
   // Dílce sdílejí vrcholy i normály. Vlastní indexy a meze umožní ořez mimo záběr.
   const tile = 50;
   for (let row = 0; row < N; row += tile) for (let col = 0; col < N; col += tile) {
     const part = new THREE.BufferGeometry();
-    for (const attr of ['position', 'normal', 'color', 'aMask']) part.setAttribute(attr, geo.attributes[attr]);
+    for (const attr of ['position', 'normal', 'color', 'aMask', 'aSpur']) part.setAttribute(attr, geo.attributes[attr]);
     const indices = new Uint32Array(tile * tile * 6);
     let min = Infinity, max = -Infinity;
     for (let j = 0; j <= tile; j++) {

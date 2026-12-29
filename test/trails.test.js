@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { PathFinder } from '../src/missions.js';
-import { FARMS, FOOTPATHS, TRAILS, forestAt, heightAt, pathDist, pathPoints } from '../src/terrain.js';
+import { BROOK, CELL, FARMS, FOOTPATHS, HALF, SPRING_TRAIL, springAxis, TRAILS, forestAt, heightAt, pathDist, pathPoints } from '../src/terrain.js';
 import { FORK, POSTS, blazes, directions, turns } from '../src/trails.js';
 import { Player } from '../src/player.js';
 
@@ -62,6 +62,33 @@ test('Smyčka k rozhledně má trojúhelníky, zbytek tras pásy', () => {
   assert.ok(turns([]).filter((m) => m.id === 'modra' && Math.hypot(m.x - FORK.x, m.z - FORK.z) < 12).length >= 2, 'na křížení chybí šipky');
 });
 
+test('Odbočka ke studánce vede ze zelené k prameni a má půlkruhy', () => {
+  const green = TRAILS.find((t) => t.id === 'zelena').parts.flat(), start = SPRING_TRAIL[0], end = SPRING_TRAIL.at(-1);
+  assert.ok(Math.min(...green.map((p) => Math.hypot(p.x - start.x, p.z - start.z))) < 2);
+  assert.ok(Math.hypot(end.x - BROOK[0].x, end.z - BROOK[0].z) < 4);
+  const marks = blazes([]).filter((m) => m.spring);
+  assert.ok(marks.length >= 2 && marks.every((m) => m.id === 'zelena' && !m.peak), `${marks.length} půlkruhů`);
+});
+
+test('Pěšina ke studánce se nekreslí za svými konci ani jinde na mapě', () => {
+  const near = (x, z) => Math.min(...SPRING_TRAIL.slice(1).map((b, k) => {
+    const a = SPRING_TRAIL[k], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+  }));
+  const shown = ([side, over]) => Math.abs(side) < 0.75 && over < 0.6; // jako v shaderu země
+  let on = 0;
+  for (let x = -HALF; x < HALF; x += CELL) for (let z = -HALF; z < HALF; z += CELL) {
+    const [a, b, c, d] = [[0, 0], [CELL, 0], [0, CELL], [CELL, CELL]].map(([i, j]) => springAxis(x + i, z + j));
+    for (let u = 0.1; u < 1; u += 0.2) for (let v = 0.1; v < 1; v += 0.2) {
+      const p = [0, 1].map((k) => u + v <= 1 ? a[k] + (b[k] - a[k]) * u + (c[k] - a[k]) * v : d[k] + (c[k] - d[k]) * (1 - u) + (b[k] - d[k]) * (1 - v));
+      if (!shown(p)) continue;
+      on++;
+      assert.ok(near(x + u * CELL, z + v * CELL) < 1.5, `falešná pěšina na (${(x + u * CELL).toFixed(1)}, ${(z + v * CELL).toFixed(1)})`);
+    }
+  }
+  assert.ok(on > 100);
+});
+
 test('Pěšina se objeví až po projití většiny délky a jen jednou', () => {
   const finder = new PathFinder(FOOTPATHS), pts = FOOTPATHS[1], half = Math.floor(pts.length / 2);
   for (const p of pts.slice(0, half)) assert.equal(finder.visit(p.x, p.z), null);
@@ -69,7 +96,7 @@ test('Pěšina se objeví až po projití většiny délky a jen jednou', () => 
 });
 
 for (const id of ['kobylka', 'vcela']) test(`Neoficiální pěšiny projde ${id}`, () => {
-  for (const pts of FOOTPATHS) {
+  for (const pts of [...FOOTPATHS, SPRING_TRAIL]) {
     const player = new Player(new Scene(), { jump() {}, land() {}, step() {} });
     player.setCharacter(id); player.respawn(pts[0].x, pts[0].z);
     let i = 1;

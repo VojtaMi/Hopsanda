@@ -180,7 +180,8 @@ Hotovo:
 - Pásové značky jsou poloviční, na ostrých odbočkách a rozcestnících jsou šipky.
 - Altánek stojí u křižovatky červené a žluté, červená u ní začíná.
 - Městečko má dlážděné ulice a domy podél nich ([town.js](../src/town.js)).
-- Větrný mlýn s balíky sena je východně od rybníka. K vodnímu mlýnu vede potok a náhon.
+- Větrný mlýn s balíky sena je východně od rybníka. K vodnímu mlýnu vede potok a náhon. Potok má koryto ve vlastní jemné síti výšek ([brookbed.js](../src/brookbed.js)).
+- U pramene stojí studánka ([spring.js](../src/spring.js)). Vede k ní krátká úzká odbočka ze zelené s půlkruhovými značkami, bez rozcestníku.
 - Zvířata nemají pevná místa ([herds.js](../src/herds.js)). Pět skupin srnek, jedno stádo jelenů (nejraději na pasece, asi třetinu času) a šest rodin divočáků má každé několik míst pobytu stranou tras a přechází mezi nimi, při každém spuštění začínají jinde. Mimo dohled je ze stáda jen bod na mapě. Srnky utíkají k louce a vyhýbají se městu, hradu a statkům, jeleni a divočáci do lesa. Veverka je náhodná událost v lese. Ovce, psi a kočky zůstávají na místě ([animals.js](../src/animals.js)).
 
 Zbývá změřit FPS na Intelu i GeForce, hlavně u zříceniny, obilí a ve městě.

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail } from './terrain.js';
+import { BED, bankDist, bedSize, inBed } from './brookbed.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
@@ -271,7 +272,8 @@ function createFlowers(scene, dataTex, uTime) {
     for (let n = Math.floor(value(mask[k + 2]) * open * 2.2 + rand()); n > 0; n--) {
       const x = (i + rand() - 0.5) * CELL - HALF, z = (j + rand() - 0.5) * CELL - HALF;
       if (shore(x, z) < 1.1) continue;
-      items.push([speciesAt(x, z, models.length, rand), new THREE.Matrix4().compose(at.set(x, heightAt(x, z) - 0.04, z), q.setFromAxisAngle(up, rand() * 6.28), size.setScalar(0.65 + 0.7 * rand()))]);
+      const flower = [speciesAt(x, z, models.length, rand), new THREE.Matrix4().compose(at.set(x, heightAt(x, z) - 0.04, z), q.setFromAxisAngle(up, rand() * 6.28), size.setScalar(0.65 + 0.7 * rand()))];
+      if (bankDist(x, z) > 0.4 && springTrail(x, z) > 0.7) items.push(flower); // ne do potoka a na pěšinu
     }
   }
   return scatter(scene, models, items, uTime, { swap: 32, fade: [130, 190], sway: true });
@@ -518,7 +520,8 @@ export function createVegetation(scene, dataTex, uTime) {
   const tile = 80, reach = (w) => lerp(17, tile * 0.49, w / 6.28);
   // Kde by tráva neměla ani desetinu výšky (hustá smrčina, cesty, dlažba), se vůbec nekreslí.
   const mask = dataTex.image.data, cell = (v) => Math.min(N, Math.max(0, Math.round((v + HALF) / CELL)));
-  const grows = (x, z) => THREE.DataUtils.fromHalfFloat(mask[(cell(z) * (N + 1) + cell(x)) * 4 + 1]) > 0.2;
+  const bankTex = bankTexture();
+  const grows = (x, z) => springTrail(x, z) < 0.55 ? false : inBed(x, z) ? bankTurf(x, z) > 0.2 : THREE.DataUtils.fromHalfFloat(mask[(cell(z) * (N + 1) + cell(x)) * 4 + 1]) > 0.2;
   const carpet = (geo, count) => {
     geo = mergeVertices(geo);
     const g = new THREE.InstancedBufferGeometry();
@@ -532,12 +535,14 @@ export function createVegetation(scene, dataTex, uTime) {
     g.setAttribute('aOff', visible);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uTime, uCenter, uData: { value: dataTex } });
-      s.vertexShader = 'uniform float uTime; uniform vec2 uCenter; uniform highp sampler2D uData; attribute vec4 aOff;\n' + s.vertexShader
+      Object.assign(s.uniforms, { uTime, uCenter, uData: { value: dataTex }, uBank: { value: bankTex } });
+      s.vertexShader = 'uniform float uTime; uniform vec2 uCenter; uniform highp sampler2D uData; uniform highp sampler2D uBank; attribute vec4 aOff;\n' + s.vertexShader
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0,1.0,0.0);')
         .replace('#include <begin_vertex>', `
           vec2 gp = aOff.xy;
           vec4 gd = texture2D(uData, ((gp + ${HALF.toFixed(1)})/${CELL.toFixed(4)} + 0.5)/${(N + 1).toFixed(1)});
+          vec2 gb = gp - vec2(${BED.x.toFixed(1)}, ${BED.z.toFixed(1)}); // kolem potoka platí jemnější síť
+          if (gb.x > 0.0 && gb.y > 0.0 && gb.x < ${BED.w.toFixed(1)} && gb.y < ${BED.d.toFixed(1)}) gd.xy = texture2D(uBank, (gb/${BED.cell} + 0.5)/vec2(${bedSize.map((v) => v.toFixed(1))})).xy;
           float gs = (0.65 + 0.7*aOff.z) * (1.0 - smoothstep(0.65, 1.0, distance(gp, uCenter)/mix(17.0, ${(tile * 0.49).toFixed(1)}, aOff.w/6.28))) * smoothstep(0.7, 2.2, distance(vec3(gp.x, gd.x + 0.4, gp.y), cameraPosition));
           gs *= smoothstep(0.1, 0.75, gd.y);
           float gc = cos(aOff.w), gn = sin(aOff.w);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, STREETS, WINDMILL, BROOK } from './terrain.js';
+import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, STREETS, WINDMILL, BROOK, SPRING_TRAIL } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { MILL } from './pond.js';
 import { CHARACTERS } from './characters.js';
@@ -33,6 +33,7 @@ export class Hud {
     for (const { color, parts } of TRAILS) for (const pts of parts) for (const [style, width] of [['#f4ecd8', 3.4], [`#${color.toString(16).padStart(6, '0')}`, 1.9]]) {
       g.strokeStyle = style; g.lineWidth = width; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke();
     }
+    for (const [style, width] of [['#f4ecd8', 2.2], ['#1c9440', 1.1]]) { g.strokeStyle = style; g.lineWidth = width; g.beginPath(); SPRING_TRAIL.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.fillStyle = '#d9785a'; g.strokeStyle = '#8a3f2c'; g.lineWidth = 0.4;
     for (const { x, z, rot, w, d } of TOWN_PLAN.houses) { g.save(); g.translate(...P(x, z)); g.rotate(-rot); g.fillRect(-w / 4, -d / 4, w / 2, d / 2); g.strokeRect(-w / 4, -d / 4, w / 2, d / 2); g.restore(); }
     g.fillStyle = '#ddd2c0'; const [cx, cy] = P(CASTLE.x, CASTLE.z); g.fillRect(cx - 9, cy - 7, 18, 14); g.fillRect(cx - 2, cy - 13, 7, 9);
