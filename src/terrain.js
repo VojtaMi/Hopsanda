@@ -302,6 +302,12 @@ export function forestAt(x, z) {
 }
 /** Nad 0,45 převažují smrky, pod tím listnáče. */
 export const coniferAt = (x, z) => noise(x / 60 + 8, z / 60);
+const needleShare = (x, z) => smooth(0.35, 0.55, coniferAt(x, z));
+/** Kolik listí a jehličí leží na zemi (0–1), na vyšlapané cestě a dlažbě nic. Odpovídá barvě povrchu. */
+export function litterAt(x, z) {
+  const f = forestAt(x, z) * smooth(1.6, 2.8, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)), n = needleShare(x, z);
+  return { leaf: f * (1 - n), needle: f * n };
+}
 export const flowersAt = (x, z) => smooth(0.52, 0.66, fbm(x / 28 + 5, z / 28 + 90, 2)) * (1 - forestAt(x, z) * 0.6) * (1 - gladeAt(x, z) * 0.75);
 
 const CROP_SOIL = { obili: [0.42, 0.29, 0.075], zeli: [0.15, 0.10, 0.055], slunecnice: [0.20, 0.17, 0.05], oranice: [0.17, 0.105, 0.06] };
@@ -335,7 +341,7 @@ export function createTerrain(scene) {
     pos.setY(k, h);
     colorAt(x, z, h, c).toArray(col, k * 3);
     const paved = pavedAt(x, z);
-    const forest = forestAt(x, z), needles = forest * smooth(0.35, 0.55, coniferAt(x, z));
+    const forest = forestAt(x, z), needles = forest * needleShare(x, z);
     mask.set([PD[k], paved, needles, forest - needles], k * 4); // cesta, dlažba, jehličí, listí
     tex[k * 4] = half(h);
     tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35) * (1 - gladeAt(x, z) * 0.6 * noise(x / 4 + 7, z / 4)));

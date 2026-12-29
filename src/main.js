@@ -14,6 +14,7 @@ import { createWindmill } from './windmill.js';
 import { createFields } from './fields.js';
 import { Player } from './player.js';
 import { Boom } from './boom.js';
+import { Litter } from './litter.js';
 import { Eyes } from './eyes.js';
 import { Hud } from './hud.js';
 import { Missions } from './missions.js';
@@ -85,6 +86,15 @@ function puff(p, n, spread) {
   }
 }
 
+const litter = new Litter(scene);
+/** Zašustí a zvedne listí nebo jehličí, na louce při dopadu pár stébel. Vrací, jak moc je země pokrytá. */
+function scuff(n, strength, options) {
+  const g = litter.ground(player.pos);
+  litter.kick(player.pos, player.vel, n, options); sfx.rustle(g.leaf, g.needle, strength);
+  return g.leaf + g.needle;
+}
+let rustle = 0;
+
 const hud = new Hud();
 let shake = 0;
 const pieces = [], pieceGeo = new THREE.BoxGeometry(0.2, 0.2, 1.1), pieceMat = new THREE.MeshStandardMaterial({ color: 0x8a6340, roughness: 0.9 });
@@ -99,13 +109,14 @@ function smash(b) {
   puff(b.mesh.position, 26, 4);
 }
 const player = new Player(scene, {
-  step: sfx.step,
+  step(strength) { sfx.step(strength); scuff(Math.round(player.speed * 0.9), clamp(player.speed / 16)); },
   jump(perfect, combo, power) { sfx.jump(combo, power); puff(player.pos, perfect ? 14 : 6, perfect ? 3 : 1.6); if (perfect) { sfx.perfect(combo); hud.combo(combo); } },
   land(force, dive) {
     if (force > 3) {
       if (player.id === 'kobylka') sfx.springLand(force);
       else sfx.wheelLand(force);
-      puff(player.pos, Math.min(24, force), 0.6 + force * 0.08);
+      const cover = scuff(Math.min(42, force * 2.4), clamp(force / 20), { ring: 1.2 + force * 0.14, blades: true });
+      puff(player.pos, Math.min(24, force) * (1 - cover * 0.7), 0.6 + force * 0.08);
     }
     if (dive && force > 16) { shake = 0.35; puff(player.pos, 30, 5); for (const b of barricades) if (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < 6) smash(b); }
   },
@@ -330,7 +341,14 @@ function step(dt) {
     const n = Math.max(1, Math.ceil(dt / 0.012));
     for (let i = 0; i < n; i++) player.update(input, dt / n);
     missions.update(player, dt);
-    if (player.grounded && player.speed > 9 && Math.random() < dt * 16) puff(player.pos, 1, 0.7);
+    if (player.grounded && player.speed > 2) {
+      const g = litter.ground(player.pos), cover = g.leaf + g.needle;
+      if (player.speed > 9 && Math.random() < dt * 16 * (1 - cover * 0.8)) puff(player.pos, 1, 0.7);
+      if (player.id === 'vcela') {
+        litter.roll(player.pos, player.vel, player.turn, dt);
+        if ((rustle -= dt) < 0) { rustle = 0.12 + Math.random() * 0.1; sfx.rustle(g.leaf, g.needle, clamp(player.speed / 22) * 0.6); }
+      }
+    }
     ambience({ speed: player.speed, wheel: player.id === 'vcela', grounded: player.grounded, gliding: player.gliding, forest: forestAt(player.pos.x, player.pos.z), town: clamp(1 - (Math.hypot(player.pos.x - TOWN.x, player.pos.z - TOWN.z) - 45) / 260) }, dt);
   } else { player.time += dt; player.animate(dt); }
   for (let i = 0; i < DUST; i++) if (dust.life[i] > 0) { dust.life[i] -= dt * 1.5; for (let a = 0; a < 3; a++) dust.p[i * 3 + a] += dust.v[i * 3 + a] * dt; }
@@ -340,6 +358,7 @@ function step(dt) {
     const g = heightAt(q.m.position.x, q.m.position.z) + 0.1; if (q.m.position.y < g) { q.m.position.y = g; q.v.multiplyScalar(0.3); q.v.y = Math.abs(q.v.y); }
     if ((q.t -= dt) < 0) { scene.remove(q.m); pieces.splice(i, 1); }
   }
+  litter.update(dt);
   updateCamera(dt, uTime.value);
   pond.update(dt); windmill.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
@@ -360,4 +379,4 @@ renderer.setAnimationLoop((t) => {
   adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.05));
 });
 $('#loading').remove();
-if (import.meta.env.DEV) window.__game = { fauna, player, cam, boom, eyes, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { fauna, player, cam, boom, eyes, litter, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };

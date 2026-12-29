@@ -170,6 +170,7 @@ Na celý snímek je při 60 FPS 16,7 ms.
 Hotovo:
 
 - Kamera se před zdí plynule přiblíží (čeká ji předem) a couvá až po chvilce volna, klávesa V přepíná pohled z očí. Ten sedí ve skutečné výšce hlavy (Kobylka 2,1 m, Včela 1,95 m a v rychlosti 1,7 m), Kobylka se za běhu mírně houpe a obzor se v zatáčce lehce nakloní.
+- Za postavou víří listí nebo jehličí podle toho, co leží na zemi, i se šustěním. Na cestě zůstává prach, na louce odlétne při dopadu pár stébel.
 - Rybník je nejvýš asi metr hluboký a dá se celý přebrodit, nikam nevrací.
 - Modrá vede po úbočí a na červenou se napojuje pod hradním kopcem, bez náspu.
 - Hradby jdou objet dokola: zídky, průchozí rohové věže, most za bránou.
