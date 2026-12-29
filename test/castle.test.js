@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { CASTLE_ROAD, CASTLE_TRAIL, heightAt, pathPoints } from '../src/terrain.js';
+import { CASTLE, CASTLE_ROAD, CASTLE_TRAIL, forestAt, heightAt, pathDist, pathPoints } from '../src/terrain.js';
+import { LOWER, lowerDist } from '../src/bezdez.js';
+import { allowed } from '../src/animals.js';
 import { Player } from '../src/player.js';
 
 /** Největší sklon v úsecích po pěti bodech a převýšení napříč metr od osy. */
@@ -54,4 +56,12 @@ test('Skok za běhu do kopce postavu odlepí od svahu a neprojde terénem', () =
     assert.ok(above > -1e-6); apex = Math.max(apex, above); if (!player.grounded) air++;
   }
   assert.ok(air > 60 && apex > 2, `let ${air}, výška ${apex}`);
+});
+
+test('Dolní zeď nestojí v cestě, neroste v ní les a zvířata ji obcházejí', () => {
+  for (let u = LOWER.from; u <= LOWER.to + 4; u++) {
+    const x = CASTLE.x + u, z = CASTLE.z;
+    assert.ok(pathDist(x, z) > 6 && forestAt(x, z) < 0.05 && !allowed('srnka', x, z), `u = ${u}`);
+  }
+  assert.ok(lowerDist(50, 0) < 0 && lowerDist(50, 20) > 18);
 });

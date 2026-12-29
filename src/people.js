@@ -74,10 +74,10 @@ export function townZone(vendors) {
   for (const a of [0.5, 1.5, 2.7, 4.4]) spots.push({ ...at(Math.sin(a) * 5.3, -6 + Math.cos(a) * 5.3), face: a + Math.PI, kind: 'kašna' });
   return new Zone(TOWN, [-32, 33, -26, 26], at(0, 0), spots, (dx, dz) => Math.hypot(dx, dz + 6) > 4.9);
 }
-/** Hradní nádvoří: zastávky u studny, vozu a pod věží. */
+/** Hradní nádvoří: zastávky u studny, vozu a pod věží a u kaple. */
 export function castleZone() {
-  const spots = [[-6.4, 8, -9, 9], [-7, 3, 3, -9], [7, 1, 3, -9], [-13.6, 5.5, -17.5, 7], [1, -1.5, 3, -9], [9, 6, -4, -9], [-9, -4.5, -12, -2], [-13, 13.5, -17, 17], [11, -3.5, 3, -9]]
-    .map(([dx, dz, tx, tz]) => ({ x: CASTLE.x + dx, z: CASTLE.z + dz, face: Math.atan2(tx - dx, tz - dz), kind: 'výhled', up: tz === -9 ? 0.4 : 0 }));
+  const spots = [[-6.4, 8, -9, 9], [-6, 3, -2.5, -15], [6, 1, -2.5, -15], [-13.6, 5.5, -17.5, 7], [1, -1.5, -2.5, -15], [9, 6, 13, -9], [-7.2, -4.5, -10, -3], [-13, 13.5, -17, 17], [11, -3.5, 13, -9]]
+    .map(([dx, dz, tx, tz]) => ({ x: CASTLE.x + dx, z: CASTLE.z + dz, face: Math.atan2(tx - dx, tz - dz), kind: 'výhled', up: tz <= -9 ? 0.4 : 0 }));
   return new Zone(CASTLE, [-19, 16, -7, 20], { x: CASTLE.x + 1, z: CASTLE.z + 12 }, spots);
 }
 

@@ -1,4 +1,4 @@
-// Zámek na hradě podle Lemberka: dvě křídla opřená zády o hradby, věž s bání a zašlá omítka.
+// Dokončení hradu na kopci a zámek podle Lemberka, který je teď jen v záloze (viz bezdez.js): dvě křídla opřená zády o hradby, věž s bání a zašlá omítka.
 import * as THREE from 'three';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { addSolid } from './solids.js';
@@ -143,9 +143,9 @@ export function finish(b, material) {
       const x = p[i] + 700, y = p[i + 1] - y0, z = p[i + 2] + 700, u = x + z; // u běží podél zdi
       const big = fbm((x + y * 0.6) / 6, (z - y * 0.8) / 6, 3), fine = noise((x + y) / 1.3, (z - y) / 1.3);
       c.copy(aged.base);
-      if (BEZDEZ && aged.kind === 'wall') { // lomové zdivo: světlé vápno, tmavé fleky, kámen od kamene jiný
+      if (BEZDEZ && aged.kind === 'wall') { // lomové zdivo: světlé vápno, kámen od kamene jiný, dolní zeď špinavější
         const up = p[i + 1] - Math.min(y0, heightAt(p[i], p[i + 2])), stone = noise(p[from] * 3.1 + p[from + 1] * 1.7 + 900, p[from + 2] * 3.1 - p[from + 1] * 2.3 + 900);
-        c.lerp(GRIME, 0.6 * smooth(0.42, 0.7, big)).lerp(GRIME, 0.5 * smooth(3, 0, up + fine)).multiplyScalar(0.78 + 0.26 * fine + 0.26 * stone);
+        c.lerp(GRIME, (p[i] > CASTLE.x + 25.5 ? 0.75 : 0.42) * smooth(0.42, 0.7, big)).lerp(GRIME, 0.45 * smooth(3, 0, up + fine)).multiplyScalar(0.78 + 0.26 * fine + 0.26 * stone);
         c.toArray(col, i); continue;
       }
       if (aged.kind === 'wall') {

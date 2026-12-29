@@ -175,7 +175,8 @@ Hotovo:
 - Rybník je nejvýš asi metr hluboký a dá se celý přebrodit, nikam nevrací.
 - Modrá vede po úbočí a na červenou se napojuje pod hradním kopcem, bez náspu.
 - Hradby jdou objet dokola: zídky, průchozí rohové věže, most za bránou.
-- Zámek na hradě ([castle.js](../src/castle.js)) je podle Lemberka. Stojí zády přímo na severní a západní hradbě, aby za ním nevznikaly uličky. Špína je zapečená do barev vrcholů (`POWER`), stín vrhá hrubý tvar.
+- Hrad ([bezdez.js](../src/bezdez.js)) je podle Bezdězu: palác a kaple stojí zády přímo na hradbách, aby za nimi nevznikaly uličky. Horní hrad je opravený, rozpadá se jen jihozápadní kout, zeď po východním svahu a dolní věž. Kopec je zalesněný. Zašlost je zapečená do barev vrcholů, stín vrhá hrubý tvar (`finish` v [castle.js](../src/castle.js)).
+- Zámek podle Lemberka zůstal v [castle.js](../src/castle.js) na pozdější použití jinde. Na kopci se ukáže s adresou `?lemberk`.
 - Modrá cestou od rozhledny kříží sama sebe. Hlavní trasa na křížení odbočuje, smyčka k rozhledně má trojúhelníkové značky odbočky k vyhlídce a na křížení je jediný ukazatel, na Statky. Start na rozcestnících není ([trails.js](../src/trails.js)).
 - Pásové značky jsou poloviční, na ostrých odbočkách a rozcestnících jsou šipky.
 - Altánek stojí u křižovatky červené a žluté, červená u ní začíná.
