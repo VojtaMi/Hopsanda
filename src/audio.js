@@ -139,21 +139,10 @@ export const sfx = {
     tone(430 * pitch, 390 * pitch, 0.06, 0.008 * strength, { delay: 0.03, attack: 0.006 });
   },
   smash() { thump(0.4, 700, 0.35); [0.05, 0.13, 0.22].forEach((d) => thump(0.14, 950, 0.09, d)); },
-  /** Šplouchnutí: voda se s měkkým náběhem rozstříkne a vybublá. Šum je bez hloubek, jinak zní jako rána. */
+  /** Pád do vody jen zabublá, bez šumu a bez rány. Malý skok udělá jednu tichou bublinku, větší tři. */
   splash(force) {
-    if (!ctx) return;
-    const strength = Math.min(1, force / 22);
-    const spray = (vol, from, to, attack, dur, delay) => {
-      const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), g = ctx.createGain();
-      s.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 0.8; low.type = 'highpass'; low.frequency.value = 450;
-      f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      s.connect(f).connect(low).connect(g).connect(master); s.start(t, Math.random() * 3); s.stop(t + dur + 0.03);
-    };
-    spray(0.016 + 0.03 * strength, 1100, 1900, 0.04, 0.3 + 0.25 * strength, 0);
-    spray(0.006 + 0.016 * strength, 3200, 1700, 0.07, 0.45 + 0.5 * strength, 0.03);
-    // bublinky po větším pádu
-    if (force > 7) [0.22, 0.34, 0.5].forEach((d, i) => tone(300 + i * 90, 620 + i * 120, 0.09, 0.008 + 0.014 * strength, { delay: d, attack: 0.01 }));
+    const strength = Math.min(1, force / 22), delays = force > 7 ? [0.02, 0.14, 0.3] : [0.02];
+    delays.forEach((d, i) => tone(300 + i * 90, 620 + i * 120, 0.09, 0.008 + 0.014 * strength, { delay: d, attack: 0.01 }));
   },
   pickup() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 0.7, 0.045, { delay: i * 0.09, out: air })); },
   done() { [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 1.5, 0.05, { delay: i * 0.17, attack: 0.03, out: air })); },
