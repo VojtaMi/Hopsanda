@@ -128,7 +128,7 @@ const player = new Player(scene, {
     }
     if (dive && force > 16) { shake = 0.35; puff(player.pos, 30, 5); for (const b of barricades) if (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < 6) smash(b); }
   },
-  splash(force, at) { const big = force > 7; puff(at, big ? 34 : 14, big ? 4 : 2); sfx.splash(force); },
+  splash(force, at) { const big = force > 7; puff(at, big ? 34 : 14, big ? 4 : 2); if (force > 0) sfx.splash(force); },
   smash(solid) { smash(barricades.find((b) => b.solid === solid)); },
 });
 const missions = new Missions(scene, hud);

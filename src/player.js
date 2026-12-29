@@ -148,9 +148,10 @@ export class Player {
     if (this.grounded && this.wading > 0) top *= Math.max(0.55, 1 - this.wading * 0.42);
     if (this.wading > 0 !== this.wet) {
       this.wet = this.wading > 0;
-      // V mělčině je postava na dně dřív, než se pozná voda, proto platí i rychlost právě skončeného dopadu.
-      // Jednokolka do vody hlavně vjíždí, počítá se jí i rychlost jízdy.
-      if (this.wet) this.events.splash?.(Math.max(wheel ? this.speed * 0.8 : 0, -v.y, this.sinceLand <= dt ? this.landingSpeed : 0), { x: p.x, y: POND.level, z: p.z });
+      // Síla je rychlost pádu ze vzduchu, při vjetí nebo vběhnutí po břehu nula.
+      // V mělčině je postava na dně dřív, než se pozná voda, proto platí i právě skončený dopad.
+      const landed = this.grounded && this.sinceLand <= dt, fell = (!this.grounded || landed) && this.airTime > 0.15;
+      if (this.wet) this.events.splash?.(fell ? Math.max(0, landed ? this.landingSpeed : -v.y) : 0, { x: p.x, y: POND.level, z: p.z });
     }
     if (this.gliding) top += 3;
     if (wheel && this.grounded && mag === 0) {

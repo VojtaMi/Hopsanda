@@ -139,10 +139,10 @@ export const sfx = {
     tone(430 * pitch, 390 * pitch, 0.06, 0.008 * strength, { delay: 0.03, attack: 0.006 });
   },
   smash() { thump(0.4, 700, 0.35); [0.05, 0.13, 0.22].forEach((d) => thump(0.14, 950, 0.09, d)); },
-  /** Pád do vody jen zabublá, bez šumu a bez rány. Malý skok udělá jednu tichou bublinku, větší tři. */
+  /** Skok do vody vždy třikrát zabublá, bez šumu a bez rány. Z větší výšky hlasitěji. */
   splash(force) {
-    const strength = Math.min(1, force / 22), delays = force > 7 ? [0.02, 0.14, 0.3] : [0.02];
-    delays.forEach((d, i) => tone(300 + i * 90, 620 + i * 120, 0.09, 0.008 + 0.014 * strength, { delay: d, attack: 0.01 }));
+    const vol = 0.012 + 0.01 * Math.min(1, force / 22);
+    [0.02, 0.14, 0.3].forEach((d, i) => tone(300 + i * 90, 620 + i * 120, 0.09, vol, { delay: d, attack: 0.01 }));
   },
   pickup() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 0.7, 0.045, { delay: i * 0.09, out: air })); },
   done() { [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 1.5, 0.05, { delay: i * 0.17, attack: 0.03, out: air })); },

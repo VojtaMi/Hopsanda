@@ -55,13 +55,13 @@ for (const id of ['kobylka', 'vcela']) test(`${id}: síla šplouchnutí odpovíd
   assert.ok(low > 0 && high > low * 2, `z malé výšky ${low}, z velké ${high}`);
 });
 
-test('Jednokolka při rychlém vjezdu do rybníka zabublá naplno, při pomalém potichu', () => {
-  const ride = (gas) => {
-    const events = [], player = new Player(new Scene(), { jump() {}, land() {}, step() {}, splash: (force) => events.push(force) });
-    player.setCharacter('vcela'); player.respawn(POND.x, POND.z - 47);
-    for (let t = 0; t < 20 && !events.length; t += 0.01) player.update({ x: 0, z: gas }, 0.01);
-    return events[0];
-  };
-  const fast = ride(1), slow = ride(0.3);
-  assert.ok(fast > 7 && slow < 7, `rychle ${fast}, pomalu ${slow}`);
+for (const id of ['kobylka', 'vcela']) test(`${id}: zabublá při skoku do vody, ne při vstupu po břehu`, () => {
+  const events = [], player = new Player(new Scene(), { jump() {}, land() {}, step() {}, splash: (force) => events.push(force) });
+  const run = (seconds, z) => { for (let t = 0; t < seconds; t += 0.01) player.update({ x: 0, z }, 0.01); };
+  player.setCharacter(id); player.respawn(POND.x, POND.z - 47);
+  for (let t = 0; t < 20 && !events.length; t += 0.01) player.update({ x: 0, z: 1 }, 0.01);
+  assert.deepEqual(events, [0], 'vstup po břehu má být potichu');
+  player.respawn(POND.x, POND.z); run(1, 0); events.length = 0;
+  player.setJump(true); run(0.4, 0); player.setJump(false); run(3, 0);
+  assert.ok(events.length === 1 && events[0] > 0, `skok ve vodě: ${events}`);
 });
