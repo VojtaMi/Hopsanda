@@ -185,7 +185,7 @@ export class Player {
         this.bouncing = true;
         this.grounded = false;
         this.airTime = 0;
-        this.events.step?.(0.85);
+        if (!(this.wading > 0)) this.events.step?.(0.85);
       }
     }
 

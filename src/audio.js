@@ -139,14 +139,24 @@ export const sfx = {
     tone(430 * pitch, 390 * pitch, 0.06, 0.008 * strength, { delay: 0.03, attack: 0.006 });
   },
   smash() { thump(0.4, 700, 0.35); [0.05, 0.13, 0.22].forEach((d) => thump(0.14, 950, 0.09, d)); },
-  /** Šplouchnutí sílí s rychlostí pádu, ale zůstává měkčí než stejný dopad na zem. */
+  /** Šplouchnutí: voda se s měkkým náběhem rozstříkne a dozní kapkami. Žádné hluboké tóny, jinak zní jako rána. */
   splash(force) {
+    if (!ctx) return;
     const strength = Math.min(1, force / 22);
-    thump(0.045 + 0.075 * strength, 750 + 250 * strength, 0.22 + 0.2 * strength);
-    thump(0.03 + 0.08 * strength, 300, 0.26, 0.04);
+    const spray = (vol, from, to, attack, dur, delay) => {
+      const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 0.8; low.type = 'highpass'; low.frequency.value = 450;
+      f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(f).connect(low).connect(g).connect(master); s.start(t, Math.random() * 3); s.stop(t + dur + 0.03);
+    };
+    spray(0.016 + 0.03 * strength, 1100, 1900, 0.04, 0.3 + 0.25 * strength, 0);
+    spray(0.006 + 0.016 * strength, 3200, 1700, 0.07, 0.45 + 0.5 * strength, 0.03);
+    for (let i = 0, n = 2 + Math.round(5 * strength); i < n; i++) {
+      const f = between(900, 1700);
+      tone(f, f * between(1.2, 1.5), between(0.04, 0.07), between(0.0008, 0.002) * (0.6 + strength), { delay: between(0.2, 0.5 + 0.5 * strength), attack: 0.01 });
+    }
   },
-  /** Dopad na dno: voda ztlumí pružinu i kolo na tupé ťuknutí. */
-  bedLand(force) { thump(0.05 * Math.min(1, force / 22), 200, 0.16); },
   pickup() { [523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 0.7, 0.045, { delay: i * 0.09, out: air })); },
   done() { [392, 523.25, 659.25, 783.99].forEach((f, i) => tone(f, f, 1.5, 0.05, { delay: i * 0.17, attack: 0.03, out: air })); },
 };

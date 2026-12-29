@@ -119,7 +119,8 @@ const player = new Player(scene, {
   jump(perfect, combo, power) { sfx.jump(combo, power); puff(player.pos, perfect ? 14 : 6, perfect ? 3 : 1.6); if (perfect) { sfx.perfect(combo); hud.combo(combo); } },
   land(force, dive) {
     if (force > 3) {
-      if (player.pos.y < POND.level && waterDepth(player.pos.x, player.pos.z) > 0) sfx.bedLand(force);
+      // pod hladinou je slyšet jen šplouchnutí, náraz na dno ne
+      if (player.pos.y < POND.level && waterDepth(player.pos.x, player.pos.z) > 0) { /* ticho */ }
       else if (player.id === 'kobylka') sfx.springLand(force);
       else sfx.wheelLand(force);
       const cover = scuff(Math.min(42, force * 2.4), clamp(force / 20), { ring: 1.2 + force * 0.14, blades: true });
