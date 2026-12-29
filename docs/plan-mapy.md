@@ -177,6 +177,6 @@ Hotovo:
 - Altánek stojí u křižovatky červené a žluté, červená u ní začíná.
 - Městečko má dlážděné ulice a domy podél nich ([town.js](../src/town.js)).
 - Větrný mlýn s balíky sena je východně od rybníka. K vodnímu mlýnu vede potok a náhon.
-- Ovce se popásají, na loukách jsou srnky s mláďaty, v lese divočáci a veverky, u statků kočky a psi ([animals.js](../src/animals.js)).
+- Ovce se popásají, na loukách jsou srnky s mláďaty, v lese divočáci a veverky, u statků kočky a psi ([animals.js](../src/animals.js)). Jediné stádo jelenů má paseku v horách u žluté. Místa srnek jsou v seznamu `DEER`.
 
 Zbývá změřit FPS na Intelu i GeForce, hlavně u zříceniny, obilí a ve městě.

@@ -7,6 +7,8 @@ export const START = { x: 262, z: 32 }, TOWN = { x: -170, z: 60 }, CASTLE = { x:
 export const RUIN = { x: 288, z: 316, y: 83.4, rot: -0.55 };
 /** Altánek u křižovatky červené a žluté. */
 export const SHELTER = { x: 377, z: 20, rot: 0.5 };
+/** Lesní paseka v horách, kde se drží jeleni. */
+export const GLADE = { x: 430, z: 140 };
 /** Větrný mlýn na louce východně od rybníka, lopatkami k vodě. */
 export const WINDMILL = { x: -149, z: 285, y: 17.4, rot: -0.95 };
 /** Potok od pramene na stráni po začátek náhonu. */
@@ -286,6 +288,7 @@ export function forestAt(x, z) {
   f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
   f *= smooth(1.25, 1.7, shore(x, z)) * smooth(-3, -9, fieldAt(x, z).inside) * smooth(24, 36, farmDist(x, z));
   f *= smooth(19, 31, Math.hypot(x - RUIN.x, z - RUIN.z)) * smooth(6, 12, Math.hypot(x - SHELTER.x, z - SHELTER.z));
+  f *= smooth(12, 19, Math.hypot(x - GLADE.x, z - GLADE.z) + (noise(x / 7, z / 7) - 0.5) * 7);
   f *= smooth(24, 38, Math.hypot(x - WINDMILL.x, z - WINDMILL.z)) * smooth(3, 8, waterwayDist(x, z));
   // průhled z výchozího místa na městečko a hrad
   const dx = START.x - x, dz = z - START.z;

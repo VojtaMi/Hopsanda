@@ -36,6 +36,14 @@ test('Srnka uteče i s mládětem, pak se zklidní a zase se drží u sebe', () 
   assert.ok(doe.speed < 2.5 && fawn.pos.distanceTo(doe.pos) < 8);
 });
 
+test('Jeleni jsou jediné stádo na pasece, utíkají už z dálky a drží spolu', () => {
+  const herd = [...of('lan'), ...of('jelen')], lead = herd.find((a) => !a.parent), player = lead.pos.clone().add(new Vector3(-30, 0, 0));
+  assert.equal(of('jelen').length, 1); assert.equal(of('lan').length, 4);
+  assert.ok(forestAt(lead.home.x, lead.home.z) < 0.1);
+  run(herd, player, 6);
+  for (const a of herd) assert.ok(a.pos.distanceTo(player) > 34 && a.pos.distanceTo(lead.pos) < 22, `${a.kind} ${a.pos.distanceTo(player).toFixed(0)} m od hráče, ${a.pos.distanceTo(lead.pos).toFixed(0)} m od stáda`);
+});
+
 test('Cval srnky je plynulý, asi dva až tři skoky za vteřinu', () => {
   const a = of('srnec')[0], player = a.pos.clone();
   let from = 0, turn = 0, yaw = a.yaw;
