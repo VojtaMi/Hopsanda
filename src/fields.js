@@ -145,14 +145,6 @@ function pasture(b, f) {
   };
   const { hw: w, hd: d } = f;
   rail(-w, -d, w, -d); rail(w, -d, w, d); rail(w, d, 2.5, d); rail(-2.5, d, -w, d); rail(-w, d, -w, -d);
-  const rand = rng(31);
-  for (let i = 0; i < 13; i++) {
-    const p = toWorld(f, (rand() - 0.5) * (w * 2 - 6), (rand() - 0.5) * (d * 2 - 6)), s = i % 4 === 3 ? 0.65 : 1, W = i % 6 === 5 ? 0x4a4038 : 0xe9e2d2, H = 0x3a322c, eats = rand() < 0.7;
-    b.at(p.x, heightAt(p.x, p.z), p.z, rand() * 6.28).add(new THREE.IcosahedronGeometry(0.42 * s, 1).scale(0.85, 0.8, 1.3), W, 0, 0.68 * s, 0);
-    b.add(new THREE.SphereGeometry(0.16 * s, 7, 5).scale(0.8, 0.9, 1.4), H, 0, (eats ? 0.3 : 0.98) * s, 0.66 * s, eats ? 0.9 : 0.3).add(new THREE.IcosahedronGeometry(0.17 * s, 0), W, 0, (eats ? 0.55 : 0.98) * s, 0.5 * s);
-    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.08 * s, 0.45 * s, 0.08 * s, H, x * 0.17 * s, 0.2 * s, z * 0.3 * s);
-    addSolid({ ...p, r: 0.5 * s, top: heightAt(p.x, p.z) + s });
-  }
 }
 
 function scarecrow(b, f) {

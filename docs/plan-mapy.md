@@ -164,3 +164,19 @@ Na celý snímek je při 60 FPS 16,7 ms.
 
 - Po každém kroku změřit FPS na Intelu UHD 630. Cíl je držet 60 FPS jako teď.
 - Snímky dělat v headless Chromu, okno otevírat jen krátce na měření.
+
+## Druhé kolo úprav
+
+Hotovo:
+
+- Kamera se zastaví před zdí, klávesa V přepíná pohled z očí.
+- Rybník je nejvýš asi metr hluboký a dá se celý přebrodit, nikam nevrací.
+- Modrá vede po úbočí a na červenou se napojuje pod hradním kopcem, bez náspu.
+- Hradby jdou objet dokola: zídky, průchozí rohové věže, most za bránou.
+- Pásové značky jsou poloviční, na ostrých odbočkách a rozcestnících jsou šipky.
+- Altánek stojí u křižovatky červené a žluté, červená u ní začíná.
+- Městečko má dlážděné ulice a domy podél nich ([town.js](../src/town.js)).
+- Větrný mlýn s balíky sena je východně od rybníka. K vodnímu mlýnu vede potok a náhon.
+- Ovce se popásají, na loukách jsou srnky s mláďaty, v lese divočáci a veverky, u statků kočky a psi ([animals.js](../src/animals.js)).
+
+Zbývá změřit FPS na Intelu i GeForce, hlavně u zříceniny, obilí a ve městě.
