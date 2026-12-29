@@ -12,7 +12,8 @@ test('Hráz je všude nad hladinou a cesty vedou suchem', () => {
     assert.ok(top > POND.level + 0.3, `hráz ve směru ${a.toFixed(2)} má jen ${top.toFixed(2)}`);
   }
   for (const p of pathPoints.flat()) assert.equal(waterDepth(p.x, p.z), 0);
-  assert.ok(waterDepth(POND.x, POND.z) > 1.4);
+  const depth = waterDepth(POND.x, POND.z);
+  assert.ok(depth > 0.9 && depth < 1.2, `hloubka ${depth}`);
 });
 
 test('Rákosí roste jen v mělčině', () => {
@@ -21,13 +22,17 @@ test('Rákosí roste jen v mělčině', () => {
   for (const { x, z } of list) assert.ok(shore(x, z) < 1.03 && waterDepth(x, z) < 1);
 });
 
-for (const id of ['kobylka', 'vcela']) test(`Z hluboké vody se ${id} vrátí na břeh`, () => {
-  const events = [], player = new Player(new Scene(), { jump() {}, land() {}, step() {}, splash: (deep) => events.push(deep) });
+for (const id of ['kobylka', 'vcela']) test(`${id} rybník přebrodí a nic ji nevrátí`, () => {
+  const player = new Player(new Scene(), { jump() {}, land() {}, step() {}, splash() {} });
   player.setCharacter(id); player.respawn(POND.x, POND.z - 47);
-  let back = false;
-  for (let t = 0; t < 30 && !back; t += 0.01) { player.update({ x: 0, z: 1 }, 0.01); back = events.includes(true); }
-  assert.ok(back && events[0] === false, `události ${events}`);
-  assert.ok(waterDepth(player.pos.x, player.pos.z) === 0 && player.pos.y > POND.level);
+  let deepest = 0, t = 0;
+  for (; t < 60 && player.pos.z < POND.z + 40; t += 0.01) {
+    const { z } = player.pos;
+    player.update({ x: 0, z: 1 }, 0.01);
+    assert.ok(player.pos.z > z - 0.5, 'postavu to vrátilo zpátky');
+    deepest = Math.max(deepest, player.wading);
+  }
+  assert.ok(player.pos.z >= POND.z + 40 && deepest > 0.9, `z ${player.pos.z.toFixed(1)}, hloubka ${deepest.toFixed(2)}`);
 });
 
 test('Po molu se projde suchou nohou', () => {

@@ -106,10 +106,10 @@ export function rawHeight(x, z, natural = false) {
   for (const f of FARMS) h = flat(h, x, z, f, f.y, 17, 32);
   const e = shore(x, z);
   if (e < 2) {
-    // hráz kolem dokola a mísa pod hladinou
+    // hráz kolem dokola a mísa pod hladinou, všude se dá brodit
     h = lerp(h, Math.max(h, POND.level + 0.75), smooth(1.55, 1.2, e));
     h = lerp(h, POND.level + 0.6, smooth(1.3, 1.06, e));
-    h = lerp(h, POND.level - 1.9, smooth(1.12, 0.62, e));
+    h = lerp(h, POND.level - 1.05, smooth(1.12, 0.62, e));
   }
   const dc = Math.hypot(x - CASTLE.x, z - CASTLE.z);
   h = lerp(h, CASTLE_Y, smooth(125, 30, dc));

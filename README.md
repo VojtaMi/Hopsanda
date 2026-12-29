@@ -37,6 +37,7 @@ Pak otevři v prohlížeči adresu, kterou příkaz vypíše.
 | Mezerník nebo levé tlačítko myši | Skok, Kobylka podržením ve vzduchu plachtí |
 | Shift | Sprint |
 | 1, 2 | Výběr postavy |
+| V | Pohled z očí postavy |
 | M | Mapa a teleport |
 | R | Zpět na cestu |
 | H | Nápověda |

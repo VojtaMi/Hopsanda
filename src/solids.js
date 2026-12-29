@@ -58,3 +58,24 @@ export function collide(p, rad, tall = 2) {
   }
   return hit;
 }
+
+/** Jaká část úsečky a–b je volná (0–1), než narazí na zeď. Stromy, sloupky a tenká zábradlí nevadí. */
+export function clearance(a, b, rad = 0.22) {
+  const l = a.distanceTo(b), n = Math.max(1, Math.ceil(l / 0.12));
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t;
+    for (const s of near(x, z)) {
+      if (s.off || s.tree || y < s.bottom - rad || (s.r ?? Math.min(s.hw, s.hd)) < 0.25) continue;
+      const dx = x - s.x, dz = z - s.z;
+      let top;
+      if (s.r) { const d = Math.hypot(dx, dz); if (d > s.r + rad) continue; top = s.top(Math.min(1, d / s.r)); }
+      else {
+        const lx = dx * s.cos - dz * s.sin, lz = dx * s.sin + dz * s.cos;
+        if (Math.abs(lx) > s.hw + rad || Math.abs(lz) > s.hd + rad) continue;
+        top = s.top(Math.max(-s.hw, Math.min(s.hw, lx)), Math.max(-s.hd, Math.min(s.hd, lz)));
+      }
+      if (y < top + rad) return (i - 1) / n;
+    }
+  }
+  return 1;
+}
