@@ -9,7 +9,7 @@ const WHITE = 0xf2efe6, WOOD = 0x6b4a2f, SPACING = 42, STRIPE = 0.065;
 
 export const PLACES = {
   Start: [262, 32], Městečko: [TOWN.x, TOWN.z], Hrad: [-339, -58], Rozhledna: [215, -235], Zřícenina: [293, 291],
-  Rybník: [-187, 329], Mlýn: [-274, 300], Statky: [-388, -284], Viadukt: [-30, 72], 'Pole a sady': [-392, 300],
+  Rybník: [-187, 329], Mlýn: [-274, 300], 'Větrný mlýn': [-145, 300], Statky: [-388, -284], Viadukt: [-30, 72], 'Pole a sady': [-392, 300],
 };
 /** Rozcestníky: x, z, cíle. Směr, vzdálenost i barva se dopočítají ze sítě cest. Za dvojtečkou je trasa, po které ukazují. */
 export const POSTS = [
@@ -17,10 +17,10 @@ export const POSTS = [
   [288, 44.5, ['Rybník:zelena', 'Zřícenina', 'Městečko']],
   [361.5, 29.5, ['Rozhledna:zluta', 'Zřícenina', 'Start']],
   [229, 191, ['Zřícenina', 'Rybník', 'Start']],
-  [-36, 239.5, ['Rybník', 'Start', 'Viadukt']],
+  [-36, 239.5, ['Větrný mlýn', 'Start', 'Viadukt']],
   [-49.5, 75.5, ['Rybník', 'Městečko', 'Start']],
   [-237.5, 114.5, ['Mlýn', 'Pole a sady', 'Městečko']],
-  [-268.5, 346, ['Městečko', 'Pole a sady', 'Rybník']],
+  [-268.5, 346, ['Městečko', 'Pole a sady', 'Větrný mlýn']],
   [-225.5, -103.5, ['Statky', 'Hrad', 'Městečko']],
 ];
 
@@ -167,7 +167,7 @@ export function createTrails(scene, { spruces, leafy }) {
     b.at(x, y, z, rot).add(new THREE.ExtrudeGeometry(tip, { depth: 0.06, bevelEnabled: false }), k % 2 ? 0x70502f : 0x7b5638, 0, 0, -0.03);
     if (color) arrow(b, color, 0.075, (g) => g.translate(1.66, 0, 0));
     const km = length < 950 ? `${Math.round(length / 50) * 50} m` : `${(length / 1000).toFixed(1).replace('.', ',')} km`;
-    g.font = 'bold 40px serif'; g.textAlign = 'left'; g.fillText(place, 12, i * 64 + 33, 340);
+    g.font = 'bold 40px serif'; g.textAlign = 'left'; g.fillText(place, 12, i * 64 + 33, 335);
     g.font = '34px serif'; g.textAlign = 'right'; g.fillText(km, 500, i * 64 + 33, 145);
     for (const s of [1, -1]) {
       const plane = new THREE.PlaneGeometry(1.3, 0.3), uv = plane.attributes.uv;

@@ -7,6 +7,21 @@ export const START = { x: 262, z: 32 }, TOWN = { x: -170, z: 60 }, CASTLE = { x:
 export const RUIN = { x: 288, z: 316, y: 83.4, rot: -0.55 };
 /** Altánek u křižovatky červené a žluté. */
 export const SHELTER = { x: 377, z: 20, rot: 0.5 };
+/** Větrný mlýn na louce východně od rybníka, lopatkami k vodě. */
+export const WINDMILL = { x: -149, z: 285, y: 17.4, rot: -0.95 };
+/** Potok od pramene na stráni po začátek náhonu. */
+export const BROOK = [[-342, 247], [-336, 249.5], [-330, 249], [-324, 251.5], [-317, 251], [-310, 249.5], [-303.5, 250.5]].flatMap(([x, z], i, all) => {
+  const [u, v] = all[i + 1] ?? [x, z];
+  return Array.from({ length: i < all.length - 1 ? 4 : 1 }, (_, k) => ({ x: lerp(x, u, k / 4), z: lerp(z, v, k / 4) }));
+});
+/** Náhon: od potoka nad cestu, nakonec kolmo nad mlýnské kolo. */
+export const FLUME = { x0: -303, z0: 251, x1: -260.1, z1: 288.6, x2: -260.1, z2: 293.7, y0: 19.65, y1: 19.4 };
+const brookDist = (x, z) => (x < -346 || x > -299 || z < 243 || z > 256 ? 99 : Math.min(...BROOK.map((p) => Math.hypot(x - p.x, z - p.z))));
+/** Vzdálenost od potoka i náhonu, aby v nich nerostly stromy. */
+export const waterwayDist = (x, z) => {
+  const { x0, z0, x1, z1 } = FLUME, t = clamp(((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / ((x1 - x0) ** 2 + (z1 - z0) ** 2));
+  return Math.min(brookDist(x, z), Math.hypot(x - x0 - (x1 - x0) * t, z - z0 - (z1 - z0) * t));
+};
 /** Rybník: střed, poloměry a hladina. Západní zátoka vede k mlýnskému kolu. */
 export const POND = { x: -215, z: 280, rx: 44, rz: 36, level: 15 };
 /** Poloha vůči břehu: pod 1 je voda, nad 1 souš. */
@@ -121,6 +136,8 @@ export function rawHeight(x, z, natural = false) {
   if (natural) return h;
   h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
   h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
+  h = flat(h, x, z, WINDMILL, WINDMILL.y, 6, 15);
+  h -= 0.55 * smooth(2.8, 0.6, brookDist(x, z));
   for (const f of FARMS) h = flat(h, x, z, f, f.y, 17, 32);
   const e = shore(x, z);
   if (e < 2) {
@@ -269,6 +286,7 @@ export function forestAt(x, z) {
   f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
   f *= smooth(1.25, 1.7, shore(x, z)) * smooth(-3, -9, fieldAt(x, z).inside) * smooth(24, 36, farmDist(x, z));
   f *= smooth(19, 31, Math.hypot(x - RUIN.x, z - RUIN.z)) * smooth(6, 12, Math.hypot(x - SHELTER.x, z - SHELTER.z));
+  f *= smooth(24, 38, Math.hypot(x - WINDMILL.x, z - WINDMILL.z)) * smooth(3, 8, waterwayDist(x, z));
   // průhled z výchozího místa na městečko a hrad
   const dx = START.x - x, dz = z - START.z;
   if (dx > 0 && dx < 230) f *= smooth(0, 14, Math.max(dz - 7 - dx * 0.3, -dz - 9 - dx * 0.5));
@@ -282,7 +300,7 @@ const CROP_SOIL = { obili: [0.42, 0.29, 0.075], zeli: [0.15, 0.10, 0.055], slune
 /** Kolik trávy zbude: na oraných polích a na dvoře statku žádná. */
 const meadow = (x, z) => {
   const { field, inside } = fieldAt(x, z);
-  return (CROP_SOIL[field.kind] ? smooth(1, -1, inside) : 1) * smooth(9, 16, farmDist(x, z)) * smooth(2.5, 4.5, Math.hypot(x - SHELTER.x, z - SHELTER.z));
+  return (CROP_SOIL[field.kind] ? smooth(1, -1, inside) : 1) * smooth(9, 16, farmDist(x, z)) * smooth(2.5, 4.5, Math.hypot(x - SHELTER.x, z - SHELTER.z)) * smooth(0.9, 2, brookDist(x, z));
 };
 export function colorAt(x, z, h, out) {
   const n = fbm(x / 34, z / 34, 3), field = noise(x / 75 + 20, z / 75);

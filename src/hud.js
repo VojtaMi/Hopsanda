@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, STREETS } from './terrain.js';
+import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, STREETS, WINDMILL, BROOK } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { MILL } from './pond.js';
 import { CHARACTERS } from './characters.js';
@@ -29,6 +29,7 @@ export class Hud {
     for (const pts of pathPoints) { const trail = pts === pathPoints[CASTLE_TRAIL]; g.strokeStyle = trail ? '#c99a5c' : '#e9b765'; g.lineWidth = trail ? 1.1 : 2.2; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.strokeStyle = '#a9a3a0'; for (const { pts, half } of STREETS) { g.lineWidth = half * 0.8; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.fillStyle = '#a9a3a0'; g.fillRect(...P(TOWN.x - 36, TOWN.z - 29), 36, 29);
+    g.strokeStyle = '#588aa4'; g.lineWidth = 1.4; g.beginPath(); BROOK.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke();
     for (const { color, parts } of TRAILS) for (const pts of parts) for (const [style, width] of [['#f4ecd8', 3.4], [`#${color.toString(16).padStart(6, '0')}`, 1.9]]) {
       g.strokeStyle = style; g.lineWidth = width; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke();
     }
@@ -39,6 +40,7 @@ export class Hud {
       const [u, v] = P(x, z);
       g.fillStyle = wall; g.fillRect(u - 3, v - 2, 6, 5); g.fillStyle = roof; g.beginPath(); g.moveTo(u - 4.5, v - 1.5); g.lineTo(u, v - 6); g.lineTo(u + 4.5, v - 1.5); g.fill();
     };
+    { const [u, v] = P(WINDMILL.x, WINDMILL.z); g.fillStyle = '#e6d8bd'; g.fillRect(u - 2.5, v - 2, 5, 6); g.fillStyle = '#a5322a'; g.beginPath(); g.moveTo(u - 3.5, v - 2); g.lineTo(u, v - 6); g.lineTo(u + 3.5, v - 2); g.fill(); g.strokeStyle = '#fff6e0'; g.lineWidth = 1; g.beginPath(); g.moveTo(u - 5, v - 7); g.lineTo(u + 5, v + 2); g.moveTo(u + 5, v - 7); g.lineTo(u - 5, v + 2); g.stroke(); }
     house(MILL.x, MILL.z, '#e6d8bd', '#a04a30'); for (const f of FARMS) house(f.x, f.z, '#c99a68', '#8a3f2c');
     { const [u, v] = P(SHELTER.x, SHELTER.z); g.fillStyle = '#6b4226'; g.fillRect(u - 0.8, v - 3, 1.6, 6); g.beginPath(); g.moveTo(u - 5, v - 1); g.lineTo(u, v - 6); g.lineTo(u + 5, v - 1); g.fill(); }
     const [rx, ry] = P(RUIN.x, RUIN.z); g.fillStyle = '#ddd2c0'; g.fillRect(rx - 4, ry - 6, 3, 10); g.fillRect(rx - 1, ry - 1, 6, 5); g.fillRect(rx + 3, ry - 3, 2, 3);

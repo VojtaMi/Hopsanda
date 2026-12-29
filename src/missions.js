@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TOWN, LOOKOUT, CASTLE, VIADUCT, START, RUIN, FOOTPATHS } from './terrain.js';
+import { TOWN, LOOKOUT, CASTLE, VIADUCT, START, RUIN, WINDMILL, FOOTPATHS } from './terrain.js';
 import { MILL } from './pond.js';
 import { groundAt } from './solids.js';
 import { sfx } from './audio.js';
@@ -24,7 +24,7 @@ export class Missions {
     this.done = [false, false, false]; this.all = false;
     this.drop = { x: TOWN.x + 6, z: TOWN.z + 6 }; this.view = { x: LOOKOUT.x - 7, z: LOOKOUT.z };
     this.places = [{ x: RUIN.x, z: RUIN.z, r: 6, up: RUIN.y + 9, title: 'Zřícenina nalezena', sub: 'Oknem je vidět až na hrad' },
-      { ...MILL, r: 14, title: 'Mlýn nalezen', sub: 'Kolo se pořád točí' }];
+      { ...MILL, r: 14, title: 'Vodní mlýn nalezen', sub: 'Kolo se pořád točí' }, { ...WINDMILL, r: 13, title: 'Větrný mlýn nalezen', sub: 'Mele, i když skoro nefouká' }];
     this.finder = new PathFinder(FOOTPATHS.slice(1)); // první je jen odbočka k věži
     this.beams = [this.beam(this.drop, 0xffb03a, 3), this.beam(this.view, 0x9fe0ff, 2.6)];
     const gm = new THREE.MeshStandardMaterial({ color: 0xffd27a, metalness: 0.8, roughness: 0.3, emissive: 0xff9a20, emissiveIntensity: 0.7 });

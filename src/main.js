@@ -8,6 +8,8 @@ import { createBuildings } from './buildings.js';
 import { createTrails } from './trails.js';
 import { createRuin } from './ruin.js';
 import { createPond } from './pond.js';
+import { createBrook } from './brook.js';
+import { createWindmill } from './windmill.js';
 import { createFields } from './fields.js';
 import { Player } from './player.js';
 import { clearance } from './solids.js';
@@ -62,6 +64,8 @@ const barricades = createBuildings(scene);
 createTrails(scene, veg);
 createRuin(scene);
 const pond = createPond(scene, uTime);
+createBrook(scene, uTime);
+const windmill = createWindmill(scene);
 const fields = createFields(scene, uTime);
 
 // --- prach a třísky ---
@@ -335,7 +339,7 @@ function step(dt) {
     if ((q.t -= dt) < 0) { scene.remove(q.m); pieces.splice(i, 1); }
   }
   updateCamera(dt, uTime.value);
-  pond.update(dt);
+  pond.update(dt); windmill.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
   fields.update(camera);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
