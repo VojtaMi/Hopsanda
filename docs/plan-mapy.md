@@ -176,7 +176,7 @@ Hotovo:
 - Modrá vede po úbočí a na červenou se napojuje pod hradním kopcem, bez náspu.
 - Hradby jdou objet dokola: zídky, průchozí rohové věže, most za bránou.
 - Zámek na hradě ([castle.js](../src/castle.js)) je podle Lemberka. Stojí zády přímo na severní a západní hradbě, aby za ním nevznikaly uličky. Špína je zapečená do barev vrcholů (`POWER`), stín vrhá hrubý tvar.
-- Modrá cestou od rozhledny kříží sama sebe. Hlavní trasa na křížení odbočuje, smyčka k rozhledně má trojúhelníkové značky odbočky k vyhlídce ([trails.js](../src/trails.js)).
+- Modrá cestou od rozhledny kříží sama sebe. Hlavní trasa na křížení odbočuje, smyčka k rozhledně má trojúhelníkové značky odbočky k vyhlídce a na křížení je jediný ukazatel, na Statky. Start na rozcestnících není ([trails.js](../src/trails.js)).
 - Pásové značky jsou poloviční, na ostrých odbočkách a rozcestnících jsou šipky.
 - Altánek stojí u křižovatky červené a žluté, červená u ní začíná.
 - Městečko má dlážděné ulice a domy podél nich ([town.js](../src/town.js)).

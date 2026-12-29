@@ -59,7 +59,8 @@ test('Smyčka k rozhledně má trojúhelníky, zbytek tras pásy', () => {
   const marks = blazes([]), peaks = marks.filter((m) => m.peak);
   assert.ok(peaks.length >= 6 && peaks.every((m) => m.id === 'modra' && m.z < FORK.z + 25), `${peaks.length} trojúhelníků`);
   assert.ok(marks.some((m) => m.id === 'modra' && !m.peak && m.z > FORK.z) && marks.some((m) => m.id === 'modra' && !m.peak && m.x < FORK.x - 20));
-  assert.ok(turns([]).filter((m) => m.id === 'modra' && Math.hypot(m.x - FORK.x, m.z - FORK.z) < 12).length >= 2, 'na křížení chybí šipky');
+  assert.ok(!turns([]).some((m) => Math.hypot(m.x - FORK.x, m.z - FORK.z) < 35), 'na křížení stačí ukazatel');
+  assert.deepEqual(POSTS.filter(([x, z]) => Math.hypot(x - FORK.x, z - FORK.z) < 12).map((p) => p[2]), [['Statky']]);
 });
 
 test('Odbočka ke studánce vede ze zelené k prameni a má půlkruhy', () => {

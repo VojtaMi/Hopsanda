@@ -8,20 +8,20 @@ import { CASTLE, SPRING_TRAIL, TOWN, TRAILS, VIADUCT, heightAt, pathDist, pathPo
 const WHITE = 0xf2efe6, WOOD = 0x6b4a2f, SPACING = 42, STRIPE = 0.065;
 
 export const PLACES = {
-  Start: [262, 32], Městečko: [TOWN.x, TOWN.z], Hrad: [-339, -58], Rozhledna: [215, -235], Zřícenina: [293, 291],
+  Městečko: [TOWN.x, TOWN.z], Hrad: [-339, -58], Rozhledna: [215, -235], Zřícenina: [293, 291],
   Rybník: [-187, 329], Mlýn: [-274, 300], 'Větrný mlýn': [-145, 300], Statky: [-388, -284], Viadukt: [-30, 72], 'Pole a sady': [-392, 300],
 };
 /** Rozcestníky: x, z, cíle. Směr, vzdálenost i barva se dopočítají ze sítě cest. Za dvojtečkou je trasa, po které ukazují. */
 export const POSTS = [
-  [211, -229, ['Statky', 'Zřícenina:zluta', 'Start']],
+  [211, -229, ['Statky', 'Zřícenina:zluta']],
   [288, 44.5, ['Rybník:zelena', 'Zřícenina', 'Městečko']],
-  [361.5, 29.5, ['Rozhledna:zluta', 'Zřícenina', 'Start']],
-  [229, 191, ['Zřícenina', 'Rybník', 'Start']],
-  [-36, 239.5, ['Větrný mlýn', 'Start', 'Viadukt']],
-  [-49.5, 75.5, ['Rybník', 'Městečko', 'Start']],
+  [361.5, 29.5, ['Rozhledna:zluta', 'Zřícenina']],
+  [229, 191, ['Zřícenina', 'Rybník']],
+  [-36, 239.5, ['Větrný mlýn', 'Viadukt']],
+  [-49.5, 75.5, ['Rybník', 'Městečko']],
   [-237.5, 114.5, ['Mlýn', 'Pole a sady', 'Městečko']],
   [-268.5, 346, ['Městečko', 'Pole a sady', 'Větrný mlýn']],
-  [172.3, -96.4, ['Rozhledna', 'Statky', 'Start']],
+  [179.3, -98.4, ['Statky']], // stojí vpravo, ať je od startu čitelný; k rozhledně vedou jen trojúhelníky
   [-225.5, -103.5, ['Statky', 'Hrad', 'Městečko']],
 ];
 
@@ -110,17 +110,11 @@ export function turns(trees) {
     let last = -99;
     for (let i = REACH + 2; i < way.length - REACH; i++) {
       const a = way[i - REACH], p = way[i], c = way[i + REACH], bend = Math.atan2((p.x - a.x) * (c.z - p.z) - (p.z - a.z) * (c.x - p.x), (p.x - a.x) * (c.x - p.x) + (p.z - a.z) * (c.z - p.z));
-      const fork = gap(p, FORK) < 5, crossing = pathPoints.some((o) => !parts.includes(o) && o.some((q) => gap(q, p) < 5));
-      if (i - last < 12 || Math.abs(bend) < (fork ? 0.3 : crossing ? 0.35 : 0.95) || Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 48 || Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 36) continue;
-      const outer = bend > 0 ? 1 : -1;
-      let spot, tree, dx, dz;
-      // na křížení modré jsou cesty těsně u sebe, šipka proto smí couvnout
-      for (let k = 1; k <= (fork ? 8 : 1) && !spot && i > k; k++) {
-        const q = way[i - k], n = way[i - k + 1], l = gap(q, n);
-        dx = (n.x - q.x) / l; dz = (n.z - q.z) / l;
-        tree = trees.find((t) => gap(t, q) < 5.5);
-        spot = tree ?? [outer, -outer].map((s) => ({ x: q.x + dz * s * 2.8, z: q.z - dx * s * 2.8, r: 0.09 })).find((s) => pathDist(s.x, s.z) > 1.7);
-      }
+      const crossing = pathPoints.some((o) => !parts.includes(o) && o.some((q) => gap(q, p) < 5));
+      if (i - last < 12 || Math.abs(bend) < (crossing ? 0.35 : 0.95) || Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 48 || Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 36) continue;
+      const q = way[i - 1], l = gap(q, p), dx = (p.x - q.x) / l, dz = (p.z - q.z) / l;
+      const tree = trees.find((t) => gap(t, q) < 5.5), outer = bend > 0 ? 1 : -1;
+      const spot = tree ?? [outer, -outer].map((s) => ({ x: q.x + dz * s * 2.8, z: q.z - dx * s * 2.8, r: 0.09 })).find((s) => pathDist(s.x, s.z) > 1.7);
       if (!spot) continue;
       out.push({ ...spot, id, color, dx, dz, right: bend > 0, tree: !!tree });
       last = i;
