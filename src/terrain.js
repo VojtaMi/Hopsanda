@@ -281,6 +281,11 @@ export function normalAt(x, z, out) {
 }
 const townDist = (x, z) => Math.hypot(x - TOWN.x, z - TOWN.z);
 
+/** Paseka: uprostřed 1, roztřepeným okrajem se ztrácí v lese. */
+export function gladeAt(x, z) {
+  const d = Math.hypot(x - GLADE.x, z - GLADE.z);
+  return d > 38 ? 0 : smooth(27, 9, d + (noise(x / 8 + 3, z / 8) - 0.5) * 15);
+}
 export function forestAt(x, z) {
   let f = smooth(165, 225, x + (noise(x / 40, z / 40) - 0.5) * 70);
   f = Math.max(f, smooth(0.54, 0.62, fbm(x / 95 + 3, z / 95 + 71, 3)));
@@ -288,7 +293,7 @@ export function forestAt(x, z) {
   f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
   f *= smooth(1.25, 1.7, shore(x, z)) * smooth(-3, -9, fieldAt(x, z).inside) * smooth(24, 36, farmDist(x, z));
   f *= smooth(19, 31, Math.hypot(x - RUIN.x, z - RUIN.z)) * smooth(6, 12, Math.hypot(x - SHELTER.x, z - SHELTER.z));
-  f *= smooth(12, 19, Math.hypot(x - GLADE.x, z - GLADE.z) + (noise(x / 7, z / 7) - 0.5) * 7);
+  f *= 1 - 0.92 * gladeAt(x, z); // les do paseky přechází pozvolna
   f *= smooth(24, 38, Math.hypot(x - WINDMILL.x, z - WINDMILL.z)) * smooth(3, 8, waterwayDist(x, z));
   // průhled z výchozího místa na městečko a hrad
   const dx = START.x - x, dz = z - START.z;
@@ -297,7 +302,7 @@ export function forestAt(x, z) {
 }
 /** Nad 0,45 převažují smrky, pod tím listnáče. */
 export const coniferAt = (x, z) => noise(x / 60 + 8, z / 60);
-export const flowersAt = (x, z) => smooth(0.52, 0.66, fbm(x / 28 + 5, z / 28 + 90, 2)) * (1 - forestAt(x, z) * 0.6);
+export const flowersAt = (x, z) => smooth(0.52, 0.66, fbm(x / 28 + 5, z / 28 + 90, 2)) * (1 - forestAt(x, z) * 0.6) * (1 - gladeAt(x, z) * 0.75);
 
 const CROP_SOIL = { obili: [0.42, 0.29, 0.075], zeli: [0.15, 0.10, 0.055], slunecnice: [0.20, 0.17, 0.05], oranice: [0.17, 0.105, 0.06] };
 /** Kolik trávy zbude: na oraných polích a na dvoře statku žádná. */
@@ -313,6 +318,7 @@ export function colorAt(x, z, h, out) {
   if (soil && inside > -1) out.lerp(new THREE.Color(...soil), smooth(-1, 1.5, inside) * 0.92);
   out.lerp(new THREE.Color(0.23, 0.16, 0.085), smooth(17, 9, farmDist(x, z)) * 0.8); // udusaný dvůr
   out.lerp(new THREE.Color(0.2, 0.14, 0.075), smooth(5, 2.5, Math.hypot(x - SHELTER.x, z - SHELTER.z)) * 0.8); // ušlapáno u altánku
+  out.lerp(new THREE.Color(0.095, 0.115, 0.036), gladeAt(x, z) * 0.75); // na pasece mech
   out.lerp(new THREE.Color(0.085, 0.085, 0.032), forestAt(x, z) * 0.8);
   out.lerp(new THREE.Color(0.075, 0.06, 0.032), smooth(1.06, 0.94, shore(x, z))); // bahno u vody
   out.lerp(new THREE.Color(0.10, 0.12, 0.09), smooth(120, 330, h) * 0.6);
@@ -332,7 +338,7 @@ export function createTerrain(scene) {
     const forest = forestAt(x, z), needles = forest * smooth(0.35, 0.55, coniferAt(x, z));
     mask.set([PD[k], paved, needles, forest - needles], k * 4); // cesta, dlažba, jehličí, listí
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35));
+    tex[k * 4 + 1] = half(smooth(1.6, 3.6, PD[k]) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35) * (1 - gladeAt(x, z) * 0.6 * noise(x / 4 + 7, z / 4)));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     tex[k * 4 + 3] = half(1);
   }

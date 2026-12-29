@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, POND, TOWN, CASTLE, RUIN, SHELTER, WINDMILL, VIADUCT, waterwayDist } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist } from './terrain.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
@@ -457,7 +457,7 @@ export function createVegetation(scene, dataTex, uTime) {
 
   for (let gx = -HALF + 8; gx < HALF - 8; gx += 8.4) for (let gz = -HALF + 8; gz < HALF - 8; gz += 8.4) {
     const x = gx + (rand() - 0.5) * 7, z = gz + (rand() - 0.5) * 7, f = forestAt(x, z);
-    if (rand() > f * 0.8 + 0.012 || !free(x, z, 4.5)) continue;
+    if (rand() > f * 0.8 + 0.012 || !free(x, z, 4.5) || gladeAt(x, z) > 0.45) continue;
     const con = coniferAt(x, z) + (rand() - 0.5) * 0.4 > 0.45, s = 0.85 + rand() * 0.8;
     put(con ? 'spruce' : 'leafy', x, z, s, s * (0.9 + rand() * 0.3));
     addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
@@ -492,6 +492,13 @@ export function createVegetation(scene, dataTex, uTime) {
     addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
   }
   deadWood(groups, free);
+  // paseka zarůstá: mladé smrčky a keře, u kraje hustěji
+  for (let i = 0, n = 0; i < 300 && n < 34; i++) {
+    const a = rand() * 6.28, r = 9 + Math.sqrt(rand()) * 16, x = GLADE.x + Math.cos(a) * r, z = GLADE.z + Math.sin(a) * r;
+    if (rand() > r / 22 || !free(x, z, 4.5)) continue;
+    n++;
+    if (n % 4) put('spruce', x, z, 0.16 + rand() * 0.3); else put('bush', x, z, 0.45 + rand() * 0.5);
+  }
   const mushroomItems = placeMushrooms(groups);
   const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
   const twigItems = placeTwigs(groups);

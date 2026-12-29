@@ -39,7 +39,7 @@ test('Srnka uteče i s mládětem, pak se zklidní a zase se drží u sebe', () 
 test('Jeleni jsou jediné stádo na pasece, utíkají už z dálky a drží spolu', () => {
   const herd = [...of('lan'), ...of('jelen')], lead = herd.find((a) => !a.parent), player = lead.pos.clone().add(new Vector3(-30, 0, 0));
   assert.equal(of('jelen').length, 1); assert.equal(of('lan').length, 4);
-  assert.ok(forestAt(lead.home.x, lead.home.z) < 0.1);
+  assert.ok(forestAt(lead.home.x, lead.home.z) < 0.35);
   run(herd, player, 6);
   for (const a of herd) assert.ok(a.pos.distanceTo(player) > 34 && a.pos.distanceTo(lead.pos) < 22, `${a.kind} ${a.pos.distanceTo(player).toFixed(0)} m od hráče, ${a.pos.distanceTo(lead.pos).toFixed(0)} m od stáda`);
 });
