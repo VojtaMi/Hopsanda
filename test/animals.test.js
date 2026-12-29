@@ -1,47 +1,99 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Scene, Vector3 } from 'three';
-import { FARMS, fieldAt, forestAt, heightAt, shore } from '../src/terrain.js';
-import { SPECIES, createAnimals, population } from '../src/animals.js';
+import { FARMS, TOWN, fieldAt, forestAt, heightAt } from '../src/terrain.js';
+import { SPECIES, allowed, createAnimals, population } from '../src/animals.js';
+import { SLEEP, WAKE, escape, likes, trailDist } from '../src/herds.js';
+import { rng } from '../src/utils.js';
 
 const trees = [];
 for (let x = -480; x < 480; x += 12) for (let z = -480; z < 480; z += 12) if (forestAt(x, z) > 0.4) trees.push({ x, z, r: 0.3, s: 1 });
-const far = new Vector3(0, 900, 0), all = population(trees), of = (kind) => all.filter((a) => a.kind === kind);
+const far = new Vector3(0, 900, 0), world = (seed) => population(rng(seed), trees), { animals: all, herds } = world(4711), of = (kind) => all.filter((a) => a.kind === kind);
 const run = (list, player, time, each = () => {}) => { for (let t = 0; t < time; t += 0.03) for (const a of list) { a.update(0.03, player); each(a); } };
 
-test('Každý druh má své místo', () => {
+/** Hráč stojí na místě a svět kolem něj běží. */
+const live = (h, player, time, each = () => {}) => { for (let t = 0; t < time; t += 0.03) { h.update(0.03, player); if (h.awake) for (const a of h.members) a.update(0.03, player); each(t); } };
+const beside = (h, d, a = 0) => new Vector3(h.pos.x + Math.sin(a) * d, heightAt(h.pos.x, h.pos.z), h.pos.z + Math.cos(a) * d);
+const herdOf = (kind, seed = 4711) => world(seed).herds.find((h) => h.kind === kind && h.members.length > 1);
+
+test('Každý druh ve světě je a stáda pobývají, kde se jim líbí, stranou tras', () => {
   for (const kind of Object.keys(SPECIES)) assert.ok(of(kind).length, `chybí ${kind}`);
-  assert.ok(of('srnka').some((a) => a.parent) && of('srnka').some((a) => !a.parent) && of('srnec').length);
-  for (const a of [...of('srnka'), ...of('srnec')].filter((a) => !a.parent)) assert.ok(forestAt(a.home.x, a.home.z) < 0.3 && shore(a.home.x, a.home.z) > 1.1);
-  for (const a of of('prase').filter((a) => !a.parent)) assert.ok(forestAt(a.home.x, a.home.z) > 0.4);
+  assert.equal(of('jelen').length, 1); assert.equal(of('lan').length, 4);
+  for (const h of herds) {
+    assert.ok(h.places.length > 1, `${h.kind} nemá kam jít`);
+    for (const p of h.places.slice(h.kind === 'lan' ? 1 : 0)) assert.ok(likes(h.kind, p.x, p.z) > 0.7 && trailDist(p.x, p.z) > 27);
+  }
   for (const a of [...of('pes'), ...of('kocka')]) assert.ok(FARMS.some((f) => Math.hypot(f.x - a.home.x, f.z - a.home.z) < 15));
   assert.ok(all.length < 110, `${all.length} zvířat`);
 });
 
+test('Pokaždé jsou jinde a jeleni nejsou vždycky na pasece', () => {
+  const glade = Array.from({ length: 30 }, (_, i) => { const h = world(i * 77 + 5).herds.find((h) => h.kind === 'lan'); return Math.hypot(h.pos.x - h.places[0].x, h.pos.z - h.places[0].z) < 25; }).filter(Boolean).length;
+  assert.ok(glade > 0 && glade < 15, `na pasece ${glade} z 30`);
+});
+
+test('Mimo dohled stádo putuje mezi místy, po souši a mimo město', () => {
+  for (const h of world(9).herds) {
+    let way = 0; const last = { ...h.pos };
+    for (let t = 0; t < 1500; t += 0.5) {
+      h.update(0.5, far.clone().setX(5000)); way += Math.hypot(h.pos.x - last.x, h.pos.z - last.z); Object.assign(last, h.pos);
+      assert.ok(!h.awake && allowed(h.kind, h.pos.x, h.pos.z), `${h.kind} (${h.pos.x.toFixed(0)}, ${h.pos.z.toFixed(0)})`);
+    }
+    assert.ok(way > 100, `${h.kind} ušlo ${way.toFixed(0)} m`);
+  }
+});
+
+test('Stádo ožije dřív, než je vidět, a usne až mimo dohled', () => {
+  assert.ok(WAKE > 150 + 15 && SLEEP > WAKE + 10);
+  for (const h of world(21).herds) {
+    const p = beside(h, 260);
+    for (let d = 260; d > 60 && !h.awake; d -= 0.75) { p.z = h.pos.z + d; h.update(0.03, p); }
+    for (const a of h.members) assert.ok(Math.hypot(a.pos.x - p.x, a.pos.z - p.z) > 155 && Math.hypot(a.pos.x - h.pos.x, a.pos.z - h.pos.z) < 12);
+  }
+});
+
+test('Bdělé stádo přejde na jiné místo pohromadě', () => {
+  const h = herdOf('srnka'), p = beside(h, 120); h.goal = null; h.wait = 0;
+  h.update(0.03, p); const goal = h.goal, from = { ...h.pos };
+  live(h, p, 60);
+  assert.ok(goal && Math.hypot(h.pos.x - from.x, h.pos.z - from.z) > 25);
+  for (const a of h.members) assert.ok(a.pos.distanceTo(h.lead.pos) < 22, `${a.pos.distanceTo(h.lead.pos).toFixed(0)} m od vůdce`);
+});
+
+test('Srnky i jeleni utečou od hráče, drží spolu a po útěku se nevracejí', () => {
+  for (const kind of ['srnka', 'lan']) for (const seed of [4711, 12, 33]) {
+    const h = herdOf(kind, seed), p = beside(h, 14, seed); h.goal = null; h.wait = 99;
+    live(h, p, 6);
+    assert.ok(h.lead.pos.distanceTo(p) > SPECIES[kind].flee, `${kind} ${h.lead.pos.distanceTo(p).toFixed(0)} m`);
+    for (const a of h.members) assert.ok(a.pos.distanceTo(h.lead.pos) < 24, `${kind} ${a.pos.distanceTo(h.lead.pos).toFixed(0)} m od vůdce`);
+    live(h, p, 40);
+    assert.ok(h.lead.speed < 3 && h.lead.pos.distanceTo(p) > SPECIES[kind].flee);
+  }
+});
+
+test('Srnka utíká k louce a ne k městu, vždycky pryč od hráče', () => {
+  let better = 0, n = 0;
+  const rand = rng(3), value = (x, z, a) => [30, 60].reduce((s, d) => s + likes('srnka', x + Math.sin(a) * d, z + Math.cos(a) * d), 0);
+  while (n < 150) {
+    const x = (rand() - 0.5) * 800, z = (rand() - 0.5) * 800, away = rand() * 6.28;
+    if (!allowed('srnka', x, z)) continue;
+    const a = escape('srnka', { x, z }, { x: x - Math.sin(away) * 15, z: z - Math.cos(away) * 15 }, allowed); n++;
+    assert.ok(Math.cos(a - away) > 0.2);
+    better += value(x, z, a) - value(x, z, away);
+  }
+  assert.ok(better / n > 0.1, `zisk ${(better / n).toFixed(2)}`);
+  // u města s hráčem na druhé straně uhne stranou
+  const pos = { x: TOWN.x + 112, z: TOWN.z }, a = escape('srnka', pos, { x: pos.x + 15, z: pos.z }, allowed);
+  assert.ok(Math.abs(Math.sin(a) + 1) > 0.15, 'míří rovnou do města');
+});
+
 test('Ovce se popásají a nikdy neopustí ohradu, ani když je hráč honí', () => {
-  const sheep = population().filter((a) => a.kind === 'ovce'), start = sheep.map((a) => a.pos.clone());
+  const sheep = world(1).animals.filter((a) => a.kind === 'ovce'), start = sheep.map((a) => a.pos.clone());
   const inside = (a) => assert.ok(fieldAt(a.pos.x, a.pos.z).inside > 0.5, `ovce utekla na (${a.pos.x.toFixed(1)}, ${a.pos.z.toFixed(1)})`);
   run(sheep, far, 60, inside);
   assert.ok(sheep.filter((a, i) => a.pos.distanceTo(start[i]) > 1).length > 6);
   const dog = sheep[0].pos.clone();
   for (let k = 0; k < 40; k++) { dog.copy(sheep[k % sheep.length].pos); dog.x += 1; run(sheep, dog, 1, inside); }
-});
-
-test('Srnka uteče i s mládětem, pak se zklidní a zase se drží u sebe', () => {
-  const fawn = of('srnka').find((a) => a.parent), doe = fawn.parent, pair = [doe, fawn];
-  const player = doe.pos.clone().add(new Vector3(10, 0, 0));
-  run(pair, player, 4);
-  assert.ok(doe.pos.distanceTo(player) > 21 && fawn.pos.distanceTo(player) > 18, `${doe.pos.distanceTo(player).toFixed(1)}, ${fawn.pos.distanceTo(player).toFixed(1)}`);
-  run(pair, far, 45);
-  assert.ok(doe.speed < 2.5 && fawn.pos.distanceTo(doe.pos) < 8);
-});
-
-test('Jeleni jsou jediné stádo na pasece, utíkají už z dálky a drží spolu', () => {
-  const herd = [...of('lan'), ...of('jelen')], lead = herd.find((a) => !a.parent), player = lead.pos.clone().add(new Vector3(-30, 0, 0));
-  assert.equal(of('jelen').length, 1); assert.equal(of('lan').length, 4);
-  assert.ok(forestAt(lead.home.x, lead.home.z) < 0.35);
-  run(herd, player, 6);
-  for (const a of herd) assert.ok(a.pos.distanceTo(player) > 34 && a.pos.distanceTo(lead.pos) < 22, `${a.kind} ${a.pos.distanceTo(player).toFixed(0)} m od hráče, ${a.pos.distanceTo(lead.pos).toFixed(0)} m od stáda`);
 });
 
 test('Cval srnky je plynulý, asi dva až tři skoky za vteřinu', () => {
@@ -55,12 +107,21 @@ test('Cval srnky je plynulý, asi dva až tři skoky za vteřinu', () => {
   assert.ok(turn < 6, `otočka ${turn.toFixed(1)} rad/s`);
 });
 
-test('Veverka vyleze na strom a po odchodu hráče sleze', () => {
-  const a = of('veverka')[0], player = a.pos.clone().add(new Vector3(3, 0, 0));
-  run([a], player, 6);
-  assert.ok(a.mode === 'strom' && a.climb > 3, `${a.mode} ${a.climb}`);
-  run([a], far, 12);
-  assert.ok(a.mode !== 'strom' && Math.abs(a.pos.y - heightAt(a.pos.x, a.pos.z)) < 0.01);
+test('Veverka je náhodná událost: sleze, přeběhne před hráčem a zmizí na jiném stromě', () => {
+  const { squirrels: run } = world(8), spot = trees.find((t) => trees.filter((o) => Math.hypot(o.x - t.x, o.z - t.z) < 45).length > 40), player = new Vector3(spot.x + 3, heightAt(spot.x, spot.z), spot.z + 2);
+  let seen = 0, time = 0, shown = 0, jump = 0, prev = null;
+  for (; time < 900; time += 0.03) {
+    const was = run.busy; run.update(0.03, player, 0.4);
+    const q = run.squirrels[0];
+    if (run.busy && !was) { seen++; prev = null; assert.ok(q.climb > 3 && q.pos.distanceTo(player) > 0); }
+    if (!q.hidden) { shown += 0.03; if (prev) jump = Math.max(jump, q.pos.distanceTo(prev)); prev = q.pos.clone(); }
+  }
+  assert.ok(seen >= 3 && seen < 20, `${seen}× za čtvrt hodiny`);
+  assert.ok(shown / seen > 3 && shown / seen < 15, `trvá ${(shown / seen).toFixed(1)} s`);
+  assert.ok(jump < 0.7, `skok ${jump.toFixed(2)} m`);
+  const calm = world(8).squirrels;
+  for (let t = 0; t < 300; t += 0.1) calm.update(0.1, new Vector3(TOWN.x, heightAt(TOWN.x, TOWN.z), TOWN.z), 0);
+  assert.ok(!calm.busy, 've městě se neobjeví');
 });
 
 test('Pes k hráči přiběhne, ale statek neopustí', () => {
@@ -72,7 +133,7 @@ test('Pes k hráči přiběhne, ale statek neopustí', () => {
 });
 
 test('Kreslí se jen zvířata poblízku', () => {
-  const scene = new Scene(), fauna = createAnimals(scene, { spruces: [], leafy: [new Matrix4()] }, { list: population(trees) });
+  const scene = new Scene(), fauna = createAnimals(scene, { spruces: [], leafy: [new Matrix4()] }, { seed: 5 });
   const sheep = fauna.animals[0].pos;
   fauna.update(0.02, sheep);
   assert.ok(scene.children.some((m) => m.visible && m.count));

@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
 import { collide } from './solids.js';
+import { Herd, SquirrelRun, haunts } from './herds.js';
 import { angleDiff, clamp, damp, noise, rng, smooth } from './utils.js';
-import { CASTLE, FARMS, FIELDS, GLADE, HALF, RUIN, START, TOWN, TRAILS, WINDMILL, fieldAt, forestAt, heightAt, pathDist, shore } from './terrain.js';
+import { CASTLE, FARMS, FIELDS, GLADE, HALF, TOWN, fieldAt, heightAt, shore } from './terrain.js';
 
-const NEAR = 150; // dál od hráče zvířata stojí a nekreslí se
+const NEAR = 150; // dál od hráče stojí zvířata, která mají stálé místo
+const ROAMS = new Set(['srnka', 'srnec', 'lan', 'jelen', 'prase']);
 /** flee: na jakou dálku utíká, walk a run: rychlosti v m/s, graze: jak hluboko sklání hlavu, step: délka kroku, reach: o kolik se krok prodlouží za každý m/s,
  * hop: výška skoku ve cvalu, start: jak prudce se rozbíhá, seen: odkud je vidět. */
 export const SPECIES = {
@@ -22,14 +24,19 @@ export const SPECIES = {
 };
 
 /** Smí tam zvíře? Ovce jen do ohrady, ostatní kamkoli mimo vodu, město a okraj mapy. */
-function allowed(kind, x, z) {
+export function allowed(kind, x, z) {
   if (kind === 'ovce') { const { field, inside } = fieldAt(x, z); return field.kind === 'pastvina' && inside > 1.2; }
   return shore(x, z) > 1.12 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 20 && Math.hypot(x - TOWN.x, z - TOWN.z) > 96 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 42;
 }
 
 export class Animal {
-  constructor(kind, x, z, rand, { size = 1, range = 9, parent = null, tree = null, tint = 0xffffff, bright = 1, spread = 2.4 } = {}) {
-    Object.assign(this, { kind, def: SPECIES[kind], rand, size, range, parent, tree, tint, bright, spread, home: { x, z }, pos: new THREE.Vector3(x, heightAt(x, z), z), yaw: rand() * 6.28, speed: 0, phase: rand() * 6, head: 0, mode: 'pase', wait: rand() * 5, goal: null, climb: 0, calm: 0, alert: 0, turn: 0, nerve: 0.3 + rand() * 0.5 });
+  constructor(kind, x, z, rand, { size = 1, range = 9, parent = null, tint = 0xffffff, bright = 1, spread = 2.4 } = {}) {
+    Object.assign(this, { kind, def: SPECIES[kind], rand, size, range, parent, tint, bright, spread, salt: rand() * 100, home: { x, z }, pos: new THREE.Vector3(x, heightAt(x, z), z), yaw: rand() * 6.28, speed: 0, phase: rand() * 6, head: 0, mode: 'pase', wait: rand() * 5, goal: null, flight: null, hidden: false, fade: 1, climb: 0, calm: 0, alert: 0, turn: 0, nerve: 0.3 + rand() * 0.5 });
+  }
+  /** Postaví zvíře na nové místo, když se stádo blíží k hráči. */
+  settle(x, z) {
+    this.pos.set(x, heightAt(x, z), z); this.home = { x, z };
+    Object.assign(this, { mode: 'pase', wait: this.rand() * 4, goal: null, flight: null, speed: 0, calm: 0, alert: 0, turn: 0, yaw: this.rand() * 6.28 });
   }
   /** Nový cíl procházky poblízku domova, mládě se drží u matky. */
   wander() {
@@ -42,7 +49,6 @@ export class Animal {
   }
   update(dt, player) {
     const { def, pos, kind } = this, dx = pos.x - player.x, dz = pos.z - player.z, dist = Math.hypot(dx, dz);
-    if (this.climb > 0 || this.mode === 'strom') return this.onTree(dt, dist);
     let want = 0, dir = this.yaw;
     const behind = this.parent ? Math.hypot(this.parent.pos.x - pos.x, this.parent.pos.z - pos.z) : 0;
     if (behind > this.spread * 2 + 2 && this.mode === 'pase') this.wait = Math.min(this.wait, 0.3); // ztratilo se, jde za svými
@@ -53,13 +59,9 @@ export class Animal {
     if (scared && !freeze) { this.mode = 'utíká'; this.calm = 2 + this.rand(); }
     if (this.mode === 'utíká') {
       this.calm -= dt; want = def.run * (behind > this.spread * 1.5 ? 1.1 : this.parent ? 0.97 : 1) * clamp(0.3 + this.calm * 0.6, 0.3, 1); // ke konci přejde do klusu
-      dir = Math.atan2(dx, dz) + Math.sin(this.phase * 0.13 + this.home.x) * 0.35; // neběží jako podle pravítka
-      if (this.tree) { // veverka míří na svůj strom
-        const tx = this.tree.x - pos.x, tz = this.tree.z - pos.z;
-        dir = Math.atan2(tx, tz);
-        if (Math.hypot(tx, tz) < this.tree.r + 0.45) { this.mode = 'strom'; this.speed = 0; return; }
-      } else if (this.parent && Math.hypot(this.parent.pos.x - pos.x, this.parent.pos.z - pos.z) > this.spread + 0.6) dir = Math.atan2(this.parent.pos.x + dx * 0.3 - pos.x, this.parent.pos.z + dz * 0.3 - pos.z);
-      if (this.calm < 0) { this.mode = 'pase'; this.wait = 1 + this.rand() * 2; }
+      dir = (this.parent?.flight ?? this.flight ?? Math.atan2(dx, dz)) + Math.sin(this.phase * 0.13 + this.salt) * 0.35; // neběží jako podle pravítka
+      if (this.parent && Math.hypot(this.parent.pos.x - pos.x, this.parent.pos.z - pos.z) > this.spread + 0.6) dir = Math.atan2(this.parent.pos.x + dx * 0.3 - pos.x, this.parent.pos.z + dz * 0.3 - pos.z);
+      if (this.calm < 0) { this.flight = null; this.mode = 'pase'; this.wait = 1 + this.rand() * 2; }
     } else if (freeze) this.wait = Math.max(this.wait, 0.5);
     else if (kind === 'pes' && dist < 13 && Math.hypot(player.x - this.home.x, player.z - this.home.z) < 24) { // pes přiběhne k hráči a drží se u něj
       this.mode = 'pase'; this.wait = 1; dir = Math.atan2(-dx, -dz); want = dist > 2.4 ? Math.min(def.run, (dist - 1.8) * 2) : 0;
@@ -89,86 +91,46 @@ export class Animal {
     pos.y = heightAt(pos.x, pos.z);
     this.phase += this.speed * dt * 2 * Math.PI / (def.step * this.size + (def.reach ?? 0) * this.speed);
     // při pastvě občas zvedne hlavu
-    const eats = !freeze && this.mode === 'pase' && this.speed < 0.2 && Math.sin(this.phase * 0.3 + this.wait * 0.8 + this.home.x) > -0.55;
+    const eats = !freeze && this.mode === 'pase' && this.speed < 0.2 && Math.sin(this.phase * 0.3 + this.wait * 0.8 + this.salt) > -0.55;
     this.head = damp(this.head, eats && !(kind === 'pes' && dist < 13) ? 1 : 0, freeze ? 9 : 3, dt);
-  }
-  /** Veverka vyleze po kmeni a dolů se vrátí, až bude klid. */
-  onTree(dt, dist) {
-    const t = this.tree, away = dist < 13;
-    this.calm = away ? 3 : this.calm - dt;
-    if (away) this.climb = Math.min(t.h, this.climb + dt * 3.6);
-    else if (this.calm < 0) this.climb = Math.max(0, this.climb - dt * 1.6);
-    const moves = away && this.climb < t.h || this.calm < 0;
-    this.speed = moves ? 3 : 0; if (moves) this.phase += dt * 22;
-    this.side ??= Math.atan2(this.pos.x - t.x, this.pos.z - t.z);
-    if (moves) this.side += dt * 0.5; // leze trochu do spirály
-    const r = t.r * (1 - 0.09 * this.climb) + 0.01;
-    this.pos.set(t.x + Math.sin(this.side) * r, heightAt(t.x, t.z) + this.climb, t.z + Math.cos(this.side) * r);
-    this.yaw = this.side + Math.PI; this.head = 0; this.down = !away;
-    if (this.climb <= 0) { this.mode = 'pase'; this.wait = 1; this.yaw = this.side; this.pos.x += Math.sin(this.side) * 0.5; this.pos.z += Math.cos(this.side) * 0.5; this.side = undefined; } else this.mode = 'strom';
   }
 }
 
-/** Kde se drží srnky: buck je samotný srnec, fawns mláďata, does počet srn. */
-export const DEER = [
-  { x: -270, z: -112, fawns: 2, does: 2 }, { x: -169, z: -309, buck: true }, { x: -386, z: 370, fawns: 2 },
-  { x: 100, z: 290, fawns: 1 }, { x: -20, z: 430, fawns: 1, does: 2 },
-];
-const walked = TRAILS.flatMap((t) => t.parts).flatMap((pts) => pts.filter((_, i) => i % 2 === 0));
+/** Stáda srnek: buck je samotný srnec, fawns mláďata, does počet srn. Kde budou, rozhodne náhoda. */
+const DEER = [{ fawns: 2, does: 2 }, { buck: true }, { fawns: 2 }, { fawns: 1 }, { fawns: 1, does: 2 }];
 
-/** Kde zvířata žijí. trees: { x, z, r, s } z vegetace, na nich bydlí veverky. */
-export function population(trees = []) {
-  const rand = rng(4711), out = [], herds = [];
+/** Zvířata a stáda. Každé rand dá jiné rozmístění. trees: { x, z, r, s } z vegetace pro veverky. */
+export function population(rand, trees = []) {
+  const out = [], herds = [], taken = [];
   const add = (kind, x, z, more) => { const a = new Animal(kind, x, z, rand, more); out.push(a); return a; };
-  const spot = (n, gap, ok) => {
-    const found = [];
-    for (let k = 0; k < 6000 && found.length < n; k++) {
-      const x = (rand() - 0.5) * 900, z = (rand() - 0.5) * 900;
-      if (!allowed('srnka', x, z) || Math.hypot(x - START.x, z - START.z) < 45 || Math.hypot(x - RUIN.x, z - RUIN.z) < 40 || Math.hypot(x - WINDMILL.x, z - WINDMILL.z) < 30) continue;
-      if (FARMS.some((f) => Math.hypot(x - f.x, z - f.z) < 55) || [...found, ...herds].some((p) => Math.hypot(p.x - x, p.z - z) < gap) || !ok(x, z)) continue;
-      found.push({ x, z });
-    }
-    herds.push(...found);
-    return found;
-  };
-  const trailDist = (x, z) => Math.min(...walked.map((p) => Math.hypot(p.x - x, p.z - z)));
   const near = (p, r) => { const a = rand() * 6.28; return [p.x + Math.cos(a) * r, p.z + Math.sin(a) * r]; };
+  /** Stádo s vůdcem a členy, kteří se ho drží. */
+  const herd = (places, kind, more, others) => {
+    if (!places) return;
+    const h = new Herd(kind, places, rand, allowed), lead = add(kind, h.pos.x, h.pos.z, more);
+    h.members = [lead, ...others.map(([k, o]) => add(k, ...near(h.pos, 3), { parent: lead, ...o }))];
+    herds.push(h);
+  };
 
   const pen = FIELDS.find((f) => f.kind === 'pastvina');
   for (let i = 0; i < 13; i++) {
     const u = (rand() - 0.5) * (pen.hw * 2 - 8), v = (rand() - 0.5) * (pen.hd * 2 - 8), lamb = i % 4 === 3;
     add('ovce', pen.x + u * pen.cos + v * pen.sin, pen.z - u * pen.sin + v * pen.cos, { size: lamb ? 0.62 : 1, parent: lamb ? out[i - 1] : null, tint: i % 6 === 5 ? 0x6a5c50 : 0xffffff });
   }
-  for (const { x, z, buck, fawns = 0, does = 1 } of DEER) {
-    herds.push({ x, z });
-    if (buck) { add('srnec', x, z, { size: 1.05 }); continue; }
-    const doe = add('srnka', x, z);
-    for (let k = 0; k < fawns; k++) add('srnka', ...near({ x, z }, 2), { size: 0.56, parent: doe, tint: 0xffe6d0 });
-    for (let k = 1; k < does; k++) add('srnka', ...near({ x, z }, 5));
-  }
-  // jediné stádo jelenů: vedoucí laň, za ní ostatní a jelen opodál
-  herds.push(GLADE);
-  const lead = add('lan', GLADE.x, GLADE.z, { size: 1.4, range: 8 });
-  for (let k = 0; k < 3; k++) add('lan', ...near(GLADE, 5), { size: 1.3 + k * 0.05, parent: lead, spread: 7 });
-  add('jelen', ...near(GLADE, 7), { size: 1.6, parent: lead, spread: 9 });
-  // divočáci v lese
-  spot(7, 75, (x, z) => forestAt(x, z) > 0.6 && pathDist(x, z) > 8 && trailDist(x, z) < 17).forEach((p) => {
-    const sow = add('prase', p.x, p.z, { range: 7 }); add('prase', ...near(p, 4), { size: 1.12, range: 7 });
-    for (let k = 0; k < 4; k++) add('prase', ...near(p, 1.8), { size: 0.46, parent: sow, tint: 0xffd6a0, bright: 3.4 });
-  });
-  // veverky na stromech u cest
-  for (let k = 0, n = 0; k < 4000 && n < 30 && trees.length; k++) {
-    const t = trees[Math.floor(rand() * trees.length)], d = pathDist(t.x, t.z);
-    if (d < 3.5 || d > 8 || trailDist(t.x, t.z) > 8.5 || !allowed('veverka', t.x, t.z) || herds.some((p) => Math.hypot(p.x - t.x, p.z - t.z) < 28)) continue;
-    herds.push(t); n++;
-    add('veverka', ...near(t, 2.5), { tree: { ...t, h: 3.4 * t.s }, range: 5, size: 1.6 });
-  }
+  // jediné stádo jelenů: paseka je jen jedno z jejich míst
+  herd(haunts('lan', 5, rand, allowed, taken, { from: { x: GLADE.x, z: GLADE.z }, around: 330, trail: 38 }), 'lan', { size: 1.4, range: 8 },
+    [...[0, 1, 2].map((k) => ['lan', { size: 1.3 + k * 0.05, spread: 7 }]), ['jelen', { size: 1.6, spread: 9 }]]);
+  for (const { buck, fawns = 0, does = 1 } of DEER) herd(haunts('srnka', 4, rand, allowed, taken), buck ? 'srnec' : 'srnka', { size: buck ? 1.05 : 1 },
+    buck ? [] : [...Array(fawns).fill(['srnka', { size: 0.56, tint: 0xffe6d0 }]), ...Array(does - 1).fill(['srnka', { spread: 5 }])]);
+  for (let i = 0; i < 6; i++) herd(haunts('prase', 4, rand, allowed, taken, { gap: 90, trail: 28 }), 'prase', { range: 7 },
+    [['prase', { size: 1.12, spread: 5 }], ...Array(4).fill(['prase', { size: 0.46, tint: 0xffd6a0, bright: 3.4 }])]);
+  const squirrels = trees.length ? [0, 1].map(() => add('veverka', trees[0].x, trees[0].z, { size: 1.6 })) : [];
   FARMS.forEach((f, i) => {
     const at = (u, v) => [f.x + u * Math.cos(f.rot) + v * Math.sin(f.rot), f.z - u * Math.sin(f.rot) + v * Math.cos(f.rot)];
     add('pes', ...at(3, 8), { range: 7, tint: i ? 0xffffff : 0xc4b094 });
     add('kocka', ...at(-5, 6), { range: 8, tint: 0xffffff }); add('kocka', ...at(6, -5), { range: 8, tint: i ? 0x565058 : 0xe6b888 });
   });
-  return out;
+  return { animals: out, herds, squirrels: squirrels.length ? new SquirrelRun(squirrels, trees, rand) : null };
 }
 
 // --- modely: tělo, čtyři nohy střídavě a hlava, která se umí sklonit ---
@@ -227,9 +189,9 @@ const MODELS = {
     [0.5, 0.26], straight(0.09, 0.22, 0.36, 0.045, 0.034, 0xc0a88c, 0xe8dac6)),
 };
 
-export function createAnimals(scene, veg, { list } = {}) {
+export function createAnimals(scene, veg, { seed = Math.random() * 2 ** 32 } = {}) {
   const box = new THREE.Vector3(), trees = [[veg.spruces, 0.2], [veg.leafy, 0.285]].flatMap(([ms, r]) => ms.map((m) => { const s = box.setFromMatrixScale(m).x; return { x: m.elements[12], z: m.elements[14], r: r * s, s }; }));
-  const animals = list ?? population(trees);
+  const { animals, herds: roaming, squirrels } = population(rng(seed), trees), asleep = new Set();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.55, flatShading: true });
   mat.onBeforeCompile = (s) => {
     s.vertexShader = 'attribute vec4 aRig; attribute vec4 aPose;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -250,25 +212,30 @@ export function createAnimals(scene, veg, { list } = {}) {
     return { kind, members, mesh, pose };
   }).filter(Boolean);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color();
+  let lastX = 0, lastZ = 0, heading = 0;
   return {
-    animals,
+    animals, herds: roaming, squirrels,
     update(dt, player) {
+      if (Math.hypot(player.x - lastX, player.z - lastZ) > 0.02) heading = Math.atan2(player.x - lastX, player.z - lastZ);
+      lastX = player.x; lastZ = player.z;
+      for (const h of roaming) { h.update(dt, player); for (const a of h.members) if (h.awake) asleep.delete(a); else asleep.add(a); }
+      squirrels?.update(dt, player, heading);
       for (const { kind, members, mesh, pose } of herds) {
         const def = SPECIES[kind];
         let n = 0;
         for (const a of members) {
           const d = Math.hypot(a.pos.x - player.x, a.pos.z - player.z);
-          if (d > NEAR) continue;
-          a.update(dt, player);
+          if (a.hidden || asleep.has(a) || !ROAMS.has(kind) && d > NEAR) continue;
+          if (kind !== 'veverka') a.update(dt, player);
           if (d > def.seen) continue;
           const stride = clamp(a.speed / (def.walk * 1.6)), s = Math.sin(a.yaw), c = Math.cos(a.yaw), up = a.mode === 'strom';
           const slope = up ? 0 : (heightAt(a.pos.x + s * 0.4, a.pos.z + c * 0.4) - heightAt(a.pos.x - s * 0.4, a.pos.z - c * 0.4)) / 0.8;
           // cval: plynulý oblouk, každý skok trochu jinak vysoký, tělo se zhoupne s ním
-          const gallop = def.hop && !up ? smooth(def.walk * 1.8, def.run * 0.6, a.speed) : 0, leap = 0.75 + 0.5 * noise(Math.floor((a.phase + Math.PI) / (2 * Math.PI)) * 0.7, a.home.x);
+          const gallop = def.hop && !up ? smooth(def.walk * 1.8, def.run * 0.6, a.speed) : 0, leap = 0.75 + 0.5 * noise(Math.floor((a.phase + Math.PI) / (2 * Math.PI)) * 0.7, a.salt);
           const hop = gallop * (def.hop ?? 0) * a.size * leap * (0.5 + 0.5 * Math.cos(a.phase)), rock = gallop * 0.17 * leap * Math.sin(a.phase);
           // na stromě tělem ke kmeni, hlavou nahoru, při sestupu dolů
           if (up) e.set(a.down ? Math.PI / 2 : -Math.PI / 2, a.down ? a.yaw + Math.PI : a.yaw, 0); else e.set(-Math.atan(slope) + rock, a.yaw, -clamp(a.turn * 0.07, -0.2, 0.2) * gallop);
-          mesh.setMatrixAt(n, m.compose(p.set(a.pos.x, a.pos.y + hop, a.pos.z), q.setFromEuler(e), size.setScalar(a.size)));
+          mesh.setMatrixAt(n, m.compose(p.set(a.pos.x, a.pos.y + hop, a.pos.z), q.setFromEuler(e), size.setScalar(a.size * a.fade)));
           mesh.setColorAt(n, tint.setHex(a.tint).multiplyScalar(a.bright));
           pose.setXYZW(n, a.phase, stride, a.head * def.graze - rock * 0.7, gallop);
           n++;
