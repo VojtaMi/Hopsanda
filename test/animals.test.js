@@ -27,9 +27,15 @@ test('Každý druh ve světě je a stáda pobývají, kde se jim líbí, stranou
   assert.ok(all.length < 110, `${all.length} zvířat`);
 });
 
-test('Pokaždé jsou jinde a jeleni nejsou vždycky na pasece', () => {
-  const glade = Array.from({ length: 30 }, (_, i) => { const h = world(i * 77 + 5).herds.find((h) => h.kind === 'lan'); return Math.hypot(h.pos.x - h.places[0].x, h.pos.z - h.places[0].z) < 25; }).filter(Boolean).length;
-  assert.ok(glade > 0 && glade < 15, `na pasece ${glade} z 30`);
+test('Jeleni jsou na pasece nejraději, ale jen asi v jednom případě ze tří', (t) => {
+  let start = 0, time = 0, n = 0;
+  for (let i = 0; i < 120; i++) {
+    const h = world(i * 77 + 5).herds.find((h) => h.kind === 'lan'), home = () => Math.hypot(h.pos.x - h.places[0].x, h.pos.z - h.places[0].z) < 25;
+    start += home();
+    for (let k = 0; k < 1800; k++) { h.update(1, far.clone().setX(5000)); time += home(); n++; }
+  }
+  t.diagnostic(`na začátku ${(start / 120).toFixed(2)}, během hry ${(time / n).toFixed(2)}`);
+  assert.ok(start / 120 > 0.2 && start / 120 < 0.42 && time / n > 0.25 && time / n < 0.45);
 });
 
 test('Mimo dohled stádo putuje mezi místy, po souši a mimo město', () => {

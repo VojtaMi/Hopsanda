@@ -117,8 +117,8 @@ export function population(rand, trees = []) {
     const u = (rand() - 0.5) * (pen.hw * 2 - 8), v = (rand() - 0.5) * (pen.hd * 2 - 8), lamb = i % 4 === 3;
     add('ovce', pen.x + u * pen.cos + v * pen.sin, pen.z - u * pen.sin + v * pen.cos, { size: lamb ? 0.62 : 1, parent: lamb ? out[i - 1] : null, tint: i % 6 === 5 ? 0x6a5c50 : 0xffffff });
   }
-  // jediné stádo jelenů: paseka je jen jedno z jejich míst
-  herd(haunts('lan', 5, rand, allowed, taken, { from: { x: GLADE.x, z: GLADE.z }, around: 330, trail: 38 }), 'lan', { size: 1.4, range: 8 },
+  // jediné stádo jelenů: paseka je jejich nejoblíbenější místo, ale nejsou tam pokaždé
+  herd(haunts('lan', 5, rand, allowed, taken, { from: { x: GLADE.x, z: GLADE.z, love: 3 }, around: 330, trail: 38 }), 'lan', { size: 1.4, range: 8 },
     [...[0, 1, 2].map((k) => ['lan', { size: 1.3 + k * 0.05, spread: 7 }]), ['jelen', { size: 1.6, spread: 9 }]]);
   for (const { buck, fawns = 0, does = 1 } of DEER) herd(haunts('srnka', 4, rand, allowed, taken), buck ? 'srnec' : 'srnka', { size: buck ? 1.05 : 1 },
     buck ? [] : [...Array(fawns).fill(['srnka', { size: 0.56, tint: 0xffe6d0 }]), ...Array(does - 1).fill(['srnka', { spread: 5 }])]);

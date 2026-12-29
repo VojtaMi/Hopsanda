@@ -31,13 +31,20 @@ export function escape(kind, pos, player, allowed) {
 export class Herd {
   constructor(kind, places, rand, allowed) {
     Object.assign(this, { kind, places, rand, allowed, members: [], awake: false, fled: false, goal: null, think: 0 });
-    this.pos = { ...places[Math.floor(rand() * places.length)] };
-    this.rest();
+    const first = this.choose(places);
+    this.pos = { x: first.x, z: first.z };
+    this.rest(first);
     // hra může začít i uprostřed přesunu
     if (rand() < 0.4 && this.travel()) { const t = rand(); this.pos = { x: this.pos.x + (this.goal.x - this.pos.x) * t, z: this.pos.z + (this.goal.z - this.pos.z) * t }; }
   }
   get lead() { return this.members[0]; }
-  rest() { this.goal = null; this.wait = 50 + this.rand() * 150; }
+  /** Náhodné místo, oblíbené (love) má víc losů. */
+  choose(places) {
+    let k = this.rand() * places.reduce((s, p) => s + (p.love ?? 1), 0);
+    return places.find((p) => (k -= p.love ?? 1) < 0) ?? places.at(-1);
+  }
+  /** Zůstane na místě, na oblíbeném déle. */
+  rest(place) { this.goal = null; this.wait = (50 + this.rand() * 150) * (place?.love ? 2.8 : 1); }
   /** Dá se tam dojít rovně bez vody, města a statku? */
   clear(a, b) {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 6);
@@ -49,7 +56,7 @@ export class Herd {
     const open = this.places.filter((p) => Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > 25 && this.clear(this.pos, p));
     if (!open.length) { this.rest(); return false; }
     const far = (p) => Math.hypot(p.x - player.x, p.z - player.z);
-    this.goal = player ? open.reduce((a, b) => far(b) > far(a) ? b : a) : open[Math.floor(this.rand() * open.length)];
+    this.goal = player ? open.reduce((a, b) => far(b) > far(a) ? b : a) : this.choose(open);
     return true;
   }
   wakeUp() {
@@ -78,7 +85,7 @@ export class Herd {
     if (!this.goal) { if ((this.wait -= dt) < 0) this.travel(); return; }
     // spící stádo se posouvá samo, u bdělého se posouvá domov vůdce a ostatní jdou za ním
     const at = this.awake ? this.lead.home : this.pos, gx = this.goal.x - at.x, gz = this.goal.z - at.z, l = Math.hypot(gx, gz);
-    if (l < 3) { this.rest(); return; }
+    if (l < 3) { this.rest(this.goal); return; }
     if (this.awake && Math.hypot(at.x - this.pos.x, at.z - this.pos.z) > 14) return; // počká, až dojdou
     const s = Math.min(l, PACE * dt) / l; at.x += gx * s; at.z += gz * s;
   }
