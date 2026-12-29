@@ -64,6 +64,12 @@ export function directions(x, z, name) {
   const l = gap(out, from) || 1;
   return { place, length, dx: (out.x - from.x) / l, dz: (out.z - from.z) / l, path: out.path };
 }
+/** Body cesty po síti z místa na místo, obojí je [x, z]. */
+export function route(from, to) {
+  const dist = distances(to), out = [nearest(...from)];
+  while (dist.get(out.at(-1)) > 0) out.push(out.at(-1).links.reduce((b, l) => (dist.get(l[0]) < dist.get(b[0]) ? l : b))[0]);
+  return out.map(({ x, z }) => ({ x, z }));
+}
 const colorOf = (path) => TRAILS.find((t) => t.parts.includes(pathPoints[path]))?.color;
 
 // Modrá cestou od rozhledny kříží sama sebe. Hlavní trasa na křížení odbočí, smyčka k rozhledně je odbočka k vyhlídce.

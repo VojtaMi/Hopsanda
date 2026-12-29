@@ -52,6 +52,8 @@ export function townHall(b, glow) {
 
 /** Místa stánků: posun od středu náměstí a natočení pultem k chodcům. */
 export const STALLS = [[-13, -19.5, 0], [14.5, -17, 0], [26, -9, -Math.PI / 2], [25.5, 10, -Math.PI / 2], [-26, 8, Math.PI / 2]];
+/** Lavičky na náměstí, posun od středu a natočení. Ty moc blízko cesty vypadnou. */
+export const BENCHES = [[-6.2, -10, 0.9], [6.2, -10, -0.9], [18, 20, Math.PI], [-24, -3, Math.PI / 2]].filter(([dx, dz]) => pathDist(TOWN.x + dx, TOWN.z + dz) >= 2.6);
 
 export function square(b, glow) {
   const { x, z } = TOWN, rand = rng(909), S = 0xa79c8e;
@@ -91,9 +93,8 @@ export function square(b, glow) {
     addSolid({ x: px, z: pz, rot, hw: W / 2 + 0.1, hd: 1.2, top: y + 2.75 });
   });
   // --- lavičky, sudy a bedny ---
-  for (const [dx, dz, rot] of [[-6.2, -10, 0.9], [6.2, -10, -0.9], [18, 20, Math.PI], [-24, -3, Math.PI / 2]]) {
+  for (const [dx, dz, rot] of BENCHES) {
     const px = x + dx, pz = z + dz, y = heightAt(px, pz);
-    if (pathDist(px, pz) < 2.6) continue;
     b.at(px, y, pz, rot).box(1.9, 0.09, 0.5, 0x8a6440, 0, 0.48, 0).box(1.9, 0.4, 0.08, 0x8a6440, 0, 0.85, -0.24, -0.14);
     for (const s of [-0.75, 0.75]) b.box(0.1, 0.48, 0.5, 0x33302e, s, 0.24, 0);
     addSolid({ x: px, z: pz, rot, hw: 0.95, hd: 0.3, top: y + 0.55 });

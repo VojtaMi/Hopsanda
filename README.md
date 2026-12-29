@@ -1,6 +1,6 @@
 # Hopsanda
 
-3D hra do prohlížeče o skákacích botách a elektrické jednokolce v české krajině. Hraješ za kurýra inspirovaného hmyzem a vezeš zásilku na náměstí pod hradem. Krajina vychází z Jizerských hor: jsou v ní lesy, louky, viadukt, městečko, hrad a vyhlídka na Ještěd.
+3D hra do prohlížeče o skákacích botách a elektrické jednokolce v české krajině. Hraješ za postavu inspirovanou hmyzem a volně se projíždíš krajinou. Krajina vychází z Jizerských hor: jsou v ní lesy, louky, viadukt, městečko, hrad a vyhlídka na Ještěd.
 
 Hra je hratelný prototyp a dál se vyvíjí.
 
@@ -11,7 +11,7 @@ Hra je hratelný prototyp a dál se vyvíjí.
 
 ## Co dělat
 
-- doručit zásilku na náměstí
+- potkat lidi na náměstí a turisty na trasách nebo na hradě
 - najít vyhlídku na Ještěd
 - nasbírat pět kusů materiálu pro dílnu
 

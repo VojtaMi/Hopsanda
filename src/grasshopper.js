@@ -54,7 +54,7 @@ export function createGrasshopper() {
 
   const root = new THREE.Group(), lean = group(root), hips = group(lean), torso = group(hips), head = group(torso, 0, 0.66);
 
-  // --- pánev, opasek, kapsy a kurýrní brašna ---
+  // --- pánev, opasek, kapsy a brašna ---
   add(hips, suit, loft([[-0.13, 0.07, 0.07, 0], [-0.06, 0.156, 0.116, -0.006], [0.03, 0.143, 0.108, 0], [0.07, 0.108, 0.082, 0], [0.12, 0.085, 0.065, 0]]));
   add(hips, leather, plate([[0.035, 0.156, 0.122, 0, PI, 0], [0.09, 0.136, 0.108, 0, PI, 0]], 0.014, 28, 1));
   add(hips, brass, box(0.07, 0.056, 0.014), [0, 0.062, 0.12]); add(hips, glow, box(0.04, 0.028, 0.018), [0, 0.062, 0.121]);

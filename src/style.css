@@ -34,7 +34,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #missions div + div { border-top: 1px solid #ffdc9044; }
 #hud svg { fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linejoin: round; stroke-linecap: round; }
 #missions svg { position: absolute; width: 23px; left: 0; top: 10px; }
-#m0 svg, #m0 i { color: var(--gold); } #m1 svg, #m1 i { color: #9fe0ff; }
+#m0 svg, #m0 i { color: #9fe0ff; }
 #missions h2 { font-size: 16px; display: flex; justify-content: space-between; font-weight: 600; }
 #missions i { font-style: normal; font-size: 14px; font-variant-numeric: tabular-nums; }
 #missions p { font-size: 14px; opacity: .9; } #missions .done { opacity: .6; }

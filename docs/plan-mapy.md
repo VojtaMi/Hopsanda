@@ -98,7 +98,7 @@ Jihozápad je prázdný a voda ve hře zatím nikde není.
 
 - Místo: kolem (−215, 280). Je tam přirozená prohlubeň ve výšce 12–17 m, okolí je asi o 3 m výš, takže stačí málo kopat.
 - Velikost asi 80–100 m, rákosí, molo a staré stromy na hrázi.
-- Po hrázi na jižní straně vede zelená trasa. Na jejím západním konci, kolem (−270, 305), stojí mlýn, kam vede i mlýnská cesta z města. Mlýn může být později cíl další zakázky.
+- Po hrázi na jižní straně vede zelená trasa. Na jejím západním konci, kolem (−270, 305), stojí mlýn, kam vede i mlýnská cesta z města.
 - Hladina nejdřív jednoduchá, bez skutečných odrazů, kvůli výkonu na Intelu.
 
 **Zbývá rozhodnout:** co se stane, když postava vjede do vody. Návrh: na mělkém kraji se jen zpomalí, z hloubky ji hra vrátí na břeh. Další možnost je odraz od hladiny.
@@ -182,6 +182,8 @@ Hotovo:
 - Městečko má dlážděné ulice a domy podél nich ([town.js](../src/town.js)).
 - Větrný mlýn s balíky sena je východně od rybníka. K vodnímu mlýnu vede potok a náhon. Potok má koryto ve vlastní jemné síti výšek ([brookbed.js](../src/brookbed.js)).
 - U pramene stojí studánka ([spring.js](../src/spring.js)). Vede k ní krátká úzká odbočka ze zelené s půlkruhovými značkami, bez rozcestníku.
+- Kurýrní zakázka je ze hry pryč, o mechanice se ještě rozhodne. Zůstala vyhlídka a materiál.
+- Na náměstí žijí lidé ([people.js](../src/people.js), model ve [folk.js](../src/folk.js)): dva prodavači u stánků a pět lidí, kteří nakupují, stojí u kašny a sedají na lavičky. Po trasách chodí tři skupinky turistů, dohromady čtyři lidé ([tourists.js](../src/tourists.js)). Mají cíle po celé mapě, nejčastěji hrad, a chvíli se tam zdrží. Mimo dohled je ze skupinky jen bod na mapě. Lidé před hráčem uskočí, srazit nejdou.
 - Zvířata nemají pevná místa ([herds.js](../src/herds.js)). Pět skupin srnek, jedno stádo jelenů (nejraději na pasece, asi třetinu času) a šest rodin divočáků má každé několik míst pobytu stranou tras a přechází mezi nimi, při každém spuštění začínají jinde. Mimo dohled je ze stáda jen bod na mapě. Srnky utíkají k louce a vyhýbají se městu, hradu a statkům, jeleni a divočáci do lesa. Veverka je náhodná událost v lese. Ovce, psi a kočky zůstávají na místě ([animals.js](../src/animals.js)).
 
 Zbývá změřit FPS na Intelu i GeForce, hlavně u zříceniny, obilí a ve městě.

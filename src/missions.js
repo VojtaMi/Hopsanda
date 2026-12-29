@@ -4,7 +4,6 @@ import { MILL } from './pond.js';
 import { groundAt } from './solids.js';
 import { sfx } from './audio.js';
 
-const ACCENT = '#ffcf5a';
 /** Které body pěšiny už hráč prošel. Objevená je, když projde většinu. */
 export class PathFinder {
   constructor(paths) { this.paths = paths.map((pts) => ({ pts, seen: new Set(), found: false })); }
@@ -21,12 +20,12 @@ export class PathFinder {
 export class Missions {
   constructor(scene, hud) {
     this.scene = scene; this.hud = hud; this.time = 0; this.count = 0;
-    this.done = [false, false, false]; this.all = false;
-    this.drop = { x: TOWN.x + 6, z: TOWN.z + 6 }; this.view = { x: LOOKOUT.x - 7, z: LOOKOUT.z };
+    this.done = [false, false]; this.all = false;
+    this.view = { x: LOOKOUT.x - 7, z: LOOKOUT.z };
     this.places = [{ x: RUIN.x, z: RUIN.z, r: 6, up: RUIN.y + 9, title: 'Zřícenina nalezena', sub: 'Oknem je vidět až na hrad' },
       { ...MILL, r: 14, title: 'Vodní mlýn nalezen', sub: 'Kolo se pořád točí' }, { ...WINDMILL, r: 13, title: 'Větrný mlýn nalezen', sub: 'Mele, i když skoro nefouká' }];
     this.finder = new PathFinder(FOOTPATHS.slice(1)); // první je jen odbočka k věži
-    this.beams = [this.beam(this.drop, 0xffb03a, 3), this.beam(this.view, 0x9fe0ff, 2.6)];
+    this.beams = [this.beam(this.view, 0x9fe0ff, 2.6)];
     const gm = new THREE.MeshStandardMaterial({ color: 0xffd27a, metalness: 0.8, roughness: 0.3, emissive: 0xff9a20, emissiveIntensity: 0.7 });
     const shape = new THREE.Shape();
     for (let i = 0; i < 32; i++) { const a = (i / 32) * 6.2832, r = i % 4 < 2 ? 0.5 : 0.38; shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
@@ -53,17 +52,13 @@ export class Missions {
   update(pl, dt) {
     this.time += dt;
     const p = pl.pos, dist = (q) => Math.hypot(q.x - p.x, q.z - p.z);
-    if (!this.done[0] && dist(this.drop) < 3.4 && p.y < this.drop.y + 4) {
-      const t = Math.round(this.time);
-      this.finish(0, 'Zásilka doručena', `Čas ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
-    }
-    if (!this.done[1] && dist(this.view) < 3 && Math.abs(p.y - this.view.y) < 1.5) this.finish(1, 'Vyhlídka nalezena', 'Na severu je vidět Ještěd');
+    if (!this.done[0] && dist(this.view) < 3 && Math.abs(p.y - this.view.y) < 1.5) this.finish(0, 'Vyhlídka nalezena', 'Na severu je vidět Ještěd');
     for (const q of this.parts) {
       if (q.got) continue;
       q.m.rotation.y += dt * 1.8; q.m.position.y = q.y + Math.sin(this.time * 2 + q.x) * 0.15;
       if (dist(q) < 2 && Math.abs(p.y + 1 - q.y) < 2.4) {
         q.got = true; q.m.visible = false; this.count++;
-        if (this.count === this.parts.length) this.finish(2, 'Materiál je kompletní', 'Dílna může začít stavět');
+        if (this.count === this.parts.length) this.finish(1, 'Materiál je kompletní', 'Dílna může začít stavět');
         else { sfx.pickup(); this.hud.toast(`Materiál ${this.count}/5`, '', 1.6); }
       }
     }
@@ -72,13 +67,12 @@ export class Missions {
     if (path) { sfx.pickup(); this.hud.drawFootpath(path); this.hud.toast('Pěšina objevena', 'Najdeš ji na mapě', 2.6); }
     if (!this.all && this.done.every(Boolean)) { this.all = true; setTimeout(() => this.hud.toast('Všechno hotovo!', 'Zkus to s jinou postavou', 6), 4800); }
     this.hud.missions([
-      { text: this.done[0] ? 'Zásilka je v městečku' : 'Doruč zásilku na náměstí', done: this.done[0], dist: dist(this.drop) },
-      { text: this.done[1] ? 'Vyhlídka nalezena' : 'Najdi vyhlídku na Ještěd', done: this.done[1], dist: dist(this.view) },
-      { text: `Nasbírej materiál (${this.count}/5)`, done: this.done[2] },
+      { text: this.done[0] ? 'Vyhlídka nalezena' : 'Najdi vyhlídku na Ještěd', done: this.done[0], dist: dist(this.view) },
+      { text: `Nasbírej materiál (${this.count}/5)`, done: this.done[1] },
     ]);
   }
   markers() {
-    return [!this.done[0] && { ...this.drop, color: ACCENT, main: true }, !this.done[1] && { ...this.view, color: '#9fe0ff', main: true },
+    return [!this.done[0] && { ...this.view, color: '#9fe0ff', main: true },
       ...this.parts.filter((q) => !q.got).map((q) => ({ x: q.x, z: q.z, color: '#ff9d3c' }))].filter(Boolean);
   }
 }

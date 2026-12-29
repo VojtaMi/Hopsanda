@@ -10,6 +10,7 @@ import { createRuin } from './ruin.js';
 import { createPond } from './pond.js';
 import { createBrook } from './brook.js';
 import { createAnimals } from './animals.js';
+import { createPeople } from './people.js';
 import { createWindmill } from './windmill.js';
 import { createFields } from './fields.js';
 import { Player } from './player.js';
@@ -71,6 +72,7 @@ createBrook(scene, uTime);
 const windmill = createWindmill(scene);
 const fields = createFields(scene, uTime);
 const fauna = createAnimals(scene, veg);
+const people = createPeople(scene, { barricades });
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };
@@ -366,7 +368,7 @@ function step(dt) {
   updateCamera(dt, uTime.value);
   pond.update(dt); windmill.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
-  fields.update(camera); fauna.update(dt, player.pos);
+  fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   snap.set(Math.round((player.pos.x + Math.sin(cam.yaw) * 28) / q) * q, player.pos.y, Math.round((player.pos.z + Math.cos(cam.yaw) * 28) / q) * q);
   sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN_DIR, 220);
@@ -383,4 +385,4 @@ renderer.setAnimationLoop((t) => {
   adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.05));
 });
 $('#loading').remove();
-if (import.meta.env.DEV) window.__game = { fauna, player, cam, boom, eyes, litter, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { fauna, people, player, cam, boom, eyes, litter, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
