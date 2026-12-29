@@ -102,7 +102,30 @@ export function ambience(s, dt) {
   if (due('bell', 70, 120) && s.town > 0.05) nature.bell(0.3 + 0.7 * s.town);
 }
 
+/** Zvuk ze známého směru: pan −1 vlevo až 1 vpravo. */
+function from(pan, level, freq) {
+  const p = ctx.createStereoPanner(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  p.pan.value = pan; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = level;
+  f.connect(g).connect(p).connect(air); setTimeout(() => p.disconnect(), 8000);
+  return f;
+}
+
 export const sfx = {
+  /** Volání káněte: táhlé klesající „hiééé“, občas dvakrát. */
+  mew(pan, near) {
+    if (!ctx || near <= 0) return;
+    const out = from(pan, 0.05 * near, 3200 + 2500 * near), f = between(2250, 2500);
+    for (let i = 0, n = Math.random() < 0.4 ? 2 : 1; i < n; i++) {
+      tone(f * 0.86, f, 0.13, 0.5, { delay: i * 1.5, attack: 0.05, out });
+      tone(f, f * 0.62, 0.85, 1, { delay: i * 1.5 + 0.09, attack: 0.06, out }); tone(f * 2, f * 1.24, 0.6, 0.18, { delay: i * 1.5 + 0.09, attack: 0.06, out });
+    }
+  },
+  /** Křídla při vzletu: volavka pár těžkých záběrů, kachny rychlé pleskání. */
+  wings(pan, near, big) {
+    if (!ctx || near <= 0) return;
+    const out = from(pan, near, 2600);
+    for (let i = 0, n = big ? 7 : 16; i < n; i++) thump((big ? 0.2 : 0.1) * (1 - i / n), big ? 520 : 1300, big ? 0.24 : 0.07, i * (big ? 0.46 : 0.1) + Math.random() * 0.02, out);
+  },
   step(strength) {
     thump(0.055 * strength, 300, 0.13);
     tone(145, 202, 0.13, 0.004 * strength, { delay: 0.028, attack: 0.008 });

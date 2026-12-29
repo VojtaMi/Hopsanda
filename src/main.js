@@ -12,6 +12,7 @@ import { createLizards } from './lizard.js';
 import { createPond } from './pond.js';
 import { createBrook } from './brook.js';
 import { createAnimals } from './animals.js';
+import { createBirds } from './birds.js';
 import { createPeople } from './people.js';
 import { createWindmill } from './windmill.js';
 import { createFields } from './fields.js';
@@ -77,6 +78,13 @@ const windmill = createWindmill(scene);
 const fields = createFields(scene, uTime);
 const fauna = createAnimals(scene, veg);
 const people = createPeople(scene, { barricades });
+/** Odkud je pták slyšet: strana podle pohledu a síla podle vzdálenosti. */
+const heard = (at, reach) => { const dx = at.x - player.pos.x, dz = at.z - player.pos.z, d = Math.hypot(dx, dz, at.y - player.pos.y); return [clamp((dz * Math.sin(cam.yaw) - dx * Math.cos(cam.yaw)) / Math.max(d, 4), -0.85, 0.85), clamp(1 - d / reach)]; };
+const birds = createBirds(scene, veg, {
+  cry(at) { if (playing) sfx.mew(...heard(at, 260)); },
+  wings(at, big) { if (playing) sfx.wings(...heard(at, 60), big); },
+  splash(at) { puff(at, 7, 1.1); },
+});
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };
@@ -372,7 +380,9 @@ function step(dt) {
   updateCamera(dt, uTime.value);
   pond.update(dt); windmill.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
-  scree.update(camera); lizards.update(dt, player.pos, playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
+  scree.update(camera);
+  const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null;
+  lizards.update(dt, player.pos, view); birds.update(dt, player.pos, view); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   snap.set(Math.round((player.pos.x + Math.sin(cam.yaw) * 28) / q) * q, player.pos.y, Math.round((player.pos.z + Math.cos(cam.yaw) * 28) / q) * q);
   sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN_DIR, 220);
@@ -389,4 +399,4 @@ renderer.setAnimationLoop((t) => {
   adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.05));
 });
 $('#loading').remove();
-if (import.meta.env.DEV) window.__game = { fauna, people, player, cam, boom, eyes, litter, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };

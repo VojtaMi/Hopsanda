@@ -1,4 +1,4 @@
-// Rybník s rákosím, molem a kachnami, na západním břehu mlýn s otáčivým kolem.
+// Rybník s rákosím a molem, na západním břehu mlýn s otáčivým kolem.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { addSolid } from './solids.js';
@@ -153,21 +153,5 @@ export function createPond(scene, uTime) {
   reed.receiveShadow = true; reed.computeBoundingSphere();
   scene.add(reed);
 
-  // --- kachny ---
-  const duck = new Builder().add(new THREE.SphereGeometry(0.2, 8, 6).scale(0.8, 0.65, 1.35), 0x8d7a62, 0, 0.07, 0).add(new THREE.ConeGeometry(0.09, 0.2, 5), 0x6e5d49, 0, 0.14, -0.28, -1.1)
-    .add(new THREE.CylinderGeometry(0.05, 0.07, 0.17, 6), 0xe8e2d2, 0, 0.21, 0.2).add(new THREE.SphereGeometry(0.095, 8, 6), 0x1f5b3a, 0, 0.33, 0.22).box(0.07, 0.03, 0.13, 0xe0a030, 0, 0.32, 0.34);
-  const dg = duck.geometry(), dm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-  const ducks = [0, 1, 2, 3].map((i) => { const d = new THREE.Mesh(dg, dm); d.scale.setScalar(i ? 1 - i * 0.12 : 1.15); d.castShadow = true; scene.add(d); return d; });
-
-  let t = 0;
-  return {
-    update(dt) {
-      t += dt;
-      wheel.rotation.x += dt * 0.75;
-      ducks.forEach((d, i) => { // plují za sebou po protáhlém oblouku
-        const a = t * 0.05 - i * 0.055, at = (v) => [POND.x + 4 + Math.cos(v) * 21 + Math.sin(v * 3) * 3, POND.z - 4 + Math.sin(v) * 13], [x, z] = at(a), [nx, nz] = at(a + 0.02);
-        d.position.set(x, POND.level + Math.sin(t * 2 + i) * 0.015, z); d.rotation.y = Math.atan2(nx - x, nz - z);
-      });
-    },
-  };
+  return { update(dt) { wheel.rotation.x += dt * 0.75; } };
 }
