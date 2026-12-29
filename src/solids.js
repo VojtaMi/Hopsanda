@@ -60,8 +60,8 @@ export function collide(p, rad, tall = 2) {
 }
 
 /** Jaká část úsečky a–b je volná (0–1), než narazí na zeď. Stromy, sloupky a tenká zábradlí nevadí. */
-export function clearance(a, b, rad = 0.22) {
-  const l = a.distanceTo(b), n = Math.max(1, Math.ceil(l / 0.12));
+export function clearance(a, b, rad = 0.22, step = 0.12) {
+  const l = a.distanceTo(b), n = Math.max(1, Math.ceil(l / step));
   for (let i = 1; i <= n; i++) {
     const t = i / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t;
     for (const s of near(x, z)) {

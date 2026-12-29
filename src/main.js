@@ -128,7 +128,7 @@ const missions = new Missions(scene, hud);
 // --- ovládání ---
 const keys = new Set(); let mouseJump = false, playing = false, paused = false;
 const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: 4.35, idle: 9, target: player.pos.clone(), eyes: false }, boom = new Boom(), eyes = new Eyes();
-const head = new THREE.Vector3();
+const head = new THREE.Vector3(), soon = new THREE.Vector3();
 /** Pohled z očí postavy a zpět za záda. */
 function toggleEyes() { cam.eyes = !cam.eyes; eyes.id = null; cam.pitch = cam.eyes ? 0 : 0.14; boom.arm.v = 0.3; boom.arm.vel = 0; }
 function choose(id) { player.setCharacter(id); hud.character(id); }
@@ -247,12 +247,14 @@ function updateCamera(dt, t) {
   look.copy(cam.target); look.y += 1.65; head.copy(look);
   const back = cam.dist + player.speed * 0.07;
   cam.yaw += boom.follow({ head, yaw: cam.yaw, heading: player.yaw, pitch: cam.pitch, dist: back, speed: player.speed, idle: cam.idle }, dt);
+  // Před zdí kamera uhne na volnou stranu, řízení i myš zůstanou podle cam.yaw.
+  const view = cam.yaw + boom.swing({ head, soon: soon.copy(head).addScaledVector(player.vel, 0.25), yaw: cam.yaw, pitch: cam.pitch, dist: back }, dt);
   // Kamera přes rameno, při sprintu se vrací blíž k ose pohybu.
   const shoulder = clamp(camera.aspect - 0.7) * (0.95 - clamp(player.speed / 18) * 0.65);
-  const sx = -Math.cos(cam.yaw), sz = Math.sin(cam.yaw), aside = boom.shoulder(head, sx, sz, shoulder, dt);
+  const sx = -Math.cos(view), sz = Math.sin(view), aside = boom.shoulder(head, sx, sz, shoulder, dt, cam.pitch, back);
   look.x += sx * aside; look.z += sz * aside;
   const d = back, cp = Math.cos(cam.pitch);
-  want.set(look.x - Math.sin(cam.yaw) * cp * d, look.y + Math.sin(cam.pitch) * d, look.z - Math.cos(cam.yaw) * cp * d);
+  want.set(look.x - Math.sin(view) * cp * d, look.y + Math.sin(cam.pitch) * d, look.z - Math.cos(view) * cp * d);
   want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.45);
   // Úplně zblízka postava zmizí, aby nezakryla výhled.
   const reach = look.distanceTo(want);

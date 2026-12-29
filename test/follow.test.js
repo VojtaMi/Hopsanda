@@ -21,32 +21,35 @@ const down = [...CLIMB].reverse();
 const plain = (boom, { yaw, heading, speed, idle }, dt) => { const d = angleDiff(yaw, heading); return idle > 1.4 && speed > 3 && Math.abs(d) < 2.4 ? d * (1 - Math.exp(-1.5 * dt)) : 0; };
 const smart = (boom, s, dt) => boom.follow(s, dt);
 
-function ride(pts, { id = 'vcela', mouse = false, follow = smart, sprint = false, wobble = 0, grip = 0.5 } = {}) {
+function ride(pts, { id = 'vcela', mouse = false, follow = smart, sprint = false, wobble = 0, grip = 0.5, hand = 5, pitch = 0.14 } = {}) {
   const player = new Player(new Scene(), { jump() {}, land() {}, step() {} }), boom = new Boom(), dt = 1 / 60;
   player.setCharacter(id); player.respawn(pts[0].x, pts[0].z); player.animate = () => {};
-  const aim = () => Math.atan2(pts[i].x - player.pos.x, pts[i].z - player.pos.z), head = new Vector3(), want = new Vector3();
-  let i = 1, yaw = aim() + wobble, key = 0, t = 0, sum = 0, short = 0, n = 0, hidden = 0, armMax = 0, spinMax = 0, flips = 0, last = 0, arm = null;
+  const aim = () => Math.atan2(pts[i].x - player.pos.x, pts[i].z - player.pos.z), head = new Vector3(), look = new Vector3(), soon = new Vector3(), want = new Vector3();
+  let i = 1, yaw = aim() + wobble, key = 0, t = 0, sum = 0, short = 0, n = 0, hidden = 0, armMax = 0, spinMax = 0, flips = 0, gone = 0, last = 0, arm = null;
   for (; i < pts.length && t < 90; t += dt) {
     if (Math.hypot(pts[i].x - player.pos.x, pts[i].z - player.pos.z) < (mouse ? 2 : 1.3)) { i++; continue; }
     const go = angleDiff(yaw, aim());
-    if (mouse) yaw += clamp(go * 8, -5, 5) * dt; // hráč zatáčí myší a drží W
+    if (mouse) yaw += clamp(go * 8, -hand, hand) * dt; // hráč zatáčí myší a drží W
     else if (Math.abs(angleDiff(key, go)) > grip) key = Math.round(go / (Math.PI / 4)) * (Math.PI / 4); // drží klávesu, dokud směr zhruba sedí
     const dir = yaw + (mouse ? 0 : key);
     player.update({ x: Math.sin(dir), z: Math.cos(dir), sprint }, dt);
     head.copy(player.pos); head.y += 1.65;
     const dist = 4.35 + player.speed * 0.07;
-    const turn = follow(boom, { head, yaw, heading: player.yaw, pitch: 0.14, dist, speed: player.speed, idle: mouse ? 0 : 9 }, dt);
+    const turn = follow(boom, { head, yaw, heading: player.yaw, pitch, dist, speed: player.speed, idle: mouse ? 0 : 9 }, dt);
     yaw += turn;
-    want.set(head.x - Math.sin(yaw) * dist * 0.99, head.y + dist * 0.14, head.z - Math.cos(yaw) * dist * 0.99);
-    const r = boom.reach(head, want, dt);
+    const view = yaw + (follow === smart && boom.swing ? boom.swing({ head, soon: soon.copy(head).addScaledVector(player.vel, 0.25), yaw, pitch, dist }, dt) : 0), cp = Math.cos(pitch), sx = -Math.cos(view), sz = Math.sin(view);
+    const aside = boom.shoulder(head, sx, sz, 0.95 - clamp(player.speed / 18) * 0.65, dt, follow === smart ? pitch : 0, follow === smart ? dist : 0);
+    look.set(head.x + sx * aside, head.y, head.z + sz * aside);
+    want.set(look.x - Math.sin(view) * cp * dist, look.y + Math.sin(pitch) * dist, look.z - Math.cos(view) * cp * dist);
+    const r = boom.reach(look, want, dt);
     if (arm != null) armMax = Math.max(armMax, Math.abs(r - arm) / dt);
     arm = r; n++; sum += r; short += r < 2.5;
     const rate = turn / dt; spinMax = Math.max(spinMax, Math.abs(rate));
     if (Math.abs(rate) > 0.25) { if (last && Math.sign(rate) !== last) flips++; last = Math.sign(rate); }
-    want.lerpVectors(head, want, r / head.distanceTo(want)); hidden += clearance(head, want, 0) < 1;
+    want.lerpVectors(look, want, r / look.distanceTo(want)); gone += head.distanceTo(want) < 0.95; hidden += clearance(head, want, 0) < 1;
   }
   const f = (v) => +v.toFixed(2);
-  return { done: i === pts.length, time: f(t), avg: f(sum / n), short: f(short / n), hidden: f(hidden / 60), armMax: f(armMax), spinMax: f(spinMax), flips };
+  return { done: i === pts.length, time: f(t), avg: f(sum / n), short: f(short / n), hidden: f(hidden / 60), armMax: f(armMax), spinMax: f(spinMax), flips, gone: f(gone / 60) };
 }
 
 const avg = (list, k) => list.reduce((s, r) => s + r[k], 0) / list.length;
@@ -66,9 +69,18 @@ for (const id of ['vcela', 'kobylka']) test(`Hradby se s dotáčením objedou kl
   assert.ok(keys.done && keys.avg > 4.1 && keys.short < 0.1 && keys.hidden < 1);
   assert.ok(mouse.done && mouse.spinMax === 0, 'myši se kamera nesmí přetahovat');
 });
-test('Kamera uhne od zdi jen kousek, na louce se nehne a při pohybu myší taky ne', () => {
+for (const id of ['vcela', 'kobylka']) test(`Cestou z věže dolů kamera nezůstane nalepená na zdi (${id})`, (t) => {
+  const keys = [0.14, 0.35, 0.6].map((pitch) => ride(down, { id, pitch, grip: 0.55 })), mouse = [1.6, 3].map((hand) => ride(down, { id, mouse: true, hand, pitch: 0.35 }));
+  for (const [k, l] of Object.entries({ keys, mouse })) t.diagnostic(`${k}: odstup ${avg(l, 'avg').toFixed(1)} m, v těsnu ${avg(l, 'short').toFixed(2)}, postava zmizí na ${avg(l, 'gone').toFixed(2)} s`);
+  assert.ok([...keys, ...mouse].every((r) => r.done && r.gone < 0.75));
+  assert.ok(avg(keys, 'avg') > 3.6 && avg(keys, 'short') < 0.25 && avg(keys, 'gone') < 0.35);
+  assert.ok(avg(mouse, 'avg') > 4.1 && avg(mouse, 'gone') < 0.05);
+});
+test('Kamera uhne od zdi jen kousek, na louce se nehne a při pohybu myší se sama neotáčí', () => {
   addSolid({ x: 900, z: -3, hw: 1.2, hd: 0.5, top: 200 });
-  const turn = (x, idle) => { const boom = new Boom(); let yaw = 0.15; for (let i = 0; i < 180; i++) yaw += boom.follow({ head: new Vector3(x, 100, 0), yaw, heading: yaw, pitch: 0.14, dist: 4.5, speed: 6, idle }, 1 / 60); return Math.abs(yaw - 0.15); };
-  assert.ok(turn(900, 9) > 0.1 && turn(900, 9) < 0.6, `${turn(900, 9)}`);
-  assert.equal(turn(960, 9), 0); assert.equal(turn(900, 0), 0);
+  const sway = (x) => { const boom = new Boom(), head = new Vector3(x, 100, 0); for (let i = 0; i < 180; i++) boom.swing({ head, soon: head, yaw: 0.15, pitch: 0.14, dist: 4.5 }, 1 / 60); return Math.abs(boom.sway.v); };
+  assert.ok(sway(900) > 0.1 && sway(900) < 0.65, `${sway(900)}`);
+  assert.equal(sway(960), 0);
+  const boom = new Boom();
+  assert.equal(boom.follow({ head: new Vector3(900, 100, 0), yaw: 0, heading: 1, pitch: 0.14, dist: 4.5, speed: 6, idle: 0 }, 1 / 60), 0);
 });
