@@ -1,10 +1,13 @@
 // Odstup kamery od postavy: zdi čeká předem, přibližuje se plynule a couvá až po chvilce volna.
 import { Vector3 } from 'three';
 import { clearance } from './solids.js';
-import { smooth } from './utils.js';
+import { angleDiff, clamp, damp, smooth } from './utils.js';
 
 const FEELERS = [[0.2, 0.75], [0.42, 0.45]]; // odklon do stran (rad) a jak moc se na něj dá
 const AHEAD = 1, HOLD = 0.45;
+const SIDES = [0.12, 0.24, 0.36, 0.45]; // o kolik smí kamera sama uhnout do strany (rad)
+/** Dotáčení za záda: běžná rychlost, přídavek v těsnu, síla úhybu a strop (rad/s). */
+const TURN = { calm: 1.5, tight: 5, dodge: 7, max: 3.2, soft: 12 };
 const side = new Vector3(), tip = new Vector3();
 
 /** Kriticky tlumená pružina: rozjede se i dobrzdí měkce, cíl nepřejede. */
@@ -15,7 +18,40 @@ export function spring(s, goal, time, dt) {
 }
 
 export class Boom {
-  constructor() { this.arm = { v: 4.35, vel: 0 }; this.side = { v: 0, vel: 0 }; this.hold = 0; }
+  constructor() {
+    this.arm = { v: 4.35, vel: 0 }; this.side = { v: 0, vel: 0 }; this.hold = 0;
+    this.tight = 0; this.spin = 0; this.dodge = 0;
+  }
+
+  /**
+   * O kolik se má kamera za tento krok sama otočit: srovná se za postavu, v těsnu svižněji,
+   * a když za ní překáží zeď, uhne na volnou stranu. Dokud hráč hýbe myší (idle), nedělá nic.
+   */
+  follow({ head, yaw, heading, pitch, dist, speed, idle }, dt) {
+    const cp = Math.cos(pitch), lag = angleDiff(yaw, heading), l = dist + 0.4;
+    const open = (a) => {
+      tip.set(head.x - Math.sin(yaw + a) * cp * l, head.y + Math.sin(pitch) * l, head.z - Math.cos(yaw + a) * cp * l);
+      return clearance(head, tip);
+    };
+    let want = 0;
+    if (idle > 0.6 && speed > 1.5 && Math.abs(lag) < 2.4) {
+      const here = open(0), near = Math.min(here, open(-0.2), open(0.2));
+      this.tight = damp(this.tight, smooth(1, 0.6, near), here < 1 ? 8 : 2, dt);
+      const calm = smooth(0.6, 1.1, idle);
+      want = lag * ((idle > 1.4 && speed > 3 ? TURN.calm : 0) + TURN.tight * this.tight) * calm;
+      // Volná strana: nejmenší úhel, který znatelně pomůže; přednost má strana, kam postava jede, a ta minulá.
+      let best = here, dodge = 0;
+      if (here < 0.97) for (const a of SIDES) for (const s of [-1, 1]) {
+        const gain = open(a * s) - a * 0.35 + (s * lag > 0.05 ? 0.12 : 0) + (s * this.dodge > 0 ? 0.08 : 0);
+        if (gain > best + 0.12) { best = gain; dodge = a * s; }
+      }
+      this.dodge = dodge;
+      if (dodge && dodge * want >= 0) want = Math.sign(dodge) * Math.max(Math.abs(want), Math.abs(dodge) * TURN.dodge * calm);
+    } else { this.tight = damp(this.tight, 0, 3, dt); this.dodge = 0; }
+    // Rozjezd i dojezd otáčení jsou plynulé, myš ho zastaví hned.
+    this.spin = idle < 0.1 ? 0 : damp(this.spin, clamp(want, -TURN.max, TURN.max), TURN.soft, dt);
+    return this.spin * dt;
+  }
 
   /** Posun přes rameno. U zdi se zmenšuje dřív, než by se jí dotkl. */
   shoulder(head, dx, dz, size, dt) {

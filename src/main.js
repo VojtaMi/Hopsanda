@@ -228,12 +228,12 @@ function updateCamera(dt, t) {
   }
   if (camera.view?.enabled) camera.clearViewOffset();
   cam.idle += dt;
-  if (cam.idle > 1.4 && player.speed > 3) {
-    const diff = angleDiff(cam.yaw, player.yaw);
-    if (Math.abs(diff) < 2.4) cam.yaw += diff * (1 - Math.exp(-1.5 * dt));
-  }
   cam.target.x = damp(cam.target.x, player.pos.x, 18, dt); cam.target.z = damp(cam.target.z, player.pos.z, 18, dt); cam.target.y = damp(cam.target.y, player.pos.y, 9, dt);
   if (cam.eyes) {
+    if (cam.idle > 1.4 && player.speed > 3) {
+      const diff = angleDiff(cam.yaw, player.yaw);
+      if (Math.abs(diff) < 2.4) cam.yaw += diff * (1 - Math.exp(-1.5 * dt));
+    }
     player.model.root.visible = false;
     const cp = Math.cos(cam.pitch);
     cam.target.y = damp(cam.target.y, player.pos.y, 14, dt);
@@ -245,11 +245,13 @@ function updateCamera(dt, t) {
     return;
   }
   look.copy(cam.target); look.y += 1.65; head.copy(look);
+  const back = cam.dist + player.speed * 0.07;
+  cam.yaw += boom.follow({ head, yaw: cam.yaw, heading: player.yaw, pitch: cam.pitch, dist: back, speed: player.speed, idle: cam.idle }, dt);
   // Kamera přes rameno, při sprintu se vrací blíž k ose pohybu.
   const shoulder = clamp(camera.aspect - 0.7) * (0.95 - clamp(player.speed / 18) * 0.65);
   const sx = -Math.cos(cam.yaw), sz = Math.sin(cam.yaw), aside = boom.shoulder(head, sx, sz, shoulder, dt);
   look.x += sx * aside; look.z += sz * aside;
-  const d = cam.dist + player.speed * 0.07, cp = Math.cos(cam.pitch);
+  const d = back, cp = Math.cos(cam.pitch);
   want.set(look.x - Math.sin(cam.yaw) * cp * d, look.y + Math.sin(cam.pitch) * d, look.z - Math.cos(cam.yaw) * cp * d);
   want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.45);
   // Úplně zblízka postava zmizí, aby nezakryla výhled.
