@@ -30,10 +30,21 @@ test('Ovce se popásají a nikdy neopustí ohradu, ani když je hráč honí', (
 test('Srnka uteče i s mládětem, pak se zklidní a zase se drží u sebe', () => {
   const fawn = of('srnka').find((a) => a.parent), doe = fawn.parent, pair = [doe, fawn];
   const player = doe.pos.clone().add(new Vector3(10, 0, 0));
-  run(pair, player, 3);
+  run(pair, player, 4);
   assert.ok(doe.pos.distanceTo(player) > 21 && fawn.pos.distanceTo(player) > 18, `${doe.pos.distanceTo(player).toFixed(1)}, ${fawn.pos.distanceTo(player).toFixed(1)}`);
   run(pair, far, 45);
   assert.ok(doe.speed < 2.5 && fawn.pos.distanceTo(doe.pos) < 8);
+});
+
+test('Cval srnky je plynulý, asi dva až tři skoky za vteřinu', () => {
+  const a = of('srnec')[0], player = a.pos.clone();
+  let from = 0, turn = 0, yaw = a.yaw;
+  run([a], player.add(new Vector3(6, 0, 0)), 2.5);
+  from = a.phase; yaw = a.yaw; player.copy(a.pos).x += 8;
+  run([a], player, 1, () => { turn = Math.max(turn, Math.abs(Math.atan2(Math.sin(a.yaw - yaw), Math.cos(a.yaw - yaw))) / 0.03); yaw = a.yaw; });
+  const leaps = (a.phase - from) / (2 * Math.PI);
+  assert.ok(leaps > 1.4 && leaps < 3.2, `${leaps.toFixed(1)} skoku za vteřinu`);
+  assert.ok(turn < 6, `otočka ${turn.toFixed(1)} rad/s`);
 });
 
 test('Veverka vyleze na strom a po odchodu hráče sleze', () => {

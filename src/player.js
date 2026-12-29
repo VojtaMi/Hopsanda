@@ -136,7 +136,7 @@ export class Player {
     // rybníkem se dá brodit, čím hlouběji, tím pomaleji
     const depth = p.y < POND.level ? waterDepth(p.x, p.z) : 0;
     this.wading = Math.min(depth, POND.level - p.y);
-    if (this.grounded && this.wading > 0) top *= Math.max(0.35, 1 - this.wading * 0.65);
+    if (this.grounded && this.wading > 0) top *= Math.max(0.55, 1 - this.wading * 0.42);
     if (this.wading > 0 !== this.wet) { this.wet = this.wading > 0; if (this.wet) this.events.splash?.(v.y < -7, { x: p.x, y: POND.level, z: p.z }); }
     if (this.gliding) top += 3;
     if (wheel && this.grounded && mag === 0) {
