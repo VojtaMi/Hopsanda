@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { rng } from './utils.js';
-import { TOWN, CASTLE, LOOKOUT, START, VIADUCT, heightAt } from './terrain.js';
+import { TOWN, CASTLE, START, VIADUCT, heightAt } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { addSolid } from './solids.js';
 import { Builder } from './builder.js';
+import { createLookout } from './lookout.js';
 import { townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
@@ -124,20 +125,7 @@ export function createBuildings(scene) {
     addSolid({ x: V.x, z: mz, hw: 3.2, hd: L / 2, top: V.y, bottom: V.y - 3 });
   }
 
-  // --- rozhledna ---
-  {
-    const { x, z } = LOOKOUT, y = heightAt(x, z), D = 0x6b4a2f;
-    const px = x - 7;
-    b.at(px, y, z);
-    for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(0.32, 9, 0.32, D, i * 2.2, 3.6, j * 2.2);
-    for (const f of [[3.2, -1.2], [6, 0]]) b.box(5.6, 0.25, 5.6, 0x8a6440, 0, f[0], 0);
-    for (const s of [-1, 1]) b.box(5.4, 0.12, 0.12, D, 0, 7.1, s * 2.7).box(0.12, 0.12, 5.4, D, s * 2.7, 7.1, 0);
-    b.add(cone(4.6, 2.2, 4), 0x5a3a28, 0, 10.4, 0, 0, Math.PI / 4);
-    b.box(2.6, 1.3, 2.6, 0x7d5a3a, 4.6, 0.65, 0);
-    addSolid({ x: px + 4.6, z, hw: 1.3, hd: 1.3, top: y + 1.3 });
-    addSolid({ x: px, z, hw: 2.8, hd: 2.8, top: y + 3.3, bottom: y + 3 });
-    addSolid({ x: px, z, hw: 2.8, hd: 2.8, top: y + 6.1, bottom: y + 5.8 });
-  }
+  createLookout(b);
 
   // --- rozcestník s červenou značkou ---
   const labels = ['Rozhledna', 'Náměstí', 'Hrad'].map((name) => {
