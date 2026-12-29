@@ -272,7 +272,7 @@ export function createBee() {
 
   const st = { air: 0, squash: 0, spin: 0, trail: 0, sway: 0, wave: 0, sus: 0, susSpeed: 0, legs: 0, slope: 0, grounded: true };
   return {
-    root, id: 'vcela',
+    root, head, hips, lean, id: 'vcela',
     update(s, dt) {
       const k = clamp(s.speed / 14);
       st.air = damp(st.air, s.grounded ? 0 : s.bouncing && !s.gliding ? 0.4 : 1, 12, dt);

@@ -31,7 +31,7 @@ export function createCharacter(id) {
   const A = 0.45, B = 0.97;
   const st = { phase: 0, pace: 0, run: 0, air: 0, glide: 0, squash: 0, lag: 0, lagSpeed: 0, bounce: 0, dive: 0, slope: 0, side: 0 };
   return {
-    root, id,
+    root, head, hips, lean, id,
     /** s: speed, grounded, charge, vy, gliding, diving, turn, impact, sprinting, time, slope (dopředu), side (doleva, místní +x) */
     update(s, dt) {
       const k = clamp(s.speed / 14);

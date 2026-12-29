@@ -14,6 +14,7 @@ import { createWindmill } from './windmill.js';
 import { createFields } from './fields.js';
 import { Player } from './player.js';
 import { Boom } from './boom.js';
+import { Eyes } from './eyes.js';
 import { Hud } from './hud.js';
 import { Missions } from './missions.js';
 import { startAudio, suspendAudio, toggleMute, ambience, sfx } from './audio.js';
@@ -115,10 +116,10 @@ const missions = new Missions(scene, hud);
 
 // --- ovládání ---
 const keys = new Set(); let mouseJump = false, playing = false, paused = false;
-const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: 4.35, idle: 9, target: player.pos.clone(), eyes: false }, boom = new Boom();
+const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: 4.35, idle: 9, target: player.pos.clone(), eyes: false }, boom = new Boom(), eyes = new Eyes();
 const head = new THREE.Vector3();
 /** Pohled z očí postavy a zpět za záda. */
-function toggleEyes() { cam.eyes = !cam.eyes; cam.pitch = cam.eyes ? 0 : 0.14; boom.arm.v = 0.3; boom.arm.vel = 0; }
+function toggleEyes() { cam.eyes = !cam.eyes; eyes.id = null; cam.pitch = cam.eyes ? 0 : 0.14; boom.arm.v = 0.3; boom.arm.vel = 0; }
 function choose(id) { player.setCharacter(id); hud.character(id); }
 function lock() { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* bez zámku myši jde kamera ovládat tažením */ } }
 function play() { playing = true; paused = false; document.body.classList.add('playing'); $('#menu').hidden = true; startAudio(); lock(); }
@@ -225,9 +226,10 @@ function updateCamera(dt, t) {
     player.model.root.visible = false;
     const cp = Math.cos(cam.pitch);
     cam.target.y = damp(cam.target.y, player.pos.y, 14, dt);
-    camera.position.set(player.pos.x, cam.target.y + 1.62, player.pos.z);
+    eyes.update(player.model, dt);
+    camera.position.set(player.pos.x + Math.cos(player.yaw) * eyes.side, cam.target.y + eyes.height, player.pos.z - Math.sin(player.yaw) * eyes.side);
     look.set(Math.sin(cam.yaw) * cp, -Math.sin(cam.pitch), Math.cos(cam.yaw) * cp).add(camera.position);
-    camera.lookAt(look);
+    camera.lookAt(look); camera.rotateZ(eyes.roll * Math.cos(cam.yaw - player.yaw));
     camera.fov = damp(camera.fov, 66 + clamp(player.speed / 22) * 8, 4, dt); camera.updateProjectionMatrix();
     return;
   }
@@ -358,4 +360,4 @@ renderer.setAnimationLoop((t) => {
   adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.05));
 });
 $('#loading').remove();
-if (import.meta.env.DEV) window.__game = { fauna, player, cam, boom, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { fauna, player, cam, boom, eyes, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
