@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS } from './terrain.js';
+import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER } from './terrain.js';
 import { MILL } from './pond.js';
 import { CHARACTERS } from './characters.js';
 const $ = (s) => document.querySelector(s);
@@ -36,6 +36,7 @@ export class Hud {
       g.fillStyle = wall; g.fillRect(u - 3, v - 2, 6, 5); g.fillStyle = roof; g.beginPath(); g.moveTo(u - 4.5, v - 1.5); g.lineTo(u, v - 6); g.lineTo(u + 4.5, v - 1.5); g.fill();
     };
     house(MILL.x, MILL.z, '#e6d8bd', '#a04a30'); for (const f of FARMS) house(f.x, f.z, '#c99a68', '#8a3f2c');
+    { const [u, v] = P(SHELTER.x, SHELTER.z); g.fillStyle = '#6b4226'; g.fillRect(u - 0.8, v - 3, 1.6, 6); g.beginPath(); g.moveTo(u - 5, v - 1); g.lineTo(u, v - 6); g.lineTo(u + 5, v - 1); g.fill(); }
     const [rx, ry] = P(RUIN.x, RUIN.z); g.fillStyle = '#ddd2c0'; g.fillRect(rx - 4, ry - 6, 3, 10); g.fillRect(rx - 1, ry - 1, 6, 5); g.fillRect(rx + 3, ry - 3, 2, 3);
     g.fillStyle = '#c98f4e'; const [lx, ly] = P(LOOKOUT.x, LOOKOUT.z); g.beginPath(); g.moveTo(lx, ly - 8); g.lineTo(lx + 6, ly + 5); g.lineTo(lx - 6, ly + 5); g.fill();
     return c;

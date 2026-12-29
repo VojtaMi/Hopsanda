@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { addSolid } from './solids.js';
 import { rng } from './utils.js';
-import { CASTLE, TOWN, heightAt, pathDist } from './terrain.js';
+import { CASTLE, SHELTER, TOWN, heightAt, pathDist } from './terrain.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
 const cone = (r, h, n = 12) => new THREE.ConeGeometry(r, h, n);
@@ -125,14 +125,6 @@ export function gatehouse(b, glow) {
   addSolid({ x: gx, z: gz + 0.3, hw: 3.6, hd: 1.7, top: y + 9, bottom: y + 5.6 });
   for (const s of [-1, 1]) addSolid({ x: gx + s * 3.25, z: gz + 0.3, hw: 0.35, hd: 1.7, top: y + 9, noStand: true });
 
-  // rampa podél východní hradby, po ní se dá vyjet na ochoz
-  const x0 = x + 20.7, z0 = z + 17, z1 = z - 6, l = z0 - z1, h = 7, w = 2.6, pitch = Math.atan2(h, l), top = (v) => y + h * Math.min(1, Math.max(0, 0.5 - v / l));
-  addSolid({ x: x0, z: (z0 + z1) / 2, hw: w / 2, hd: l / 2, top: (lx, lz) => top(lz) });
-  addSolid({ x: x0, z: z1 - 1.5, hw: w / 2, hd: 1.5, top: y + h });
-  b.at(x0, y, (z0 + z1) / 2);
-  for (let i = 0; i < 12; i++) { const t = (i + 0.5) / 12; b.box(w, h * t + 1, l / 12 + 0.02, i % 2 ? S : L, 0, (h * t - 1) / 2 - 0.25, l / 2 - t * l); }
-  b.box(w, 0.14, Math.hypot(l, h), 0x8f8371, 0, h / 2 - 0.07, 0, pitch).box(w, h + 1, 3, S, 0, h / 2 - 0.5, -l / 2 - 1.5);
-
   // studna, kupka sena a vůz
   b.at(x - 9, y, z + 9).add(cyl(1.15, 1.2, 1, 12, 1), L, 0, 0.5, 0).add(cyl(0.9, 0.9, 0.06, 12), 0x22343a, 0, 0.99, 0).box(0.16, 2.4, 0.16, D, -1, 1.7, 0).box(0.16, 2.4, 0.16, D, 1, 1.7, 0).add(cyl(0.1, 0.1, 2, 7), 0x7a5536, 0, 2.3, 0, 0, 0, Math.PI / 2).add(cone(1.9, 1.1, 4), 0x5a4038, 0, 3.4, 0, 0, Math.PI / 4);
   addSolid({ x: x - 9, z: z + 9, r: 1.2, top: y + 1 });
@@ -141,4 +133,117 @@ export function gatehouse(b, glow) {
   b.at(x - 17.5, y, z + 7, 0.5).box(1.7, 0.1, 3, 0x8a6440, 0, 0.95, 0).box(0.08, 0.5, 3, 0x7a5536, -0.85, 1.2, 0).box(0.08, 0.5, 3, 0x7a5536, 0.85, 1.2, 0).box(0.1, 0.1, 2.2, D, -0.4, 0.8, 2.4, 0.2).box(0.1, 0.1, 2.2, D, 0.4, 0.8, 2.4, 0.2);
   for (const s of [-1, 1]) b.add(new THREE.TorusGeometry(0.62, 0.07, 5, 14), D, s, 0.68, -0.3, 0, Math.PI / 2).box(0.06, 1.2, 0.08, D, s, 0.68, -0.3).box(0.06, 0.08, 1.2, D, s, 0.68, -0.3);
   addSolid({ x: x - 17.5, z: z + 7, rot: 0.5, hw: 1, hd: 1.6, top: y + 1.05 });
+}
+
+/** Šířka a výška ochozu. Po hradbách se dá objet celý hrad: rohové věže jsou průchozí, za bránou je dřevěný most. */
+export const WALK = { h: 7, w: 3.2, x: 22.4, z: 23.4 };
+const RAIL = 1.9; // zídky brzdí výš, než jsou vidět, aby z nich kolo nespadlo
+
+export function ramparts(b, glow) {
+  const { x, z } = CASTLE, y = heightAt(x, z), { h, w } = WALK, S = 0xa99a86, L = 0x978874, F = 0x8f8371, W = 0x7a5536, D = 0x5a3d28;
+  const solid = (dx, dz, hw, hd, top, more = {}) => addSolid({ x: x + dx, z: z + dz, hw, hd, top: y + top, ...more });
+  /** Zídka nebo zábradlí mezi dvěma body rovnoběžně s osou. */
+  const fence = (x0, z0, x1, z1, wood, bottom = h - 0.4) => {
+    const l = Math.hypot(x1 - x0, z1 - z0), along = z0 === z1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, n = Math.max(1, Math.round(l / (wood ? 2.2 : 1.9)));
+    const bar = (len, high, thick, c, u, up) => b.box(along ? len : thick, high, along ? thick : len, c, cx + (along ? u : 0), h + up, cz + (along ? 0 : u));
+    b.at(x, y, z);
+    if (wood) {
+      for (const up of [0.5, 0.98]) bar(l, 0.09, 0.09, W, 0, up);
+      for (let i = 0; i <= n; i++) bar(0.13, 1.1, 0.13, D, (i / n - 0.5) * l, 0.52);
+    } else {
+      bar(l, 0.62, 0.45, S, 0, 0.31);
+      for (let i = 0; i < n; i++) bar(l / n * 0.52, 0.68, 0.45, S, ((i + 0.5) / n - 0.5) * l, 0.94);
+    }
+    const t = wood ? 0.1 : 0.2;
+    solid(cx, cz, along ? l / 2 : t, along ? t : l / 2, h + RAIL, { noStand: true, bottom: y + bottom });
+  };
+  const wall = (dx, dz, wx, wz) => {
+    b.at(x + dx, y, z + dz).box(wx, h + 6, wz, S, 0, h / 2 - 3 - 0.06, 0).box(wx + 0.02, 0.12, wz + 0.02, F, 0, h - 0.06, 0);
+    solid(dx, dz, wx / 2, wz / 2, h);
+  };
+  const { x: X, z: Z } = WALK, ox = X + w / 2 - 0.22, oz = Z + w / 2 - 0.22, ix = X - w / 2 + 0.08, iz = Z - w / 2 + 0.08;
+  wall(0, -Z, 2 * X, w); wall(-X, 0, w, 2 * Z); wall(X, 0, w, 2 * Z);
+  wall(-13.5, Z, 13.5, w); wall(15.2, Z, 13.2, w); // jižní hradba má uprostřed bránu
+  fence(-19, -oz, 19, -oz); fence(-ox, -20, -ox, 20); fence(ox, -20, ox, 20); fence(-19.6, oz, -6.8, oz); fence(8.7, oz, 19.6, oz);
+  fence(-ix, -iz, ix, -iz, true); fence(-ix, -iz, -ix, iz, true); fence(ix, -iz, ix, -9, true); fence(ix, -6, ix, iz, true);
+  fence(-ix, iz, -12, iz, true); fence(14, iz, ix, iz, true);
+
+  // most za bránou, pod ním se vjíždí na nádvoří
+  const m0 = Z - w / 2 - w, m1 = Z - w / 2;
+  b.at(x + 1, y, z + (m0 + m1) / 2);
+  for (let i = 0; i < 52; i++) b.box(0.47, 0.1, w, i % 3 ? W : 0x6d4b30, -12.75 + i * 0.5, h - 0.05, 0);
+  for (const s of [-1, 1]) b.box(26, 0.3, 0.22, D, 0, h - 0.25, s * (w / 2 - 0.25));
+  for (const u of [-12.6, -5.4, 5.4, 12.6]) for (const s of [-1, 1]) {
+    b.box(0.3, h, 0.3, D, u, h / 2 - 0.2, s * (w / 2 - 0.25));
+    solid(1 + u, (m0 + m1) / 2 + s * (w / 2 - 0.25), 0.17, 0.17, h - 0.3, { noStand: true });
+  }
+  solid(1, (m0 + m1) / 2, 13, w / 2, h, { bottom: y + h - 0.4 });
+  fence(-12, m0 + 0.08, 14, m0 + 0.08, true); fence(-12, m0, -12, m1, true); fence(14, m0, 14, m1, true); fence(-7.2, m1 + 0.1, 9.2, m1 + 0.1, true);
+  for (const u of [-7.2, 9.2]) fence(u, m1 + 0.1, u, m1 + 1.4, true); // mezera k věži brány
+
+  // --- rohové věže: na ochozu otevřené, výš plné ---
+  for (const [sx, sz, r, top, roof] of [[-1, -1, 4, 13, 7], [1, -1, 4, 13, 7], [1, 1, 3.8, 12, 6], [-1, 1, 3.8, 12, 6]]) {
+    const dx = sx * 23, dz = sz * 24;
+    b.at(x + dx, y, z + dz).add(cyl(r, r * 1.1, h + 6, 14), S, 0, h / 2 - 3 - 0.02, 0).add(cyl(r * 1.02, r * 1.02, 0.16, 14), F, 0, h - 0.08, 0)
+      .add(cyl(r, r, top - 10, 14), S, 0, (top + 10) / 2, 0).add(cyl(r * 1.14, r * 1.14, 0.9, 14), L, 0, top - 0.4, 0).add(cyl(r * 1.05, r * 1.05, 0.35, 14), L, 0, 10.05, 0)
+      .add(cone(r * 1.25, roof, 14), 0x5a4038, 0, top + roof / 2, 0);
+    addSolid({ x: x + dx, z: z + dz, r, top: y + h });
+    addSolid({ x: x + dx, z: z + dz, r: r * 1.08, top: y + top, bottom: y + 9.9 });
+    const out = Math.atan2(sz, sx), R = r - 0.3;
+    for (let i = 0; i < 8; i++) {
+      const rel = i * Math.PI / 4; // 0 míří ven z hradu, průchody jsou dva dovnitř podél zdí
+      if (i === 3 || i === 5) continue;
+      const a = out + rel, px = Math.cos(a) * R, pz = Math.sin(a) * R;
+      b.at(x + dx, y, z + dz).add(cyl(0.3, 0.34, 3, 8), L, px, h + 1.5, pz);
+      addSolid({ x: x + dx + px, z: z + dz + pz, r: 0.32, top: y + 10, bottom: y + h - 0.4, noStand: true });
+    }
+    for (const [rel, half] of [[-103.5, 13.5], [-67.5, 22.5], [-22.5, 22.5], [22.5, 22.5], [67.5, 22.5], [103.5, 13.5]]) { // zídka na vnější straně, ve stupních
+      const a = out + rel * Math.PI / 180, l = 2 * R * Math.tan(half * Math.PI / 180), px = Math.cos(a) * R, pz = Math.sin(a) * R, rot = Math.PI / 2 - a;
+      b.at(x + dx, y, z + dz).box(l, 1.1, 0.4, S, px, h + 0.55, pz, 0, rot, 0);
+      addSolid({ x: x + dx + px, z: z + dz + pz, rot, hw: l / 2, hd: 0.2, top: y + h + RAIL, bottom: y + h - 0.4, noStand: true });
+    }
+    b.at(x + dx, y, z + dz).box(0.05, 0.7, 0.05, 0x33302e, 0, 9.6, 0);
+    glow.at(x + dx, y, z + dz).add(new THREE.SphereGeometry(0.2, 8, 6), 0xffb050, 0, 9.2, 0);
+  }
+
+  // --- rampa podél východní hradby na ochoz ---
+  const rw = 3, x0 = X - w / 2 - rw / 2, z0 = 17, z1 = -6, l = z0 - z1, pitch = Math.atan2(h, l), rise = (v) => h * Math.min(1, Math.max(0, 0.5 - v / l)), mz = (z0 + z1) / 2;
+  addSolid({ x: x + x0, z: z + mz, hw: rw / 2, hd: l / 2, top: (lx, lz) => y + rise(lz) });
+  solid(x0, z1 - 1.5, rw / 2, 1.5, h);
+  b.at(x + x0, y, z + mz);
+  for (let i = 0; i < 12; i++) { const t = (i + 0.5) / 12; b.box(rw, h * t + 1, l / 12 + 0.02, i % 2 ? S : L, 0, (h * t - 1) / 2 - 0.25, l / 2 - t * l); }
+  b.box(rw, 0.14, Math.hypot(l, h), F, 0, h / 2 - 0.07, 0, pitch).box(rw, h + 1, 3, S, 0, h / 2 - 0.5, -l / 2 - 1.5);
+  // zábradlí na straně nádvoří, u paty rampy ještě chybí
+  const e = -rw / 2 + 0.1, a0 = l / 2 - 3, a1 = -l / 2, len = a0 - a1;
+  for (const up of [0.5, 0.98]) b.box(0.09, 0.09, Math.hypot(len, len * h / l), W, e, rise((a0 + a1) / 2) + up, (a0 + a1) / 2, pitch);
+  for (let i = 0; i <= 9; i++) { const v = a0 - (len * i) / 9; b.box(0.13, 1.1, 0.13, D, e, rise(v) + 0.5, v); }
+  addSolid({ x: x + x0 + e, z: z + mz + (a0 + a1) / 2, hw: 0.1, hd: len / 2, top: (lx, lz) => y + rise(lz + (a0 + a1) / 2) + RAIL, noStand: true });
+  fence(x0 + e, z1, x0 + e, z1 - 3, true); fence(x0 + e, z1 - 3, X - w / 2, z1 - 3, true);
+}
+
+/** Altánek: dva silné kmeny, sedlová střecha, stůl a lavice. */
+export function shelter(b) {
+  const { x, z, rot } = SHELTER, y = heightAt(x, z), LOG = 0xa8672e, D = 0x5f3d25, P = 0x7d5432, T = 0x4a3a2c, c = Math.cos(rot), s = Math.sin(rot);
+  const at = (lx, lz) => ({ x: x + lx * c + lz * s, z: z - lx * s + lz * c, rot }), EAVE = 2.65, RIDGE = 3.75, HW = 2.1, HL = 2.3, pitch = Math.atan2(RIDGE - EAVE, HW);
+  b.at(x, y, z, rot);
+  for (const v of [-1.25, 1.25]) {
+    b.add(cyl(0.19, 0.22, RIDGE + 0.4, 10), LOG, 0, (RIDGE - 0.6) / 2, v).add(cyl(0.45, 0.5, 0.3, 10), 0x9a958c, 0, 0, v);
+    b.box(HW * 1.7, 0.18, 0.14, D, 0, EAVE + 0.12, v);
+    for (const u of [-1, 1]) b.box(1.5, 0.13, 0.13, D, u * 0.55, EAVE + 0.42, v, 0, 0, -u * 0.55);
+    addSolid({ ...at(0, v), r: 0.24, top: y + 2.6, noStand: true });
+  }
+  b.box(0.16, 0.2, HL * 2, D, 0, RIDGE - 0.12, 0);
+  for (const u of [-1, 1]) {
+    const l = Math.hypot(HW, RIDGE - EAVE) + 0.15;
+    b.box(l, 0.09, HL * 2 + 0.2, T, u * HW / 2, (RIDGE + EAVE) / 2 + 0.05, 0, 0, 0, -u * pitch);
+    for (let i = 0; i < 4; i++) b.box(0.05, 0.05, HL * 2 + 0.22, 0x4d5c26, u * (0.35 + i * 0.5), RIDGE + 0.09 - (0.35 + i * 0.5) * (RIDGE - EAVE) / HW, 0, 0, 0, -u * pitch); // mech ve spárách
+    b.box(0.14, 0.16, HL * 1.7, D, u * HW * 0.8, EAVE + 0.2, 0);
+    b.box(0.36, 0.07, 2.1, P, u * 0.19, 0.8, 0);
+    for (const o of [-0.13, 0.13]) b.box(0.23, 0.07, 2.3, P, u * 1.02 + o, 0.47, 0);
+    for (const v of [-0.85, 0.85]) b.box(0.18, 0.44, 0.18, D, u * 1.02, 0.22, v).box(0.34, 0.14, 0.34, 0x9a958c, u * 1.02, 0.02, v);
+    addSolid({ ...at(u * 1.02, 0), hw: 0.26, hd: 1.15, top: y + 0.5 });
+  }
+  for (const v of [-0.85, 0.85]) b.box(2, 0.14, 0.12, D, 0, 0.36, v).box(0.5, 0.12, 0.12, D, 0, 0.7, v);
+  addSolid({ ...at(0, 0), hw: 0.38, hd: 1.05, top: y + 0.84 });
+  addSolid({ ...at(0, 0), hw: HW, hd: HL + 0.1, top: (lx) => y + RIDGE + 0.1 - Math.abs(lx) * (RIDGE - EAVE) / HW, bottom: y + EAVE });
 }

@@ -8,7 +8,7 @@ import { heightAt, pathPoints } from '../src/terrain.js';
 // Kmen napříč cestou u startu a nízký dlouhý stupeň na jiném místě cesty.
 const path = pathPoints[0];
 const place = (i) => { const a = path[i], b = path[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); return { x: a.x, z: a.z, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l }; };
-const log = place(70), step = place(100), y = heightAt(log.x, log.z), ys = heightAt(step.x, step.z);
+const log = place(68), step = place(99), y = heightAt(log.x, log.z), ys = heightAt(step.x, step.z);
 addSolid({ x: log.x, z: log.z, rot: Math.atan2(log.dx, log.dz) + Math.PI / 2, hw: 0.45, hd: 3, top: (lx) => y + 0.3 + 0.45 * Math.sqrt(Math.max(0, 1 - (lx / 0.45) ** 2)) });
 addSolid({ x: step.x, z: step.z, r: 6, top: ys + 0.45 });
 

@@ -3,7 +3,7 @@ import { rng } from './utils.js';
 import { TOWN, CASTLE, LOOKOUT, START, VIADUCT, heightAt, pathDist } from './terrain.js';
 import { addSolid } from './solids.js';
 import { Builder } from './builder.js';
-import { TOWN_HALL, townHall, square, gatehouse } from './landmarks.js';
+import { TOWN_HALL, townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
 const cone = (r, h, n = 12) => new THREE.ConeGeometry(r, h, n);
@@ -113,12 +113,12 @@ export function createBuildings(scene) {
       addSolid({ x: x + dx, z: z + dz, r: r * 1.08, top: y + h });
     };
     // brána na jihovýchodní straně, kam vede cesta
-    part(-13, 24, 18, 7, 2); part(14, 24, 16, 7, 2); part(0, -24, 44, 7, 2); part(-23, 0, 2, 7, 46); part(23, 0, 2, 7, 46);
-    tower(-23, -24, 4, 13, 7); tower(23, -24, 4, 13, 7); tower(23, 24, 3.6, 11, 6); tower(-23, 24, 3.6, 11, 6);
-    part(-8, -12, 16, 13, 13); tower(6, -13, 5.2, 27, 12); part(14, -8, 9, 10, 18);
-    gatehouse(b, glow);
+    ramparts(b, glow); gatehouse(b, glow);
+    part(-8, -12, 16, 13, 13); tower(6, -13, 5.2, 27, 12); part(13.5, -8, 8, 10, 18);
     glow.at(x - 8, y, z - 5.4); for (let i = -2; i < 3; i++) for (const h of [4, 8.5]) glow.box(1, 1.7, 0.1, 0xffb050, i * 2.8, h, 0);
   }
+
+  shelter(b);
 
   // --- viadukt ---
   {
