@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { addSolid } from './solids.js';
 import { rng } from './utils.js';
+import { BEZDEZ } from './bezdez.js';
 import { BAND, DOME, PLASTER, SLATE, TRIM, WALK, facade, onion } from './castle.js';
 export { WALK };
 import { CASTLE, SHELTER, TOWN, heightAt, pathDist } from './terrain.js';
@@ -113,7 +114,8 @@ export function gatehouse(b, glow) {
   b.at(gx, y, gz); glow.at(gx, y, gz);
   for (const s of [-1, 1]) {
     const tx = s * 5.6;
-    b.add(cyl(2.3, 2.6, 16, 12), S, tx, 4, 0.6).add(cyl(2.7, 2.5, 1, 12), L, tx, 11.6, 0.6).add(onion(2.4), DOME, tx, 12, 0.6);
+    b.add(cyl(2.3, 2.6, 16, 12), S, tx, 4, 0.6).add(cyl(2.7, 2.5, 1, 12), L, tx, 11.6, 0.6);
+    if (BEZDEZ) for (let i = 0; i < 6; i++) b.box(1.2, 1, 0.6, S, tx + Math.sin(i * 1.047) * 2.2, 12.5, 0.6 + Math.cos(i * 1.047) * 2.2, 0, i * 1.047); else b.add(onion(2.4), DOME, tx, 12, 0.6);
     for (const h of [5, 9]) glow.box(0.35, 1.3, 0.2, 0xffb050, tx, h, 2.95);
     b.box(0.06, 2.6, 0.06, D, tx, 17.6, 0.6).box(1.5, 0.8, 0.04, s < 0 ? 0xb8322a : 0xf0e6d2, tx + 0.78, 18.3, 0.6);
     b.box(1.5, 2.4, 0.06, 0xa82c26, tx, 7, 3.02).box(0.5, 0.5, 0.08, 0xe0b04a, tx, 7.5, 3.04);
@@ -121,8 +123,8 @@ export function gatehouse(b, glow) {
   }
   const arch = new THREE.Shape(); arch.moveTo(-3.6, 0); arch.lineTo(-2.9, 0); arch.lineTo(-2.9, 3.2); arch.absarc(0, 3.2, 2.9, Math.PI, 0, true); arch.lineTo(2.9, 0); arch.lineTo(3.6, 0); arch.lineTo(3.6, 9); arch.lineTo(-3.6, 9); arch.closePath();
   b.add(new THREE.ExtrudeGeometry(arch, { depth: 3.4, bevelEnabled: false, curveSegments: 10 }), S, 0, 0, -1.4);
-  for (const s of [-1.1, 1.7]) b.box(7.2, 0.9, 0.5, S, 0, 9.4, s).box(7.3, 0.14, 0.7, BAND, 0, 9.9, s);
-  b.box(7.3, 0.3, 3.9, BAND, 0, 8.7, 0.3);
+  for (const s of [-1.1, 1.7]) b.box(7.2, 0.9, 0.5, S, 0, 9.4, s).box(7.3, 0.14, 0.7, BEZDEZ ? L : BAND, 0, 9.9, s);
+  b.box(7.3, 0.3, 3.9, BEZDEZ ? L : BAND, 0, 8.7, 0.3);
   for (let i = -3; i <= 3; i++) b.box(0.13, 1.7, 0.13, 0x33302e, i * 0.8, 5.35 - Math.abs(i) * 0.12, 1.2).add(cone(0.1, 0.3, 4), 0x33302e, i * 0.8, 4.4 - Math.abs(i) * 0.12, 1.2, Math.PI); // vytažená mříž
   b.box(5.4, 0.13, 0.14, 0x33302e, 0, 5.4, 1.2);
   for (const s of [-1, 1]) glow.add(new THREE.SphereGeometry(0.22, 8, 6), 0xffa040, s * 3.3, 3.3, 2.3);
@@ -154,7 +156,8 @@ export function ramparts(b, glow) {
       for (const up of [0.5, 0.98]) bar(l, 0.09, 0.09, W, 0, up);
       for (let i = 0; i <= n; i++) bar(0.13, 1.1, 0.13, D, (i / n - 0.5) * l, 0.52);
     } else {
-      bar(l, 0.95, 0.45, S, 0, 0.47); bar(l, 0.14, 0.62, BAND, 0, 1);
+      if (BEZDEZ) { bar(l, 0.7, 0.45, S, 0, 0.35); for (let i = 0; i < n; i++) if ((i * 7) % 5) bar(l / n * 0.55, 0.4 + ((i * 5) % 7) * 0.09, 0.45, S, ((i + 0.5) / n - 0.5) * l, 0.85); }
+      else { bar(l, 0.95, 0.45, S, 0, 0.47); bar(l, 0.14, 0.62, BAND, 0, 1); }
     }
     const t = wood ? 0.1 : 0.2;
     solid(cx, cz, along ? l / 2 : t, along ? t : l / 2, h + RAIL, { noStand: true, bottom: y + bottom });
@@ -187,8 +190,9 @@ export function ramparts(b, glow) {
   for (const [sx, sz, r, top, roof] of [[-1, -1, 4, 13, 5.6], [1, -1, 4, 13, 5.6], [1, 1, 3.8, 12, 5.6], [-1, 1, 3.8, 12, 5.6]]) {
     const dx = sx * 23, dz = sz * 24;
     b.at(x + dx, y, z + dz).add(cyl(r, r * 1.1, h + 6, 14), S, 0, h / 2 - 3 - 0.02, 0).add(cyl(r * 1.02, r * 1.02, 0.16, 14), F, 0, h - 0.08, 0)
-      .add(cyl(r, r, top - 10, 14), S, 0, (top + 10) / 2, 0).add(cyl(r * 1.14, r * 1.14, 0.9, 14), L, 0, top - 0.4, 0).add(cyl(r * 1.05, r * 1.05, 0.35, 14), L, 0, 10.05, 0)
-      .add(cone(r * 1.3, roof, 14), SLATE, 0, top + roof / 2, 0);
+      .add(cyl(r, r, top - 10, 14), S, 0, (top + 10) / 2, 0).add(cyl(r * 1.14, r * 1.14, 0.9, 14), L, 0, top - 0.4, 0).add(cyl(r * 1.05, r * 1.05, 0.35, 14), L, 0, 10.05, 0);
+    if (BEZDEZ) for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2, up = 0.7 + ((i * 5) % 7) * 0.13; if (i % 5 !== 3) b.box(1.3, up, 0.7, S, Math.sin(a) * r * 1.02, top + up / 2, Math.cos(a) * r * 1.02, 0, a); }
+    else b.add(cone(r * 1.3, roof, 14), SLATE, 0, top + roof / 2, 0);
     addSolid({ x: x + dx, z: z + dz, r, top: y + h });
     addSolid({ x: x + dx, z: z + dz, r: r * 1.08, top: y + top, bottom: y + 9.9 });
     const out = Math.atan2(sz, sx), R = r - 0.3;

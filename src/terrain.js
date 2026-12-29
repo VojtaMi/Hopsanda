@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
+import { BEZDEZ } from './bezdez.js';
 import { BED, bankDist, bankGrass, bedHeight, bedSize, brookDist, digBrook, inBed, waterwayDist } from './brookbed.js';
 export { BROOK, FLUME, waterwayDist } from './brookbed.js';
 
@@ -321,6 +322,10 @@ export function forestAt(x, z) {
   f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
   f *= smooth(1.25, 1.7, shore(x, z)) * smooth(-3, -9, fieldAt(x, z).inside) * smooth(24, 36, farmDist(x, z));
   f *= smooth(19, 31, Math.hypot(x - RUIN.x, z - RUIN.z)) * smooth(6, 12, Math.hypot(x - SHELTER.x, z - SHELTER.z));
+  if (BEZDEZ) { // zalesněný kopec, zeď po svahu zůstane volná
+    const dx = x - CASTLE.x, dz = z - CASTLE.z, d = Math.hypot(dx, dz);
+    f = Math.max(f, 0.95 * smooth(44, 52, d) * smooth(100, 88, d) * (dx > 0 ? smooth(5, 9, Math.abs(dz)) : 1) * smooth(5, 9, Math.hypot(dx - 80, dz)));
+  }
   f *= 1 - 0.92 * gladeAt(x, z); // les do paseky přechází pozvolna
   f *= smooth(24, 38, Math.hypot(x - WINDMILL.x, z - WINDMILL.z)) * smooth(3, 8, waterwayDist(x, z));
   // průhled z výchozího místa na městečko a hrad

@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { addSolid } from './solids.js';
 import { CASTLE, heightAt } from './terrain.js';
+import { BEZDEZ, BEZDEZ_COLORS, HOUSES, bezdez } from './bezdez.js';
 import { fbm, noise, smooth } from './utils.js';
 
-export const PLASTER = 0xdcc597, TRIM = 0xcdb283, BAND = 0xa84a30, SLATE = 0x566f5f, COPPER = 0x456a5e, STONE = 0xa99a86, DOME = 0x4a3a38;
+export const PLASTER = BEZDEZ ? BEZDEZ_COLORS.wall : 0xdcc597, TRIM = BEZDEZ ? BEZDEZ_COLORS.trim : 0xcdb283, BAND = 0xa84a30, SLATE = 0x566f5f, COPPER = 0x456a5e, STONE = 0xa99a86, DOME = 0x4a3a38;
 /** Hradby: h, w výška a šířka ochozu, x, z vzdálenost jeho osy od středu. */
 export const WALK = { h: 7, w: 3.2, x: 22.4, z: 23.4 };
 const IX = WALK.x - WALK.w / 2, IZ = WALK.z - WALK.w / 2, OX = WALK.x + WALK.w / 2, OZ = WALK.z + WALK.w / 2;
@@ -40,6 +41,7 @@ function pane(b, glow, x, y, z, nx, nz, lit) {
 }
 
 export function palace(b, glow) {
+  if (BEZDEZ) return bezdez(b, glow, CASTLE, heightAt);
   const { x, z } = CASTLE, y = heightAt(x, z);
   let k = 0;
   const lit = () => (k++ * 7) % 5 < 2;
@@ -95,6 +97,7 @@ export function palace(b, glow) {
 
 /** Vnější líc hradeb: sokl, římsa a okna jako na zámku. */
 export function facade(b, glow) {
+  if (BEZDEZ) return;
   const { x, z } = CASTLE, y = heightAt(x, z);
   b.at(x, y, z); glow.at(x, y, z);
   for (const [ax, az, bx, bz, nx, nz] of [[-OX, -19.5, -OX, 19.5, -1, 0], [OX, -19.5, OX, 19.5, 1, 0], [-19, -OZ, 19, -OZ, 0, -1], [-19, OZ, -7.5, OZ, 0, 1], [9.5, OZ, 19, OZ, 0, 1]]) {
@@ -105,13 +108,13 @@ export function facade(b, glow) {
 }
 
 const POWER = 0.5; // síla zašlosti: 0 čerstvá omítka, 1 hodně zašlá
-const color = (h) => new THREE.Color(h), DAMP = color(0x7a6a50), SOOT = color(0x8c7a5e), MOSS = color(0x6b6040), VERDIGRIS = color(0x7fa596), DARK = color(0x2f423b);
-const AGED = [[PLASTER, 2.4, 'wall'], [TRIM, 3, 'wall'], [SLATE, 2.6, 'roof'], [COPPER, 1.4, 'copper']].map(([c, edge, kind]) => ({ base: color(c), edge, kind }));
-const { h } = WALK, MASS = [...WINGS.map((w) => [w.x0, w.x1, w.z0, w.z1, HIGH]), [-OX, OX, -OZ, -IZ, h], [-OX, -IX, -OZ, OZ, h], [IX, OX, -OZ, OZ, h], [-20, -6.8, IZ, OZ, h], [8.7, 20, IZ, OZ, h]];
+const color = (h) => new THREE.Color(h), DAMP = color(0x7a6a50), GRIME = color(0x77766c), SOOT = color(0x8c7a5e), MOSS = color(0x6b6040), VERDIGRIS = color(0x7fa596), DARK = color(0x2f423b);
+const AGED = [[PLASTER, BEZDEZ ? 1.8 : 2.4, 'wall'], [TRIM, 3, 'wall'], [SLATE, 2.6, 'roof'], [COPPER, 1.4, 'copper']].map(([c, edge, kind]) => ({ base: color(c), edge, kind }));
+const { h } = WALK, MASS = [...(BEZDEZ ? HOUSES : WINGS).map((w) => [w.x0, w.x1, w.z0, w.z1, w.h ?? HIGH]), [-OX, OX, -OZ, -IZ, h], [-OX, -IX, -OZ, OZ, h], [IX, OX, -OZ, OZ, h], [-20, -6.8, IZ, OZ, h], [8.7, 20, IZ, OZ, h]];
 
 /** Je trojúhelník pod zemí nebo přilepený k jiné zdi? */
 function buried(p, n, i, y0) {
-  if (Math.max(p[i + 1], p[i + 4], p[i + 7]) < y0 - 1.8) return true;
+  if (Math.max(p[i + 1], p[i + 4], p[i + 7]) < Math.min(y0, heightAt(p[i], p[i + 2])) - 1.8) return true;
   const inside = ([x0, x1, z0, z1, top]) => {
     for (let k = i; k < i + 9; k += 3) {
       const x = p[k] + n[i] * 0.1 - CASTLE.x, y = p[k + 1] + n[i + 1] * 0.1 - y0, z = p[k + 2] + n[i + 2] * 0.1 - CASTLE.z;
@@ -140,6 +143,11 @@ export function finish(b, material) {
       const x = p[i] + 700, y = p[i + 1] - y0, z = p[i + 2] + 700, u = x + z; // u běží podél zdi
       const big = fbm((x + y * 0.6) / 6, (z - y * 0.8) / 6, 3), fine = noise((x + y) / 1.3, (z - y) / 1.3);
       c.copy(aged.base);
+      if (BEZDEZ && aged.kind === 'wall') { // lomové zdivo: světlé vápno, tmavé fleky, kámen od kamene jiný
+        const up = p[i + 1] - Math.min(y0, heightAt(p[i], p[i + 2])), stone = noise(p[from] * 3.1 + p[from + 1] * 1.7 + 900, p[from + 2] * 3.1 - p[from + 1] * 2.3 + 900);
+        c.lerp(GRIME, 0.6 * smooth(0.42, 0.7, big)).lerp(GRIME, 0.5 * smooth(3, 0, up + fine)).multiplyScalar(0.78 + 0.26 * fine + 0.26 * stone);
+        c.toArray(col, i); continue;
+      }
       if (aged.kind === 'wall') {
         c.lerp(SOOT, 0.75 * smooth(0.42, 0.72, big) + 0.16 * fine);
         c.lerp(SOOT, 0.6 * smooth(0.5, 0.85, noise(u * 0.85, y * 0.09 + 9)) * smooth(6, 0, top - y)); // stékance od okapu
