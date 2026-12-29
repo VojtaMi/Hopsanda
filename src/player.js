@@ -146,7 +146,11 @@ export class Player {
     const depth = p.y < POND.level ? waterDepth(p.x, p.z) : 0;
     this.wading = Math.min(depth, POND.level - p.y);
     if (this.grounded && this.wading > 0) top *= Math.max(0.55, 1 - this.wading * 0.42);
-    if (this.wading > 0 !== this.wet) { this.wet = this.wading > 0; if (this.wet) this.events.splash?.(v.y < -7, { x: p.x, y: POND.level, z: p.z }); }
+    if (this.wading > 0 !== this.wet) {
+      this.wet = this.wading > 0;
+      // V mělčině je postava na dně dřív, než se pozná voda, proto platí i rychlost právě skončeného dopadu.
+      if (this.wet) this.events.splash?.(Math.max(0, -v.y, this.sinceLand <= dt ? this.landingSpeed : 0), { x: p.x, y: POND.level, z: p.z });
+    }
     if (this.gliding) top += 3;
     if (wheel && this.grounded && mag === 0) {
       // Volný dojezd bez plynu. Valivý odpor a odpor vzduchu působí proti směru jízdy.

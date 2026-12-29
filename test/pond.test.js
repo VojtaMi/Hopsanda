@@ -42,3 +42,15 @@ test('Po molu se projde suchou nohou', () => {
   for (let t = 0; t < 20 && player.pos.z > 302; t += 0.01) player.update({ x: 0, z: -0.4 }, 0.01);
   assert.ok(player.pos.z <= 302 && !events.length, `z ${player.pos.z.toFixed(1)}, události ${events}`);
 });
+
+for (const id of ['kobylka', 'vcela']) test(`${id}: síla šplouchnutí odpovídá rychlosti pádu`, () => {
+  const fall = (height) => {
+    const events = [], player = new Player(new Scene(), { jump() {}, land() {}, step() {}, splash: (force) => events.push(force) });
+    player.setCharacter(id); player.respawn(POND.x, POND.z);
+    player.pos.y = POND.level + height; player.grounded = false; player.wet = false;
+    for (let t = 0; t < 3 && !events.length; t += 0.01) player.update({ x: 0, z: 0 }, 0.01);
+    return events[0];
+  };
+  const low = fall(0.5), high = fall(8);
+  assert.ok(low > 0 && high > low * 2, `z malé výšky ${low}, z velké ${high}`);
+});

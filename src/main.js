@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { clamp, damp, angleDiff } from './utils.js';
 import { installFog, createSky, SUN_DIR, FOG_DENSITY } from './sky.js';
-import { createTerrain, heightAt, pathPoints, forestAt, TOWN } from './terrain.js';
+import { createTerrain, heightAt, pathPoints, forestAt, waterDepth, POND, TOWN } from './terrain.js';
 import { createVegetation } from './vegetation.js';
 import { createBuildings } from './buildings.js';
 import { createTrails } from './trails.js';
@@ -119,14 +119,15 @@ const player = new Player(scene, {
   jump(perfect, combo, power) { sfx.jump(combo, power); puff(player.pos, perfect ? 14 : 6, perfect ? 3 : 1.6); if (perfect) { sfx.perfect(combo); hud.combo(combo); } },
   land(force, dive) {
     if (force > 3) {
-      if (player.id === 'kobylka') sfx.springLand(force);
+      if (player.pos.y < POND.level && waterDepth(player.pos.x, player.pos.z) > 0) sfx.bedLand(force);
+      else if (player.id === 'kobylka') sfx.springLand(force);
       else sfx.wheelLand(force);
       const cover = scuff(Math.min(42, force * 2.4), clamp(force / 20), { ring: 1.2 + force * 0.14, blades: true });
       puff(player.pos, Math.min(24, force) * (1 - cover * 0.7), 0.6 + force * 0.08);
     }
     if (dive && force > 16) { shake = 0.35; puff(player.pos, 30, 5); for (const b of barricades) if (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < 6) smash(b); }
   },
-  splash(big, at) { puff(at, big ? 34 : 14, big ? 4 : 2); sfx.splash(big); },
+  splash(force, at) { const big = force > 7; puff(at, big ? 34 : 14, big ? 4 : 2); sfx.splash(force); },
   smash(solid) { smash(barricades.find((b) => b.solid === solid)); },
 });
 const missions = new Missions(scene, hud);
