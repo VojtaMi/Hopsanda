@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { BufferGeometry, Scene, Vector3 } from 'three';
 import { CASTLE } from '../src/terrain.js';
 import { WALK, gatehouse, ramparts, square, townHall } from '../src/landmarks.js';
+import { palace } from '../src/castle.js';
 import { CLIMB, createRuin } from '../src/ruin.js';
 import { addSolid, clearance } from '../src/solids.js';
 import { Player } from '../src/player.js';
@@ -11,7 +12,7 @@ import { Boom } from '../src/boom.js';
 import { angleDiff, clamp } from '../src/utils.js';
 
 const b = { at() { return b; }, add(g) { assert.ok(g instanceof BufferGeometry); return b; }, box() { return b; } };
-townHall(b, b); square(b, b); gatehouse(b, b); ramparts(b, b); createRuin(new Scene());
+townHall(b, b); square(b, b); gatehouse(b, b); ramparts(b, b); palace(b, b); createRuin(new Scene());
 
 const at = (x, z) => ({ x: CASTLE.x + x, z: CASTLE.z + z }), { x: X, z: Z } = WALK;
 const walls = [at(12, 16.5), at(16, 18), at(19.3, 18), at(19.3, 14), at(19.3, -7.5), at(X, -7.5), at(X, -16), at(X, -Z), at(16, -Z), at(-16, -Z), at(-X, -Z), at(-X, -16), at(-X, 16), at(-X, Z), at(-16, Z), at(-10.5, Z), at(-9.5, 20.2), at(11.5, 20.2), at(12.5, Z), at(17, Z), at(X, Z), at(X, 16), at(X, -7.5)];

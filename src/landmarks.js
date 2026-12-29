@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { addSolid } from './solids.js';
 import { rng } from './utils.js';
+import { BAND, DOME, PLASTER, SLATE, TRIM, WALK, facade, onion } from './castle.js';
+export { WALK };
 import { CASTLE, SHELTER, TOWN, heightAt, pathDist } from './terrain.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
@@ -106,19 +108,20 @@ export function square(b, glow) {
 
 /** Hradní brána, vybavení nádvoří a rampa na východní hradbu. */
 export function gatehouse(b, glow) {
-  const { x, z } = CASTLE, y = heightAt(x, z), S = 0xa99a86, L = 0x978874, D = 0x5a3d28, gx = x + 1, gz = z + 24;
+  const { x, z } = CASTLE, y = heightAt(x, z), S = PLASTER, L = TRIM, R = 0x978874, D = 0x5a3d28, gx = x + 1, gz = z + 24;
   b.at(gx, y, gz); glow.at(gx, y, gz);
   for (const s of [-1, 1]) {
     const tx = s * 5.6;
-    b.add(cyl(2.3, 2.6, 16, 12), S, tx, 4, 0.6).add(cyl(2.7, 2.5, 1, 12), L, tx, 11.6, 0.6).add(cone(3, 4.6, 12), 0x5a4038, tx, 14.4, 0.6);
+    b.add(cyl(2.3, 2.6, 16, 12), S, tx, 4, 0.6).add(cyl(2.7, 2.5, 1, 12), L, tx, 11.6, 0.6).add(onion(2.4), DOME, tx, 12, 0.6);
     for (const h of [5, 9]) glow.box(0.35, 1.3, 0.2, 0xffb050, tx, h, 2.95);
     b.box(0.06, 2.6, 0.06, D, tx, 17.6, 0.6).box(1.5, 0.8, 0.04, s < 0 ? 0xb8322a : 0xf0e6d2, tx + 0.78, 18.3, 0.6);
     b.box(1.5, 2.4, 0.06, 0xa82c26, tx, 7, 3.02).box(0.5, 0.5, 0.08, 0xe0b04a, tx, 7.5, 3.04);
     addSolid({ x: gx + tx, z: gz + 0.6, r: 2.6, top: y + 12 });
   }
   const arch = new THREE.Shape(); arch.moveTo(-3.6, 0); arch.lineTo(-2.9, 0); arch.lineTo(-2.9, 3.2); arch.absarc(0, 3.2, 2.9, Math.PI, 0, true); arch.lineTo(2.9, 0); arch.lineTo(3.6, 0); arch.lineTo(3.6, 9); arch.lineTo(-3.6, 9); arch.closePath();
-  b.add(new THREE.ExtrudeGeometry(arch, { depth: 3.4, bevelEnabled: false, curveSegments: 10 }), L, 0, 0, -1.4);
-  for (let i = 0; i < 4; i++) for (const s of [-1.1, 1.7]) b.box(1, 0.9, 0.5, S, (i - 1.5) * 1.9, 9.4, s);
+  b.add(new THREE.ExtrudeGeometry(arch, { depth: 3.4, bevelEnabled: false, curveSegments: 10 }), S, 0, 0, -1.4);
+  for (const s of [-1.1, 1.7]) b.box(7.2, 0.9, 0.5, S, 0, 9.4, s).box(7.3, 0.14, 0.7, BAND, 0, 9.9, s);
+  b.box(7.3, 0.3, 3.9, BAND, 0, 8.7, 0.3);
   for (let i = -3; i <= 3; i++) b.box(0.13, 1.7, 0.13, 0x33302e, i * 0.8, 5.35 - Math.abs(i) * 0.12, 1.2).add(cone(0.1, 0.3, 4), 0x33302e, i * 0.8, 4.4 - Math.abs(i) * 0.12, 1.2, Math.PI); // vytažená mříž
   b.box(5.4, 0.13, 0.14, 0x33302e, 0, 5.4, 1.2);
   for (const s of [-1, 1]) glow.add(new THREE.SphereGeometry(0.22, 8, 6), 0xffa040, s * 3.3, 3.3, 2.3);
@@ -126,7 +129,7 @@ export function gatehouse(b, glow) {
   for (const s of [-1, 1]) addSolid({ x: gx + s * 3.25, z: gz + 0.3, hw: 0.35, hd: 1.7, top: y + 9, noStand: true });
 
   // studna, kupka sena a vůz
-  b.at(x - 9, y, z + 9).add(cyl(1.15, 1.2, 1, 12, 1), L, 0, 0.5, 0).add(cyl(0.9, 0.9, 0.06, 12), 0x22343a, 0, 0.99, 0).box(0.16, 2.4, 0.16, D, -1, 1.7, 0).box(0.16, 2.4, 0.16, D, 1, 1.7, 0).add(cyl(0.1, 0.1, 2, 7), 0x7a5536, 0, 2.3, 0, 0, 0, Math.PI / 2).add(cone(1.9, 1.1, 4), 0x5a4038, 0, 3.4, 0, 0, Math.PI / 4);
+  b.at(x - 9, y, z + 9).add(cyl(1.15, 1.2, 1, 12, 1), R, 0, 0.5, 0).add(cyl(0.9, 0.9, 0.06, 12), 0x22343a, 0, 0.99, 0).box(0.16, 2.4, 0.16, D, -1, 1.7, 0).box(0.16, 2.4, 0.16, D, 1, 1.7, 0).add(cyl(0.1, 0.1, 2, 7), 0x7a5536, 0, 2.3, 0, 0, 0, Math.PI / 2).add(cone(1.9, 1.1, 4), 0x5a4038, 0, 3.4, 0, 0, Math.PI / 4);
   addSolid({ x: x - 9, z: z + 9, r: 1.2, top: y + 1 });
   b.at(x - 17, y, z + 17).add(new THREE.SphereGeometry(1.7, 9, 6).scale(1, 0.9, 1), 0xc9a544, 0, 0.5, 0);
   addSolid({ x: x - 17, z: z + 17, r: 1.7, top: (t) => y + 0.5 + 1.5 * Math.sqrt(Math.max(0, 1 - t * t * 0.9)) });
@@ -135,24 +138,22 @@ export function gatehouse(b, glow) {
   addSolid({ x: x - 17.5, z: z + 7, rot: 0.5, hw: 1, hd: 1.6, top: y + 1.05 });
 }
 
-/** Šířka a výška ochozu. Po hradbách se dá objet celý hrad: rohové věže jsou průchozí, za bránou je dřevěný most. */
-export const WALK = { h: 7, w: 3.2, x: 22.4, z: 23.4 };
 const RAIL = 1.9; // zídky brzdí výš, než jsou vidět, aby z nich kolo nespadlo
 
+/** Po hradbách se dá objet celý hrad: rohové věže jsou průchozí, za bránou je dřevěný most. */
 export function ramparts(b, glow) {
-  const { x, z } = CASTLE, y = heightAt(x, z), { h, w } = WALK, S = 0xa99a86, L = 0x978874, F = 0x8f8371, W = 0x7a5536, D = 0x5a3d28;
+  const { x, z } = CASTLE, y = heightAt(x, z), { h, w } = WALK, S = PLASTER, L = TRIM, F = 0x8f8371, W = 0x7a5536, D = 0x5a3d28;
   const solid = (dx, dz, hw, hd, top, more = {}) => addSolid({ x: x + dx, z: z + dz, hw, hd, top: y + top, ...more });
   /** Zídka nebo zábradlí mezi dvěma body rovnoběžně s osou. */
   const fence = (x0, z0, x1, z1, wood, bottom = h - 0.4) => {
-    const l = Math.hypot(x1 - x0, z1 - z0), along = z0 === z1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, n = Math.max(1, Math.round(l / (wood ? 2.2 : 1.9)));
+    const l = Math.hypot(x1 - x0, z1 - z0), along = z0 === z1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, n = Math.max(1, Math.round(l / 2.2));
     const bar = (len, high, thick, c, u, up) => b.box(along ? len : thick, high, along ? thick : len, c, cx + (along ? u : 0), h + up, cz + (along ? 0 : u));
     b.at(x, y, z);
     if (wood) {
       for (const up of [0.5, 0.98]) bar(l, 0.09, 0.09, W, 0, up);
       for (let i = 0; i <= n; i++) bar(0.13, 1.1, 0.13, D, (i / n - 0.5) * l, 0.52);
     } else {
-      bar(l, 0.62, 0.45, S, 0, 0.31);
-      for (let i = 0; i < n; i++) bar(l / n * 0.52, 0.68, 0.45, S, ((i + 0.5) / n - 0.5) * l, 0.94);
+      bar(l, 0.95, 0.45, S, 0, 0.47); bar(l, 0.14, 0.62, BAND, 0, 1);
     }
     const t = wood ? 0.1 : 0.2;
     solid(cx, cz, along ? l / 2 : t, along ? t : l / 2, h + RAIL, { noStand: true, bottom: y + bottom });
@@ -165,7 +166,7 @@ export function ramparts(b, glow) {
   wall(0, -Z, 2 * X, w); wall(-X, 0, w, 2 * Z); wall(X, 0, w, 2 * Z);
   wall(-13.5, Z, 13.5, w); wall(15.2, Z, 13.2, w); // jižní hradba má uprostřed bránu
   fence(-19, -oz, 19, -oz); fence(-ox, -20, -ox, 20); fence(ox, -20, ox, 20); fence(-19.6, oz, -6.8, oz); fence(8.7, oz, 19.6, oz);
-  fence(-ix, -iz, ix, -iz, true); fence(-ix, -iz, -ix, iz, true); fence(ix, -iz, ix, -9, true); fence(ix, -6, ix, iz, true);
+  fence(-ix, 1, -ix, iz, true); fence(ix, -6, ix, iz, true); // na severu a severozápadě sahá k ochozu zámek
   fence(-ix, iz, -12, iz, true); fence(14, iz, ix, iz, true);
 
   // most za bránou, pod ním se vjíždí na nádvoří
@@ -182,11 +183,11 @@ export function ramparts(b, glow) {
   for (const u of [-7.2, 9.2]) fence(u, m1 + 0.1, u, m1 + 1.4, true); // mezera k věži brány
 
   // --- rohové věže: na ochozu otevřené, výš plné ---
-  for (const [sx, sz, r, top, roof] of [[-1, -1, 4, 13, 7], [1, -1, 4, 13, 7], [1, 1, 3.8, 12, 6], [-1, 1, 3.8, 12, 6]]) {
+  for (const [sx, sz, r, top, roof] of [[-1, -1, 4, 13, 5.6], [1, -1, 4, 13, 5.6], [1, 1, 3.8, 12, 5.6], [-1, 1, 3.8, 12, 5.6]]) {
     const dx = sx * 23, dz = sz * 24;
     b.at(x + dx, y, z + dz).add(cyl(r, r * 1.1, h + 6, 14), S, 0, h / 2 - 3 - 0.02, 0).add(cyl(r * 1.02, r * 1.02, 0.16, 14), F, 0, h - 0.08, 0)
       .add(cyl(r, r, top - 10, 14), S, 0, (top + 10) / 2, 0).add(cyl(r * 1.14, r * 1.14, 0.9, 14), L, 0, top - 0.4, 0).add(cyl(r * 1.05, r * 1.05, 0.35, 14), L, 0, 10.05, 0)
-      .add(cone(r * 1.25, roof, 14), 0x5a4038, 0, top + roof / 2, 0);
+      .add(cone(r * 1.3, roof, 14), SLATE, 0, top + roof / 2, 0);
     addSolid({ x: x + dx, z: z + dz, r, top: y + h });
     addSolid({ x: x + dx, z: z + dz, r: r * 1.08, top: y + top, bottom: y + 9.9 });
     const out = Math.atan2(sz, sx), R = r - 0.3;
@@ -218,7 +219,8 @@ export function ramparts(b, glow) {
   for (const up of [0.5, 0.98]) b.box(0.09, 0.09, Math.hypot(len, len * h / l), W, e, rise((a0 + a1) / 2) + up, (a0 + a1) / 2, pitch);
   for (let i = 0; i <= 9; i++) { const v = a0 - (len * i) / 9; b.box(0.13, 1.1, 0.13, D, e, rise(v) + 0.5, v); }
   addSolid({ x: x + x0 + e, z: z + mz + (a0 + a1) / 2, hw: 0.1, hd: len / 2, top: (lx, lz) => y + rise(lz + (a0 + a1) / 2) + RAIL, noStand: true });
-  fence(x0 + e, z1, x0 + e, z1 - 3, true); fence(x0 + e, z1 - 3, X - w / 2, z1 - 3, true);
+  fence(x0 + e, z1, x0 + e, z1 - 3, true);
+  facade(b, glow);
 }
 
 /** Altánek: dva silné kmeny, sedlová střecha, stůl a lavice. */

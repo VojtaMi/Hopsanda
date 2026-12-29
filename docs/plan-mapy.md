@@ -175,6 +175,7 @@ Hotovo:
 - Rybník je nejvýš asi metr hluboký a dá se celý přebrodit, nikam nevrací.
 - Modrá vede po úbočí a na červenou se napojuje pod hradním kopcem, bez náspu.
 - Hradby jdou objet dokola: zídky, průchozí rohové věže, most za bránou.
+- Zámek na hradě ([castle.js](../src/castle.js)) je podle Lemberka. Stojí zády přímo na severní a západní hradbě, aby za ním nevznikaly uličky. Špína je zapečená do barev vrcholů (`POWER`), stín vrhá hrubý tvar.
 - Pásové značky jsou poloviční, na ostrých odbočkách a rozcestnících jsou šipky.
 - Altánek stojí u křižovatky červené a žluté, červená u ní začíná.
 - Městečko má dlážděné ulice a domy podél nich ([town.js](../src/town.js)).

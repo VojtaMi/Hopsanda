@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { BufferGeometry, Scene } from 'three';
 import { CASTLE, CASTLE_ROAD, SHELTER, TOWN, heightAt, pathPoints } from '../src/terrain.js';
 import { WALK, gatehouse, ramparts, shelter, square, townHall } from '../src/landmarks.js';
+import { palace } from '../src/castle.js';
 import { groundAt } from '../src/solids.js';
 import { Player } from '../src/player.js';
 
 // Pro kolize stačí builder, který nic nekreslí.
 const b = { at() { return b; }, add(g) { assert.ok(g instanceof BufferGeometry); return b; }, box() { return b; } };
-townHall(b, b); square(b, b); gatehouse(b, b); ramparts(b, b); shelter(b);
+townHall(b, b); square(b, b); gatehouse(b, b); ramparts(b, b); palace(b, b); shelter(b);
 const y = heightAt(CASTLE.x, CASTLE.z);
 const at = (x, z) => ({ x: CASTLE.x + x, z: CASTLE.z + z });
 /** Od brány po rampě na východní ochoz. */

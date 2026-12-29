@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { rng } from './utils.js';
-import { TOWN, CASTLE, START, VIADUCT, heightAt } from './terrain.js';
+import { TOWN, START, VIADUCT, heightAt } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { addSolid } from './solids.js';
 import { Builder } from './builder.js';
+import { finish, palace } from './castle.js';
 import { createLookout } from './lookout.js';
 import { townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
 
@@ -81,26 +82,9 @@ export function createBuildings(scene) {
     }
   }
 
-  // --- hrad ---
-  {
-    const { x, z } = CASTLE, y = heightAt(x, z), S = 0xa99a86, R = 0x5a4038;
-    const part = (dx, dz, w, h, d) => {
-      b.at(x + dx, y, z + dz).box(w, h + 6, d, S, 0, h / 2 - 3, 0);
-      addSolid({ x: x + dx, z: z + dz, hw: w / 2, hd: d / 2, top: y + h });
-      for (let i = -w / 2 + 0.7; i < w / 2; i += 1.9) for (const s of [-1, 1]) b.box(0.95, 0.9, 0.5, S, i, h + 0.4, s * (d / 2 - 0.25));
-    };
-    const tower = (dx, dz, r, h, roof) => {
-      b.at(x + dx, y, z + dz).add(cyl(r, r * 1.1, h + 6, 14), S, 0, h / 2 - 3, 0).add(cyl(r * 1.14, r * 1.14, 1.4, 14), 0x978874, 0, h - 0.6, 0);
-      if (roof) b.add(cone(r * 1.25, roof, 14), R, 0, h + roof / 2, 0);
-      glow.at(x + dx, y, z + dz);
-      for (let a = 0; a < 6; a++) glow.box(0.7, 1.4, 0.7, 0xffb050, Math.cos(a * 1.05) * (r * 0.92), h - 4, Math.sin(a * 1.05) * (r * 0.92));
-      addSolid({ x: x + dx, z: z + dz, r: r * 1.08, top: y + h });
-    };
-    // brána na jihovýchodní straně, kam vede cesta
-    ramparts(b, glow); gatehouse(b, glow);
-    part(-8, -12, 16, 13, 13); tower(6, -13, 5.2, 27, 12); part(13.5, -8, 8, 10, 18);
-    glow.at(x - 8, y, z - 5.4); for (let i = -2; i < 3; i++) for (const h of [4, 8.5]) glow.box(1, 1.7, 0.1, 0xffb050, i * 2.8, h, 0);
-  }
+  // --- hrad: brána je na jihovýchodní straně, kam vede cesta ---
+  const castle = new Builder();
+  ramparts(castle, glow); gatehouse(castle, glow); palace(castle, glow);
 
   shelter(b);
 
@@ -158,7 +142,8 @@ export function createBuildings(scene) {
   sign(168, 23, Math.PI / 2);
   sign(-103, 57.5, Math.PI / 2);
 
-  scene.add(b.tiles(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 })));
+  const walls = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 });
+  scene.add(b.tiles(walls), finish(castle, walls));
   const gm = glow.tiles(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.3, 1.1) }));
   for (const m of gm.children) m.castShadow = false;
   scene.add(gm);
