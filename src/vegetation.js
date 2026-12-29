@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
 import { BED, bankDist, bedSize, inBed } from './brookbed.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -172,9 +172,9 @@ function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
 // Drobnosti na pevných místech, rozdělené do dílců kvůli ořezu. Do vzdálenosti swap mají plný tvar, dál zjednodušený, který se v rozmezí fade ztratí.
 const PATCH = 50;
 /** items: [druh, matice]. Květiny (sway) se vlní ve větru a svítí shora, houby mají vlastní stínování. */
-export function scatter(scene, models, items, uTime, { swap, fade, sway }) {
+export function scatter(scene, models, items, uTime, { swap, fade, sway, patch = PATCH, side = THREE.DoubleSide }) {
   const material = (from, to0, to1) => {
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side });
     mat.customProgramCacheKey = () => `drobnosti-${sway}`;
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uTime, uRange: { value: new THREE.Vector3(from, to0, to1) } });
@@ -194,7 +194,7 @@ export function scatter(scene, models, items, uTime, { swap, fade, sway }) {
   };
   const mats = [material(0, swap - 0.01, swap), material(swap, ...fade)], group = new THREE.Group(), cells = new Map();
   for (const [kind, matrix] of items) {
-    const key = `${kind}|${Math.floor(matrix.elements[12] / PATCH)}|${Math.floor(matrix.elements[14] / PATCH)}`;
+    const key = `${kind}|${Math.floor(matrix.elements[12] / patch)}|${Math.floor(matrix.elements[14] / patch)}`;
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(matrix);
   }
@@ -433,6 +433,24 @@ function deadWood(groups, free) {
   }
 }
 
+const onScree = (x, z) => screeAt(x, z) > 0.12;
+/** Uvolní suťové pole a na jeho okraj dá pár křivých stromů a smrčků. Až po ostatním, ať se jinde rozmístění nezmění. */
+function screeEdge(groups) {
+  for (const type of Object.keys(groups)) groups[type] = groups[type].filter(({ elements: m }) => !onScree(m[12], m[14]));
+  const rand = rng(1412), e = new THREE.Euler(), taken = [];
+  for (let i = 0; i < 400 && taken.length < 15; i++) {
+    const side = rand() < 0.5 ? -1 : 1, { x, z } = screePoint(lerp(0.05, 1.05, rand()), side * lerp(0.75, 1.3, rand())), s = screeAt(x, z);
+    if (s > 0.6 || (s < 0.02 && rand() < 0.7) || pathDist(x, z) < 7 || taken.some((t) => Math.hypot(t.x - x, t.z - z) < 5)) continue;
+    const leafy = taken.length % 5 < 2, size = leafy ? lerp(0.5, 0.75, rand()) : lerp(0.25, 0.6, rand());
+    taken.push({ x, z });
+    // listnáče se naklánějí po svahu
+    const tilt = leafy ? lerp(0.1, 0.24, rand()) : 0.03;
+    const q = new THREE.Quaternion().setFromEuler(e.set(0.5 * tilt, 0, 0.87 * tilt)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28));
+    groups[leafy ? 'leafy' : 'spruce'].push(new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - 0.2, z), q, new THREE.Vector3(size, size * (leafy ? 0.85 : 1), size)));
+    if (size > 0.4) addSolid({ x, z, r: 0.38 * size, top: heightAt(x, z) + 5 * size, noStand: true, tree: true });
+  }
+}
+
 export function createVegetation(scene, dataTex, uTime) {
   const sway = (mat, k) => {
     mat.onBeforeCompile = (s) => {
@@ -462,7 +480,7 @@ export function createVegetation(scene, dataTex, uTime) {
     if (rand() > f * 0.8 + 0.012 || !free(x, z, 4.5) || gladeAt(x, z) > 0.45) continue;
     const con = coniferAt(x, z) + (rand() - 0.5) * 0.4 > 0.45, s = 0.85 + rand() * 0.8;
     put(con ? 'spruce' : 'leafy', x, z, s, s * (0.9 + rand() * 0.3));
-    addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
+    if (!onScree(x, z)) addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
   }
   for (let i = 0; i < 1500; i++) {
     const x = (rand() - 0.5) * 960, z = (rand() - 0.5) * 960;
@@ -471,7 +489,7 @@ export function createVegetation(scene, dataTex, uTime) {
   const rock = (x, z, s) => {
     const sy = s * (0.6 + rand() * 0.35), h = heightAt(x, z);
     put('rock', x, z, s, sy, s * 0.25);
-    addSolid({ x, z, r: s * 0.95, top: (t) => h - s * 0.25 + sy * 0.93 * Math.sqrt(Math.max(0, 1 - t * t * 0.8)) });
+    if (!onScree(x, z)) addSolid({ x, z, r: s * 0.95, top: (t) => h - s * 0.25 + sy * 0.93 * Math.sqrt(Math.max(0, 1 - t * t * 0.8)) });
   };
   [[-7, 6, 1.7], [-16, -7.5, 2.2], [9, -6.5, 1.5], [-28, 7, 1.3]].forEach(([dx, dz, s]) => rock(START.x + dx, START.z + dz, s));
   for (let i = 0; i < 420; i++) {
@@ -504,6 +522,7 @@ export function createVegetation(scene, dataTex, uTime) {
   const mushroomItems = placeMushrooms(groups);
   const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
   const twigItems = placeTwigs(groups);
+  screeEdge(groups);
   const twigs = scatter(scene, twigModels(), twigItems, uTime, { swap: 24, fade: [45, 70], sway: false });
   // Šišky nese jen část smrků.
   const pick = rng(271), coned = [], plain = [];

@@ -7,6 +7,7 @@ import { createVegetation } from './vegetation.js';
 import { createBuildings } from './buildings.js';
 import { createTrails } from './trails.js';
 import { createRuin } from './ruin.js';
+import { createScree } from './scree.js';
 import { createPond } from './pond.js';
 import { createBrook } from './brook.js';
 import { createAnimals } from './animals.js';
@@ -67,6 +68,7 @@ const veg = createVegetation(scene, dataTex, uTime);
 const barricades = createBuildings(scene);
 createTrails(scene, veg);
 createRuin(scene);
+const scree = createScree(scene, uTime);
 const pond = createPond(scene, uTime);
 createBrook(scene, uTime);
 const windmill = createWindmill(scene);
@@ -368,7 +370,7 @@ function step(dt) {
   updateCamera(dt, uTime.value);
   pond.update(dt); windmill.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
-  fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
+  scree.update(camera); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   snap.set(Math.round((player.pos.x + Math.sin(cam.yaw) * 28) / q) * q, player.pos.y, Math.round((player.pos.z + Math.cos(cam.yaw) * 28) / q) * q);
   sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN_DIR, 220);

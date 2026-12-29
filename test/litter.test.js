@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { Litter } from '../src/litter.js';
-import { grassAt, heightAt, litterAt, pathDist } from '../src/terrain.js';
+import { grassAt, heightAt, litterAt, pathDist, screeAt, screePoint } from '../src/terrain.js';
 import { rng } from '../src/utils.js';
 
 function find(ok) { for (let x = -450; x < 450; x += 7) for (let z = -450; z < 450; z += 7) if (ok(x, z)) return { x, y: heightAt(x, z), z }; }
@@ -41,4 +41,15 @@ test('Lístky zůstanou nízko, dopadnou na zem a zmizí', (t) => {
     assert.ok(high > 0.1 && high < 1.6 && time < 5);
     l.update(1 / 60); assert.equal(l.mesh.visible, false);
   }
+});
+test('V suti nelétá listí, ale kamínky', () => {
+  for (const side of [-0.5, 0, 0.5]) {
+    const { x, z } = screePoint(0.5, side), l = make();
+    if (screeAt(x, z) < 0.95) continue;
+    const n = l.kick({ x, y: heightAt(x, z), z }, go, 60), flying = l.bits.filter((b) => b.life > 0);
+    assert.ok(n > 8 && n < 45, `${n}`);
+    assert.ok(flying.every((b) => b.kind.fall === 9.8));
+  }
+  const { x, z } = screePoint(0.5, 0);
+  assert.ok(screeAt(x, z) > 0.95 && litterAt(x, z).leaf < 0.05);
 });

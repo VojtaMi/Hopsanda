@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import { clamp, damp, lerp, angleDiff } from './utils.js';
+import { clamp, damp, lerp, angleDiff, noise } from './utils.js';
 import { groundAt, collide } from './solids.js';
-import { heightAt, grassAt, pathDist, waterDepth, POND, START, HALF } from './terrain.js';
+import { heightAt, grassAt, pathDist, waterDepth, POND, START, HALF, screeAt } from './terrain.js';
 import { CHARACTERS, createCharacter } from './characters.js';
 
 const TAP = 0.15, GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
 
 // Odraz od překážky: svislá rychlost za každý metr výšky a m/s jízdy.
 const KICK = { jednokolka: 0.5, boty: 0.3 }, MAX_KICK = 5;
+// O kolik zpomalí suť. Balvany nad ní ne.
+const SCREE_DRAG = { jednokolka: 0.5, boty: 0.22 };
 const SPRING_DELAY = 0.09, MIN_IMPACT = 12, MAX_BOUNCE_HEIGHT = 1.5;
 
 export class Player {
@@ -25,7 +27,7 @@ export class Player {
   resetMotion() {
     this.vel.set(0, 0, 0);
     this.resetBounce();
-    this.lift = this.stepUp = 0;
+    this.lift = this.stepUp = this.rubble = 0;
     Object.assign(this, { grounded: true, charge: 0, held: false, pressTime: 0, landingSpeed: 0, sinceLand: 9, sinceRelease: 9, airTime: 0, combo: 0, boost: 0, impact: 0, turn: 0, gliding: false, diving: false });
   }
   resetBounce() {
@@ -102,6 +104,12 @@ export class Player {
     return (heightAt(x + dx * 0.6, z + dz * 0.6) - heightAt(x - dx * 0.6, z - dz * 0.6)) / 1.2;
   }
 
+  /** Jak moc stojí v drobné suti (0–1). Na balvanu a ve vzduchu nula. */
+  onScree() {
+    const { x, y, z } = this.pos;
+    return this.grounded && y <= heightAt(x, z) + 0.3 ? screeAt(x, z) : 0;
+  }
+
   /** input: { x, z (směr ve světě, délka 0–1), sprint, jump } */
   update(input, dt) {
     const d = this.def, p = this.pos, v = this.vel, wheel = d.vehicle === 'jednokolka';
@@ -123,6 +131,7 @@ export class Player {
       if (this.id === 'kobylka' && p.y <= heightAt(p.x, p.z) + 0.5) {
         top *= 1 - 0.12 * grassAt(p.x, p.z);
       }
+      top *= 1 - SCREE_DRAG[d.vehicle] * this.onScree();
       if (!wheel && this.held) top *= 1 - this.charge * 0.35;
       const sp = this.speed;
       if (sp > 1) {
@@ -249,7 +258,9 @@ export class Player {
     const r = this.model.root;
     // Schod nahoru model dožene plynule.
     this.stepUp = damp(this.stepUp, 0, 20, dt);
-    r.position.copy(this.pos); r.position.y -= this.stepUp; r.rotation.y = this.yaw;
+    // Po suti model drncá z kamene na kámen, pohyb a kamera zůstanou klidné.
+    this.rubble = damp(this.rubble, this.onScree() * (0.08 + 0.3 * noise(this.pos.x * 1.4, this.pos.z * 1.4)), 16, dt);
+    r.position.copy(this.pos); r.position.y += this.rubble - this.stepUp; r.rotation.y = this.yaw;
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const slope = this.slopeAlong(s, c), side = this.slopeAlong(c, -s);
     const footfall = this.model.update({ slope, side, speed: this.speed, grounded: this.grounded, bouncing: this.bouncing, charge: this.charge, vy: this.vel.y, gliding: this.gliding, diving: this.diving, turn: this.turn, impact: this.impact, time: this.time }, dt);

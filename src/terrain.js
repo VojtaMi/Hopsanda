@@ -22,6 +22,21 @@ export function shore(x, z) {
   const wobble = (noise(x / 13 + 30, z / 13 + 9) - 0.5) * 0.16;
   return Math.min(Math.hypot(dx / POND.rx, dz / POND.rz) + wobble, Math.hypot((dx + 41) / 9, (dz - 14) / 7));
 }
+/** Suťové pole na jihozápadním svahu pod hradem: osa vede od hradu dolů, začíná kousek pod cestou. */
+export const SCREE = { dx: -0.87, dz: 0.493, from: 64, length: 54, top: 11, bottom: 20 };
+/** Bod v poli: t po svahu dolů (0–1), side napříč (−1 až 1 je mezi okraji). */
+export function screePoint(t, side) {
+  const r = SCREE.from + t * SCREE.length, w = side * lerp(SCREE.top, SCREE.bottom, t);
+  return { x: CASTLE.x + SCREE.dx * r - SCREE.dz * w, z: CASTLE.z + SCREE.dz * r + SCREE.dx * w };
+}
+/** Kolik země kryje suť (0–1): okraj je roztřepený a zasahují do něj ostrůvky trávy. */
+export function screeAt(x, z) {
+  const dx = x - CASTLE.x, dz = z - CASTLE.z, r = dx * SCREE.dx + dz * SCREE.dz - SCREE.from, side = dz * SCREE.dx - dx * SCREE.dz;
+  if (r < -6 || r > SCREE.length + 12 || Math.abs(side) > SCREE.bottom + 8) return 0;
+  const inside = Math.min(r, lerp(SCREE.top, SCREE.bottom, r / SCREE.length) - Math.abs(side), (SCREE.length - r) * 0.7);
+  const island = smooth(0.7, 0.82, noise(x / 6 + 11, z / 6 + 47)) * smooth(13, 5, inside);
+  return smooth(-1.5, 3, inside + (noise(x / 5 + 70, z / 5 + 20) - 0.5) * 9) * (1 - island) * smooth(5, 8, pathDist(x, z));
+}
 /** Statky: střed dvora a natočení. */
 export const FARMS = [{ x: -392, z: -288, rot: 0.62 }, { x: -228, z: -250, rot: -0.35 }];
 /** Pole, sady a pastviny: střed, půlrozměry, natočení. */
@@ -279,7 +294,7 @@ function pavedAt(x, z) {
   return Math.max(square, castle, smooth(1.5, -0.2, sampleGrid(SD, x, z)));
 }
 export function grassAt(x, z) {
-  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z));
+  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z)) * (1 - screeAt(x, z));
 }
 export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
@@ -319,7 +334,8 @@ const needleShare = (x, z) => smooth(0.35, 0.55, coniferAt(x, z));
 /** Kolik listí a jehličí leží na zemi (0–1), na vyšlapané cestě a dlažbě nic. Odpovídá barvě povrchu. */
 export function litterAt(x, z) {
   const f = forestAt(x, z) * smooth(1.6, 2.8, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)), n = needleShare(x, z);
-  return { leaf: f * (1 - n), needle: f * n };
+  const s = screeAt(x, z);
+  return { leaf: f * (1 - n) * (1 - s), needle: f * n * (1 - s) };
 }
 export const flowersAt = (x, z) => smooth(0.52, 0.66, fbm(x / 28 + 5, z / 28 + 90, 2)) * (1 - forestAt(x, z) * 0.6) * (1 - gladeAt(x, z) * 0.75);
 
@@ -331,7 +347,7 @@ const meadow = (x, z) => {
 };
 /** Výška trávy pro vykreslení, v lese a na pasece nižší. */
 function turf(x, z, pd, paved, forest, needles) {
-  return smooth(1.6, 3.6, pd) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35) * (1 - gladeAt(x, z) * 0.6 * noise(x / 4 + 7, z / 4));
+  return smooth(1.6, 3.6, pd) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35) * (1 - gladeAt(x, z) * 0.6 * noise(x / 4 + 7, z / 4)) * (1 - screeAt(x, z));
 }
 /** Totéž s břehem potoka, jen uvnitř jemné sítě. */
 export function bankTurf(x, z) {
@@ -386,6 +402,7 @@ export function colorAt(x, z, h, out) {
   out.lerp(new THREE.Color(0.2, 0.14, 0.075), smooth(5, 2.5, Math.hypot(x - SHELTER.x, z - SHELTER.z)) * 0.8); // ušlapáno u altánku
   out.lerp(new THREE.Color(0.095, 0.115, 0.036), gladeAt(x, z) * 0.75); // na pasece mech
   out.lerp(new THREE.Color(0.085, 0.085, 0.032), forestAt(x, z) * 0.8);
+  out.lerp(new THREE.Color(0.105, 0.112, 0.108), screeAt(x, z) * 0.95);
   out.lerp(new THREE.Color(0.075, 0.06, 0.032), smooth(1.06, 0.94, shore(x, z))); // bahno u vody
   out.lerp(new THREE.Color(0.10, 0.12, 0.09), smooth(120, 330, h) * 0.6);
   return out;
@@ -401,8 +418,8 @@ export function createTerrain(scene) {
     pos.setY(k, h);
     colorAt(x, z, h, c).toArray(col, k * 3);
     const paved = pavedAt(x, z);
-    const forest = forestAt(x, z), needles = forest * needleShare(x, z);
-    mask.set([PD[k], paved, needles, forest - needles], k * 4); // cesta, dlažba, jehličí, listí
+    const forest = forestAt(x, z), needles = forest * needleShare(x, z), scree = screeAt(x, z);
+    mask.set([PD[k], paved, needles * (1 - scree), lerp(forest - needles, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
     tex[k * 4] = half(h);
     tex[k * 4 + 1] = half(turf(x, z, PD[k], paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
     tex[k * 4 + 2] = half(flowersAt(x, z));
@@ -439,6 +456,17 @@ export function createTerrain(scene) {
         leaf = mix(leaf, fallen, fd*0.75*(1.0 - smoothstep(0.32, 0.48, length(fract(lp)-0.5))));
         diffuseColor.rgb = mix(diffuseColor.rgb, needle, litter.x*mix(0.5, 0.9, smoothstep(0.25, 0.6, tn(vW.xz*0.33 + 40.0)))); // místy prosvítá mech
         diffuseColor.rgb = mix(diffuseColor.rgb, leaf, litter.y*0.8);
+      }
+      // mezi kameny v suti leží šedá drť
+      float grit = smoothstep(0.1, 0.6, -vMask.w + (nB-0.5)*0.3);
+      if (grit > 0.0) {
+        vec2 gp = vW.xz*6.5, gi = floor(gp); float near1 = 9.0, near2 = 9.0, chipId = 0.0;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { // nejbližší dva kamínky, mezi nimi je spára
+          vec2 gc = gi + vec2(i, j); float id = th(gc), gd = length(gc + 0.15 + 0.7*vec2(id, th(gc + 17.3)) - gp)*(0.8 + 0.5*th(gc + 5.1));
+          if (gd < near1) { near2 = near1; near1 = gd; chipId = id; } else near2 = min(near2, gd);
+        }
+        vec3 chip = mix(vec3(0.045,0.058,0.058), vec3(0.125,0.152,0.148), fract(chipId*7.7))*mix(0.35, 1.0, smoothstep(0.02, 0.22, near2 - near1))*(1.15 - 0.5*near1);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.06,0.075,0.074), chip, fd)*(0.8 + 0.4*nB), grit);
       }
       float path = 1.0 - smoothstep(1.3, 2.7, vMask.x + (nA-0.5)*1.5 + (nB-0.5)*0.7);
       path = max(path, 0.9*(1.0 - smoothstep(0.3, 0.75, abs(vSpur.x) + (nA-0.5)*0.3 + (nB-0.5)*0.3))*(1.0 - smoothstep(0.0, 0.6, vSpur.y))); // úzká pěšina ke studánce

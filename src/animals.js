@@ -5,7 +5,7 @@ import { Builder } from './builder.js';
 import { collide } from './solids.js';
 import { Herd, SquirrelRun, haunts } from './herds.js';
 import { angleDiff, clamp, damp, noise, rng, smooth } from './utils.js';
-import { CASTLE, FARMS, FIELDS, GLADE, HALF, TOWN, fieldAt, heightAt, shore } from './terrain.js';
+import { CASTLE, FARMS, FIELDS, GLADE, HALF, TOWN, fieldAt, heightAt, screeAt, shore } from './terrain.js';
 
 const NEAR = 150; // dál od hráče stojí zvířata, která mají stálé místo
 const ROAMS = new Set(['srnka', 'srnec', 'lan', 'jelen', 'prase']);
@@ -26,7 +26,7 @@ export const SPECIES = {
 /** Smí tam zvíře? Ovce jen do ohrady, ostatní kamkoli mimo vodu, město a okraj mapy. */
 export function allowed(kind, x, z) {
   if (kind === 'ovce') { const { field, inside } = fieldAt(x, z); return field.kind === 'pastvina' && inside > 1.2; }
-  return shore(x, z) > 1.12 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 20 && Math.hypot(x - TOWN.x, z - TOWN.z) > 96 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 42;
+  return shore(x, z) > 1.12 && screeAt(x, z) < 0.2 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 20 && Math.hypot(x - TOWN.x, z - TOWN.z) > 96 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 42;
 }
 
 export class Animal {
