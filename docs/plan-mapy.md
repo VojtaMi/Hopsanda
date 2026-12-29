@@ -169,7 +169,7 @@ Na celý snímek je při 60 FPS 16,7 ms.
 
 Hotovo:
 
-- Kamera se zastaví před zdí, klávesa V přepíná pohled z očí.
+- Kamera se před zdí plynule přiblíží (čeká ji předem) a couvá až po chvilce volna, klávesa V přepíná pohled z očí.
 - Rybník je nejvýš asi metr hluboký a dá se celý přebrodit, nikam nevrací.
 - Modrá vede po úbočí a na červenou se napojuje pod hradním kopcem, bez náspu.
 - Hradby jdou objet dokola: zídky, průchozí rohové věže, most za bránou.

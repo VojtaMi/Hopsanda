@@ -13,7 +13,7 @@ import { createAnimals } from './animals.js';
 import { createWindmill } from './windmill.js';
 import { createFields } from './fields.js';
 import { Player } from './player.js';
-import { clearance } from './solids.js';
+import { Boom } from './boom.js';
 import { Hud } from './hud.js';
 import { Missions } from './missions.js';
 import { startAudio, suspendAudio, toggleMute, ambience, sfx } from './audio.js';
@@ -115,10 +115,10 @@ const missions = new Missions(scene, hud);
 
 // --- ovládání ---
 const keys = new Set(); let mouseJump = false, playing = false, paused = false;
-const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: 4.35, idle: 9, target: player.pos.clone(), free: 9, eyes: false };
+const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: 4.35, idle: 9, target: player.pos.clone(), eyes: false }, boom = new Boom();
 const head = new THREE.Vector3();
 /** Pohled z očí postavy a zpět za záda. */
-function toggleEyes() { cam.eyes = !cam.eyes; cam.pitch = cam.eyes ? 0 : 0.14; cam.free = 0.3; }
+function toggleEyes() { cam.eyes = !cam.eyes; cam.pitch = cam.eyes ? 0 : 0.14; boom.arm.v = 0.3; boom.arm.vel = 0; }
 function choose(id) { player.setCharacter(id); hud.character(id); }
 function lock() { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* bez zámku myši jde kamera ovládat tažením */ } }
 function play() { playing = true; paused = false; document.body.classList.add('playing'); $('#menu').hidden = true; startAudio(); lock(); }
@@ -234,16 +234,14 @@ function updateCamera(dt, t) {
   look.copy(cam.target); look.y += 1.65; head.copy(look);
   // Kamera přes rameno, při sprintu se vrací blíž k ose pohybu.
   const shoulder = clamp(camera.aspect - 0.7) * (0.95 - clamp(player.speed / 18) * 0.65);
-  look.x -= Math.cos(cam.yaw) * shoulder;
-  look.z += Math.sin(cam.yaw) * shoulder;
-  look.lerpVectors(head, look, clearance(head, look));
+  const sx = -Math.cos(cam.yaw), sz = Math.sin(cam.yaw), aside = boom.shoulder(head, sx, sz, shoulder, dt);
+  look.x += sx * aside; look.z += sz * aside;
   const d = cam.dist + player.speed * 0.07, cp = Math.cos(cam.pitch);
   want.set(look.x - Math.sin(cam.yaw) * cp * d, look.y + Math.sin(cam.pitch) * d, look.z - Math.cos(cam.yaw) * cp * d);
   want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.45);
-  // Před zdí se kamera přisune hned, zpátky se vrací plynule. Úplně zblízka postava zmizí, aby nezakryla výhled.
-  const reach = look.distanceTo(want), free = reach * clearance(look, want);
-  cam.free = free < cam.free ? free : damp(cam.free, free, 4, dt);
-  want.lerpVectors(look, want, Math.min(1, cam.free / reach));
+  // Úplně zblízka postava zmizí, aby nezakryla výhled.
+  const reach = look.distanceTo(want);
+  want.lerpVectors(look, want, boom.reach(look, want, dt) / reach);
   player.model.root.visible = want.distanceTo(head) > 0.95;
   shake = Math.max(0, shake - dt);
   camera.position.copy(want).add({ x: (Math.random() - 0.5) * shake * 0.5, y: (Math.random() - 0.5) * shake * 0.5, z: 0 });
@@ -360,4 +358,4 @@ renderer.setAnimationLoop((t) => {
   adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.05));
 });
 $('#loading').remove();
-if (import.meta.env.DEV) window.__game = { fauna, player, cam, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { fauna, player, cam, boom, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
