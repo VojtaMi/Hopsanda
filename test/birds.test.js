@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Matrix4, Scene } from 'three';
 import { BIRDS } from '../src/birdmodels.js';
 import { Buzzard, Ducks, Flock, Heron, Kestrel, STORKS, Skies, createBirds, heronSpots } from '../src/birds.js';
-import { Choir, Woodpecker, forest, hiddenFrom } from '../src/songbirds.js';
+import { Choir, Woodpecker, againstTree, forest, hiddenFrom } from '../src/songbirds.js';
 import { Storks, nestAt } from '../src/stork.js';
 import { CASTLE, POND, SCREE, heightAt, shore, waterDepth } from '../src/terrain.js';
 import { rng } from '../src/utils.js';
@@ -132,10 +132,10 @@ test('Každý zpěv vychází z ptáka, na kterého hráč vidí', () => {
   const choir = new Choir(rng(5), trees, { song(kind, at) {
     const b = choir.birds.find((o) => o.pos === at);
     assert.ok(b && !b.hidden && b.kind === kind && b.mode === 'sedí' && flat(at, player) < 60);
-    assert.ok(!hiddenFrom(player, at, trees, b.tree), 'zakrytý korunou'); heard[kind] = (heard[kind] ?? 0) + 1;
+    assert.ok(!hiddenFrom(player, at, trees, b.tree), 'zakrytý korunou'); assert.ok(againstTree(player, at, b.tree), 'proti obloze'); heard[kind] = (heard[kind] ?? 0) + 1;
   } });
   for (let t = 0; t < 180; t += DT) { choir.update(DT, player, { x: 0, z: 1 }); all += choir.birds.filter((b) => !b.hidden).length * DT / 180; }
-  assert.ok(all > 4.5, `vidět jich je ${all.toFixed(1)}`); assert.ok(heard.kos > 4 && heard.sykora > 4 && heard.penkava > 4, JSON.stringify(heard));
+  assert.ok(all > 2.4, `vidět jich je ${all.toFixed(1)}`); assert.ok(heard.kos > 3 && heard.sykora > 3 && heard.penkava > 3, JSON.stringify(heard));
 });
 
 test('Zpěvák před hráčem uletí na jiný strom', () => {

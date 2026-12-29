@@ -69,9 +69,9 @@ const small = ({ back, belly, head, cheek = head, wing, bar = wing, bill }) => m
 });
 
 export const BIRDS = {
-  kos: () => small({ back: 0x1d1b1c, belly: 0x262324, head: 0x1d1b1c, wing: 0x171516, bill: 0xf09a20 }),
-  sykora: () => small({ back: 0x6f8a4a, belly: 0xf2cf3a, head: 0x15181c, cheek: 0xf6f4ec, wing: 0x55708c, bar: 0xe8ecec, bill: 0x24221f }),
-  penkava: () => small({ back: 0x7c5640, belly: 0xd08a6c, head: 0x6c8296, cheek: 0xc8826a, wing: 0x2d2724, bar: 0xf4f0e6, bill: 0x6e7884 }),
+  kos: () => small({ back: 0x2d2c2d, belly: 0x363435, head: 0x2a292a, wing: 0x272627, bill: 0xc98a34 }),
+  sykora: () => small({ back: 0x6f8a4a, belly: 0xc9b04c, head: 0x33383a, cheek: 0xcfcab8, wing: 0x5b6c74, bar: 0x9ba6a2, bill: 0x24221f }),
+  penkava: () => small({ back: 0x7c5640, belly: 0xa07664, head: 0x6b7a84, cheek: 0xb07c68, wing: 0x453b34, bar: 0xb8b0a0, bill: 0x6e7884 }),
   // y míří od kmene, z nahoru po kmeni
   datel: () => morph((part, fly) => {
     const p = (rest, air) => (fly ? air : rest), K = 0x17171a, W = 0xeeeae0, R = 0xd02a24, y = p(0.07, 0.07);

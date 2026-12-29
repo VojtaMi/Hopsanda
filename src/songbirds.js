@@ -2,28 +2,39 @@
 import * as THREE from 'three';
 import { Bird, PI, apart, flat, toward } from './flight.js';
 import { leafy } from './vegetation.js';
-import { clamp, damp } from './utils.js';
+import { clamp, damp, lerp } from './utils.js';
 
 const NEAR = 12, FAR = 42, LOST = 78, EYES = 1.7;
 /** Stromy jako tvary na dosedání: matice z vegetace, velikost a koule místo koruny. */
 export function forest(veg) {
   const size = new THREE.Vector3();
-  const tree = (m, leaf) => { const s = size.setFromMatrixScale(m).x, h = size.y, [x, y, z] = m.elements.slice(12); return { m, leaf, s, x, y, z, cy: y + (leaf ? 5.7 : 5) * h, cr: (leaf ? 2.7 : 2.1) * s, ch: (leaf ? 2.9 : 4.2) * h }; };
+  const tree = (m, leaf) => { const s = size.setFromMatrixScale(m).x, h = size.y, [x, y, z] = m.elements.slice(12); return { m, leaf, s, x, y, z, top: y + (leaf ? 8 : 9.2) * h, cy: y + (leaf ? 5.7 : 5) * h, cr: (leaf ? 2.7 : 2.1) * s, ch: (leaf ? 2.9 : 4.2) * h }; };
   return [...veg.spruces.map((m) => tree(m, false)), ...veg.leafy.map((m) => tree(m, true))];
 }
 let crown = null;
-/** Vrcholy koruny listnáče, na kterých jde sedět shora. Smrk má jen špičku. */
-function crownTops() {
+/** Vrcholy na bocích koruny listnáče, na kterých jde sedět shora. */
+function crownSides() {
   if (crown) return crown;
   const p = leafy().attributes.position, out = [];
-  for (let k = 0; k < 14; k++) {
-    const a = k * 2.4, tilt = k ? 0.35 + (k % 3) * 0.25 : 0, dx = Math.cos(a) * tilt, dz = Math.sin(a) * tilt;
+  for (let k = 0; k < 24; k++) {
+    const a = k * 2.4, tilt = 0.6 + (k % 3) * 0.3, dx = Math.cos(a) * tilt, dz = Math.sin(a) * tilt;
     let best = 0, top = -1e9;
     for (let i = 0; i < p.count; i++) { const v = p.getX(i) * dx + p.getY(i) + p.getZ(i) * dz; if (v > top) { top = v; best = i; } }
     const v = new THREE.Vector3().fromBufferAttribute(p, best);
     if (!out.some((o) => o.distanceTo(v) < 0.01)) out.push(v);
   }
   return (crown = out);
+}
+/** Konce větví smrku ve středních patrech, kousek od okraje. Rozměry pater jsou ve vegetation.js. */
+const BRANCHES = [1, 2, 3].flatMap((i) => [1, 3, 5, 7, 9].map((k) => {
+  const r = lerp(2.5, 0.55, i / 5), h = lerp(2.9, 1.9, i / 5), a = k / 11 * 2 * PI + i * 0.7, out = 0.88;
+  return new THREE.Vector3(Math.sin(a) * r * 1.08 * out, 2.6 + i * 1.35 + h / 2 - (h + 0.35) * out, Math.cos(a) * r * 1.08 * out);
+}));
+/** Má místo at při pohledu hráče za sebou korunu vlastního stromu? Proti obloze by byl pták moc výrazný. */
+export function againstTree(player, at, t) {
+  const l = flat(player, at), depth = ((t.x - at.x) * (at.x - player.x) + (t.z - at.z) * (at.z - player.z)) / l;
+  const aside = Math.abs((t.x - at.x) * (at.z - player.z) - (t.z - at.z) * (at.x - player.x)) / l; // ne na okraji koruny
+  return depth > 0.35 * t.s && aside < (t.leaf ? 1.5 : 0.9) * t.s && at.y + (at.y - player.y - EYES) / l * depth + 0.6 < t.top;
 }
 /** Zakrývá něco z trees výhled od hráče na bod? own je strom, na kterém bod leží. */
 export function hiddenFrom(player, at, trees, own) {
@@ -35,29 +46,29 @@ export function hiddenFrom(player, at, trees, own) {
   });
 }
 
-const VOICE = { kos: 3, sykora: 2.5, penkava: 2.6 };
+const VOICE = { kos: 2.4, sykora: 2, penkava: 2.1 };
 class Singer extends Bird {
   constructor(rand, kind) { super(rand); Object.assign(this, { kind, size: VOICE[kind], mode: 'pryč', wait: rand(), voice: 0 }); }
-  settle() { Object.assign(this, { mode: 'sedí', stay: 14 + this.rand() * 30, song: 2 + this.rand() * 14, look: 1 }); this.face = this.yaw; }
+  settle() { Object.assign(this, { mode: 'sedí', stay: 25 + this.rand() * 40, song: 2 + this.rand() * 14, look: 1 }); this.face = this.yaw; }
 }
-/** Šest zpěváků kolem hráče. Kdo zůstane daleko vzadu, objeví se na jiném stromě v okolí. */
+/** Tři zpěváci kolem hráče. Kdo zůstane daleko vzadu, objeví se na jiném stromě v okolí. */
 export class Choir {
   constructor(rand, trees, on = {}) {
     Object.assign(this, { rand, trees, on, quiet: 1, near: [], ask: 0 });
-    this.birds = ['kos', 'sykora', 'penkava', 'kos', 'sykora', 'penkava'].map((k) => new Singer(rand, k));
+    this.birds = ['kos', 'sykora', 'penkava'].map((k) => new Singer(rand, k));
   }
   /** Volné místo na stromě, na které hráč od země vidí. */
   perch(player, view, from) {
     const { rand } = this, within = (far) => this.near.filter((t) => { const d = flat(t, player); return d > NEAR && d < far; });
     let near = within(FAR); if (near.length < 4) near = within(60); // na volném prostranství i dál
     let spare = null;
-    for (let i = 0; i < 26 && near.length; i++) {
-      const t = near[Math.floor(rand() * near.length)], tops = crownTops(), v = t.leaf ? tops[Math.floor(rand() * tops.length)] : TIP;
+    for (let i = 0; i < 60 && near.length; i++) {
+      const t = near[Math.floor(rand() * near.length)], seats = t.leaf ? crownSides() : BRANCHES, v = seats[Math.floor(rand() * seats.length)];
       if (this.birds.some((b) => !b.hidden && b.tree === t) || from && flat(t, from) < 6) continue;
       const at = v.clone().applyMatrix4(t.m), ahead = view ? ((at.x - player.x) * view.x + (at.z - player.z) * view.z) / flat(at, player) : 1;
       at.y -= 0.02; at.tree = t;
-      if (hiddenFrom(player, at, this.near, t)) continue;
-      if (ahead > 0.2 || i > 15) return at;
+      if (!againstTree(player, at, t) || hiddenFrom(player, at, this.near, t)) continue;
+      if (ahead > 0.2 || i > 40) return at;
       spare ??= at;
     }
     return spare;
@@ -89,8 +100,6 @@ export class Choir {
     }
   }
 }
-const TIP = new THREE.Vector3(0, 10.27, 0);
-
 const BEAT = 0.055, BEATS = 11; // stejně jako zvuk v audio.js
 /** Datel na kmeni listnáče, na straně obrácené k hráči. */
 export class Woodpecker extends Bird {
