@@ -156,7 +156,17 @@ export class Heron extends Bird {
     const free = this.spots.filter((s) => flat(s, player) > 32 && (!from || flat(s, from) > 25));
     return free.length ? free[Math.floor(this.rand() * free.length)] : null;
   }
-  stand(spot) { this.pos.copy(spot); Object.assign(this, { hidden: false, mode: 'stojí', site: spot, speed: 0, rise: 0, turn: 0, spread: 0, effort: 0, flap: 0, bend: 0, yaw: toward(spot, POND) + (this.rand() - 0.5) * 1.6, look: 4 + this.rand() * 6 }); this.face = this.yaw; }
+  stand(spot) { this.pos.copy(spot); Object.assign(this, { hidden: false, mode: 'stojí', site: spot, speed: 0, rise: 0, turn: 0, spread: 0, effort: 0, flap: 0, bend: 0, yaw: toward(spot, POND) + (this.rand() - 0.5) * 1.6, look: 4 + this.rand() * 6, stay: this.patience() }); this.face = this.yaw; }
+  /** Za jak dlouho přeletí jinam sama od sebe. */
+  patience() { return 35 + this.rand() * 55; }
+  /** Klidný přelet na jiné místo, nikdo ji nevyplašil. */
+  wander(player) {
+    const site = this.spot(player, this.pos);
+    this.stay = this.patience();
+    if (!site) return;
+    Object.assign(this, { mode: 'přelétá', site, air: 0, from: this.pos.y, out: this.yaw });
+    this.on.wings?.(this.pos, true);
+  }
   takeOff(player) {
     const site = ++this.scares < 2 || this.rand() < 0.4 ? this.spot(player, this.pos) : null;
     this.mode = site ? 'přelétá' : 'odlétá'; this.site = site; this.air = 0; this.from = this.pos.y;
@@ -184,6 +194,7 @@ export class Heron extends Bird {
       if ((this.look -= dt) < 0) { this.face = this.yaw + (this.rand() - 0.5) * 1.4; this.look = 6 + this.rand() * 12; }
       this.turn = 0; this.yaw += angleDiff(this.yaw, this.face) * (1 - Math.exp(-1.2 * dt));
       if (d < 15 + Math.min(9, speed * 0.5)) this.takeOff(player);
+      else if ((this.stay -= dt) < 0) this.wander(player);
       return;
     }
     this.air += dt; this.neck = damp(this.neck, 0, 3, dt);
@@ -205,7 +216,7 @@ export class Heron extends Bird {
     this.wings(dt, d < 30 && !flare ? 0.25 : 1, this.air < 2 || flare ? 13 : 9.5, 0.55, 0.05, -0.18);
     if (d < 0.6) {
       this.pos.x = damp(this.pos.x, this.site.x, 5, dt); this.pos.z = damp(this.pos.z, this.site.z, 5, dt);
-      if (this.pos.y - this.site.y < 0.05) { const { yaw } = this, s = this.site; Object.assign(this, { mode: 'stojí', speed: 0, rise: 0, look: 5, face: yaw, out: null }); this.pos.y = s.y; }
+      if (this.pos.y - this.site.y < 0.05) { const { yaw } = this, s = this.site; Object.assign(this, { mode: 'stojí', speed: 0, rise: 0, look: 5, face: yaw, out: null, stay: this.patience() }); this.pos.y = s.y; }
     }
   }
 }

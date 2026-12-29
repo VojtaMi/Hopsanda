@@ -79,6 +79,19 @@ test('Volavka stojí v mělčině, před hráčem přeletí jinam a znovu dosedn
   }
 });
 
+test('Volavka občas přeletí sama od sebe a od rybníka přitom neuteče', () => {
+  const watcher = { x: POND.x, y: POND.level + 3, z: POND.z - 60 };
+  for (let seed = 0; seed < 6; seed++) {
+    let flights = 0, was = ''; const h = new Heron(rng(seed), heronSpots()); h.update(DT, far);
+    for (let t = 0; t < 420; t += DT) {
+      h.update(DT, watcher); assert.ok(h.mode === 'stojí' || h.mode === 'přelétá', h.mode);
+      if (h.mode === 'přelétá' && was === 'stojí') flights++;
+      assert.ok(h.pos.y >= heightAt(h.pos.x, h.pos.z) - 0.1); was = h.mode;
+    }
+    assert.ok(flights >= 3 && flights <= 11, `${flights} přeletů za 7 minut`);
+  }
+});
+
 test('Volavka po dalším vyplašení odletí a později se vrátí', () => {
   let left = 0;
   for (let seed = 0; seed < 12; seed++) {
