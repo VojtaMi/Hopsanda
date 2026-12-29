@@ -71,6 +71,8 @@ export function bezdez(b, glow, { x, z }, heightAt) {
   for (let i = -2; i <= 2; i++) for (const [u, v, nx, nz] of [[-24, i * 7.4, -1, 0], [24, i * 7.4, 1, 0], [i * 7.4, -25, 0, -1]]) slit(u, 3.4, v, nx, nz, 0.45, 1.5);
   for (const u of [-16, -11, 13, 18]) slit(u, 3.4, 25, 0, 1, 0.45, 1.5);
 
+  for (const s of [-1, 1]) for (const h of [4.2, 8.2]) slit(1 + s * 5.6, h, h > 5 ? 26.97 : 27.03, 0, 1, 0.6, 1.5); // věže brány
+
   // --- velká věž ---
   b.at(x + KEEP.x, y, z + KEEP.z).add(cyl(KEEP.r * 0.97, KEEP.r * 1.05, KEEP.h + 3), WALL, 0, KEEP.h / 2 - 1.5, 0); b.add(cyl(KEEP.r * 1.07, KEEP.r * 0.98, 1, 18), TRIM, 0, KEEP.h - 0.5, 0); crown(b, KEEP.r * 1.05, KEEP.h, 12, rng(21), 0.12);
   b.box(0.12, 5, 0.12, 0x5a3d28, 0, KEEP.h + 2.5, 0).box(2.6, 1.3, 0.05, 0xb8322a, 1.35, KEEP.h + 4.2, 0);

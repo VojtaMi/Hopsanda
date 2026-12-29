@@ -117,9 +117,11 @@ export function gatehouse(b, glow) {
     b.add(cyl(2.3, 2.6, 16, 12), S, tx, 4, 0.6).add(cyl(2.7, 2.5, 1, 12), L, tx, 11.6, 0.6);
     if (BEZDEZ && s < 0) { b.at(gx + tx, y, gz + 0.6); crown(b, 2.6, 12, 8, rng(9), 0.25); b.at(gx, y, gz); } // levá věž přišla o střechu
     else if (BEZDEZ) b.add(cone(3.1, 4.4, 12), BEZDEZ_COLORS.roof, tx, 14.3, 0.6); else b.add(onion(2.4), DOME, tx, 12, 0.6);
-    for (const h of [5, 9]) glow.box(0.35, 1.3, 0.2, 0xffb050, tx, h, 2.95);
-    if (!BEZDEZ || s > 0) b.box(0.06, 2.6, 0.06, D, tx, 17.6, 0.6).box(1.5, 0.8, 0.04, s < 0 ? 0xb8322a : 0xf0e6d2, tx + 0.78, 18.3, 0.6);
-    b.box(1.5, 2.4, 0.06, 0xa82c26, tx, 7, 3.02).box(0.5, 0.5, 0.08, 0xe0b04a, tx, 7.5, 3.04);
+    if (!BEZDEZ) { // praporce, vlajky a světla, Bezděz má jen tmavá okna
+      for (const h of [5, 9]) glow.box(0.35, 1.3, 0.2, 0xffb050, tx, h, 2.95);
+      b.box(0.06, 2.6, 0.06, D, tx, 17.6, 0.6).box(1.5, 0.8, 0.04, s < 0 ? 0xb8322a : 0xf0e6d2, tx + 0.78, 18.3, 0.6);
+      b.box(1.5, 2.4, 0.06, 0xa82c26, tx, 7, 3.02).box(0.5, 0.5, 0.08, 0xe0b04a, tx, 7.5, 3.04);
+    }
     addSolid({ x: gx + tx, z: gz + 0.6, r: 2.6, top: y + 12 });
   }
   const arch = new THREE.Shape(); arch.moveTo(-3.6, 0); arch.lineTo(-2.9, 0); arch.lineTo(-2.9, 3.2); arch.absarc(0, 3.2, 2.9, Math.PI, 0, true); arch.lineTo(2.9, 0); arch.lineTo(3.6, 0); arch.lineTo(3.6, 9); arch.lineTo(-3.6, 9); arch.closePath();
@@ -199,26 +201,28 @@ export function ramparts(b, glow) {
 
   // --- rohové věže: na ochozu otevřené, výš plné ---
   for (const [sx, sz, r, top, roof] of [[-1, -1, 4, 13, 5.6], [1, -1, 4, 13, 5.6], [1, 1, 3.8, 12, 5.6], [-1, 1, 3.8, 12, 5.6]]) {
-    const dx = sx * 23, dz = sz * 24;
-    b.at(x + dx, y, z + dz).add(cyl(r, r * 1.1, h + 6, 14), S, 0, h / 2 - 3 - 0.02, 0).add(cyl(r * 1.02, r * 1.02, 0.16, 14), F, 0, h - 0.08, 0)
-      .add(cyl(r, r, top - 10, 14), S, 0, (top + 10) / 2, 0).add(cyl(r * 1.14, r * 1.14, 0.9, 14), L, 0, top - 0.4, 0).add(cyl(r * 1.05, r * 1.05, 0.35, 14), L, 0, 10.05, 0);
-    if (BEZDEZ) crown(b, r * 1.12, top, 10, sx < 0 && sz > 0 ? rng(5) : rng(31 + sx * 3 + sz), sx < 0 && sz > 0 ? 0.42 : 0.24); // nejhůř je na tom jihozápadní věž
-    else b.add(cone(r * 1.3, roof, 14), SLATE, 0, top + roof / 2, 0);
+    const dx = sx * 23, dz = sz * 24, open = BEZDEZ && sx < 0 && sz > 0; // jihozápadní věž přišla o celé patro
+    b.at(x + dx, y, z + dz).add(cyl(r, r * 1.1, h + 6, 14), S, 0, h / 2 - 3 - 0.02, 0).add(cyl(r * 1.02, r * 1.02, 0.16, 14), F, 0, h - 0.08, 0);
+    if (!open) b.add(cyl(r, r, top - 10, 14), S, 0, (top + 10) / 2, 0).add(cyl(r * 1.14, r * 1.14, 0.9, 14), L, 0, top - 0.4, 0).add(cyl(r * 1.05, r * 1.05, 0.35, 14), L, 0, 10.05, 0);
+    if (BEZDEZ && !open) crown(b, r * 1.12, top, 10, rng(31 + sx * 3 + sz), 0.24);
+    else if (!open) b.add(cone(r * 1.3, roof, 14), SLATE, 0, top + roof / 2, 0);
     addSolid({ x: x + dx, z: z + dz, r, top: y + h });
-    addSolid({ x: x + dx, z: z + dz, r: r * 1.08, top: y + top, bottom: y + 9.9 });
+    if (!open) addSolid({ x: x + dx, z: z + dz, r: r * 1.08, top: y + top, bottom: y + 9.9 });
     const out = Math.atan2(sz, sx), R = r - 0.3;
     for (let i = 0; i < 8; i++) {
       const rel = i * Math.PI / 4; // 0 míří ven z hradu, průchody jsou dva dovnitř podél zdí
       if (i === 3 || i === 5) continue;
-      const a = out + rel, px = Math.cos(a) * R, pz = Math.sin(a) * R;
-      b.at(x + dx, y, z + dz).add(cyl(0.3, 0.34, 3, 8), L, px, h + 1.5, pz);
-      addSolid({ x: x + dx + px, z: z + dz + pz, r: 0.32, top: y + 10, bottom: y + h - 0.4, noStand: true });
+      const a = out + rel, px = Math.cos(a) * R, pz = Math.sin(a) * R, tall = open ? 1.3 + ((i * 5) % 8) * 0.2 : 3; // pahýly sloupů
+      b.at(x + dx, y, z + dz).add(cyl(0.3, 0.34, tall, 8), L, px, h + tall / 2, pz);
+      addSolid({ x: x + dx + px, z: z + dz + pz, r: 0.32, top: y + h + tall, bottom: y + h - 0.4, noStand: true });
     }
     for (const [rel, half] of [[-103.5, 13.5], [-67.5, 22.5], [-22.5, 22.5], [22.5, 22.5], [67.5, 22.5], [103.5, 13.5]]) { // zídka na vnější straně, ve stupních
       const a = out + rel * Math.PI / 180, l = 2 * R * Math.tan(half * Math.PI / 180), px = Math.cos(a) * R, pz = Math.sin(a) * R, rot = Math.PI / 2 - a;
       b.at(x + dx, y, z + dz).box(l, 1.1, 0.4, S, px, h + 0.55, pz, 0, rot, 0);
+      if (open && Math.abs(rel) < 70) b.box(l * 0.55, 0.9 - Math.abs(rel) * 0.009, 0.4, S, px, h + 1.3, pz, 0, rot, 0); // zbytky zdi
       addSolid({ x: x + dx + px, z: z + dz + pz, rot, hw: l / 2, hd: 0.2, top: y + h + RAIL, bottom: y + h - 0.4, noStand: true });
     }
+    if (open) continue;
     b.at(x + dx, y, z + dz).box(0.05, 0.7, 0.05, 0x33302e, 0, 9.6, 0);
     glow.at(x + dx, y, z + dz).add(new THREE.SphereGeometry(0.2, 8, 6), 0xffb050, 0, 9.2, 0);
   }
