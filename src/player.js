@@ -146,7 +146,13 @@ export class Player {
     const depth = p.y < POND.level ? waterDepth(p.x, p.z) : 0;
     this.wading = Math.min(depth, POND.level - p.y);
     if (this.grounded && this.wading > 0) top *= Math.max(0.55, 1 - this.wading * 0.42);
-    if (this.wading > 0 !== this.wet) { this.wet = this.wading > 0; if (this.wet) this.events.splash?.(v.y < -7, { x: p.x, y: POND.level, z: p.z }); }
+    if (this.wading > 0 !== this.wet) {
+      this.wet = this.wading > 0;
+      // Síla je rychlost pádu ze vzduchu, při vjetí nebo vběhnutí po břehu nula.
+      // V mělčině je postava na dně dřív, než se pozná voda, proto platí i právě skončený dopad.
+      const landed = this.grounded && this.sinceLand <= dt, fell = (!this.grounded || landed) && this.airTime > 0.15;
+      if (this.wet) this.events.splash?.(fell ? Math.max(0, landed ? this.landingSpeed : -v.y) : 0, { x: p.x, y: POND.level, z: p.z });
+    }
     if (this.gliding) top += 3;
     if (wheel && this.grounded && mag === 0) {
       // Volný dojezd bez plynu. Valivý odpor a odpor vzduchu působí proti směru jízdy.
@@ -181,7 +187,7 @@ export class Player {
         this.bouncing = true;
         this.grounded = false;
         this.airTime = 0;
-        this.events.step?.(0.85);
+        if (!(this.wading > 0)) this.events.step?.(0.85);
       }
     }
 
