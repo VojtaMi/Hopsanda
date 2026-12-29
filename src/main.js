@@ -84,6 +84,10 @@ const birds = createBirds(scene, veg, {
   cry(at) { if (playing) sfx.mew(...heard(at, 260)); },
   wings(at, big) { if (playing) sfx.wings(...heard(at, 60), big); },
   splash(at) { puff(at, 7, 1.1); },
+  song(kind, at) { if (playing) sfx.song(kind, ...heard(at, 75)); },
+  drum(at) { if (playing) sfx.drum(...heard(at, 85)); },
+  clatter(at) { if (playing) sfx.clatter(...heard(at, 110)); },
+  kestrel(at) { if (playing) sfx.kestrel(...heard(at, 120)); },
 });
 
 // --- prach a třísky ---

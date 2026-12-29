@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Scene } from 'three';
 import { BIRDS } from '../src/birdmodels.js';
-import { Buzzard, Ducks, Flock, Heron, Skies, createBirds, heronSpots } from '../src/birds.js';
+import { Buzzard, Ducks, Flock, Heron, Kestrel, STORKS, Skies, createBirds, heronSpots } from '../src/birds.js';
+import { Choir, Woodpecker, forest, hiddenFrom } from '../src/songbirds.js';
+import { Storks, nestAt } from '../src/stork.js';
 import { CASTLE, POND, SCREE, heightAt, shore, waterDepth } from '../src/terrain.js';
 import { rng } from '../src/utils.js';
 
@@ -17,17 +19,17 @@ test('Model v klidu i v letu má stejné vrcholy a konečné souřadnice', () =>
   }
 });
 
-test('Na obloze je naráz jen jedna událost a mezi nimi aspoň minuta klidu', () => {
+test('Na obloze je naráz jen jedna událost a mezi nimi aspoň 20 vteřin klidu', () => {
   for (const seed of [1, 2, 3]) {
     const s = new Skies(rng(seed)), seen = new Set(); let empty = 99, events = 0, busy = 0, was = false;
     for (let t = 0; t < 1800; t += DT) {
       s.update(DT, far, { x: 0, z: 1 });
-      const on = [s.buzzard, s.flock].filter((b) => !b.hidden);
+      const on = [s.buzzard, s.flock, s.storks].filter((b) => !b.hidden);
       assert.ok(on.length < 2);
-      if (on.length) { if (!was) { assert.ok(empty >= 59, `klid jen ${empty.toFixed(0)} s`); events++; } seen.add(on[0]); busy += DT; empty = 0; } else empty += DT;
+      if (on.length) { if (!was) { assert.ok(empty >= 19.9, `klid jen ${empty.toFixed(0)} s`); events++; } seen.add(on[0]); busy += DT; empty = 0; } else empty += DT;
       was = on.length > 0;
     }
-    assert.ok(events >= 5 && seen.size === 2 && busy < 1100, `událostí ${events}, obsazeno ${busy.toFixed(0)} s`);
+    assert.ok(events >= 10 && seen.size === 3 && busy < 1500, `událostí ${events}, obsazeno ${busy.toFixed(0)} s`);
   }
 });
 
@@ -56,11 +58,11 @@ test('U hradu krouží vedle hradeb ve výšce hráče', () => {
   assert.ok(level > 100, `${level}`);
 });
 
-test('Hejnko přeletí hráči před očima a zmizí', () => {
-  for (let seed = 0; seed < 8; seed++) {
-    const f = new Flock(rng(seed)); let near = 1e9, t = 0; f.begin(far, { x: 0, z: 1 });
+test('Hejnko i čápi přeletí hráči před očima a zmizí', () => {
+  for (let seed = 0; seed < 16; seed++) {
+    const f = seed % 2 ? new Flock(rng(seed), STORKS) : new Flock(rng(seed)); let near = 1e9, t = 0; f.begin(far, { x: 0, z: 1 });
     for (; t < 120 && !f.hidden; t += DT) { f.update(DT, far); for (const b of f.birds) if (!b.hidden) { near = Math.min(near, flat(b.pos, far)); assert.ok(b.pos.y - heightAt(b.pos.x, b.pos.z) > 10); } }
-    assert.ok(f.hidden && near < 110 && t < 70, `nejblíž ${near.toFixed(0)} m, ${t.toFixed(0)} s`);
+    assert.ok(f.hidden && near < 110 && t < 85, `nejblíž ${near.toFixed(0)} m, ${t.toFixed(0)} s`);
   }
 });
 
@@ -122,8 +124,67 @@ test('Kachny plují po vodě, hráči uhnou a před útokem popolétnou', () => 
   }
 });
 
-test('Ptáci mají čtyři vykreslení a mimo dohled žádné', () => {
+const ground = (x, z) => ({ x, y: heightAt(x, z), z });
+const grove = (at, n = 24) => forest({ spruces: Array.from({ length: n }, (_, i) => new Matrix4().makeTranslation(at.x + Math.sin(i * 2.4) * (12 + i * 1.7), heightAt(at.x, at.z), at.z + Math.cos(i * 2.4) * (12 + i * 1.7))), leafy: Array.from({ length: n }, (_, i) => new Matrix4().makeRotationY(i).setPosition(at.x + Math.sin(i * 2.4 + 1) * (13 + i * 1.7), heightAt(at.x, at.z), at.z + Math.cos(i * 2.4 + 1) * (13 + i * 1.7))) });
+
+test('Každý zpěv vychází z ptáka, na kterého hráč vidí', () => {
+  const player = ground(0, -150), trees = grove(player), heard = {}; let all = 0;
+  const choir = new Choir(rng(5), trees, { song(kind, at) {
+    const b = choir.birds.find((o) => o.pos === at);
+    assert.ok(b && !b.hidden && b.kind === kind && b.mode === 'sedí' && flat(at, player) < 60);
+    assert.ok(!hiddenFrom(player, at, trees, b.tree), 'zakrytý korunou'); heard[kind] = (heard[kind] ?? 0) + 1;
+  } });
+  for (let t = 0; t < 180; t += DT) { choir.update(DT, player, { x: 0, z: 1 }); all += choir.birds.filter((b) => !b.hidden).length * DT / 180; }
+  assert.ok(all > 4.5, `vidět jich je ${all.toFixed(1)}`); assert.ok(heard.kos > 4 && heard.sykora > 4 && heard.penkava > 4, JSON.stringify(heard));
+});
+
+test('Zpěvák před hráčem uletí na jiný strom', () => {
+  const player = ground(0, -150), choir = new Choir(rng(2), grove(player));
+  for (let t = 0; t < 5; t += DT) choir.update(DT, player, null);
+  const b = choir.birds.find((o) => o.mode === 'sedí'), from = b.pos.clone(), close = { x: from.x + 2, y: from.y - 3, z: from.z };
+  choir.update(DT, close, null); assert.equal(b.mode, 'letí');
+  let t = 0; for (; t < 30 && b.mode === 'letí'; t += DT) choir.update(DT, player, null);
+  assert.ok(b.mode === 'sedí' && b.pos.distanceTo(from) > 5, `${b.mode} po ${t.toFixed(0)} s`);
+});
+
+test('Datel ťuká na kmeni obráceném k hráči a hlavou buší do zvuku', () => {
+  const player = ground(0, -150), trees = grove(player); let drums = 0, hits = 0, before = 0, rising = false;
+  const d = new Woodpecker(rng(3), trees, { drum(at) { drums++; assert.equal(d.mode, 'ťuká'); assert.ok(Math.min(...trees.filter((t) => t.leaf).map((t) => flat(t, at))) < 0.45); } });
+  for (let t = 0; t < 120; t += 1 / 240) {
+    d.update(1 / 240, player, null);
+    if (d.mode === 'ťuká' && d.bang < 0.6) { if (rising && d.neck < before) hits++; rising = d.neck > before; } before = d.neck;
+    if (d.mode === 'ťuká') assert.ok(d.trunk.x * (player.x - d.pos.x) + d.trunk.z * (player.z - d.pos.z) > 0);
+  }
+  assert.ok(drums >= 4 && Math.abs(hits / drums - 11) <= 1, `${drums} ťukání, ${hits} úderů`);
+});
+
+test('Poštolka visí nad volným místem, spustí se k zemi a odletí', () => {
+  let stoops = 0, hung = 0, gone = 0;
+  for (let seed = 0; seed < 8; seed++) {
+    const player = ground(-300, 250), k = new Kestrel(rng(seed)); let was = '';
+    for (let t = 0; t < 260; t += DT) {
+      k.update(DT, player, null); if (k.hidden) { if (was === 'odlétá') gone++; was = k.mode; continue; }
+      const high = k.pos.y - heightAt(k.pos.x, k.pos.z); assert.ok(high >= 0);
+      if (k.mode === 'visí') { hung += DT; assert.ok(high > 9 && flat(k.pos, k.at) < 1.5, `${high}`); }
+      if (k.mode === 'na zemi' && was === 'padá') stoops++; was = k.mode;
+    }
+  }
+  assert.ok(stoops > 5 && hung > 100 && gone > 3, `${stoops} útoků, visí ${hung.toFixed(0)} s, odletěla ${gone}`);
+});
+
+test('Čápi hlídají hnízdo, klapou a chodí po louce', () => {
+  let claps = 0, walked = 0, air = 0; const nest = nestAt(), s = new Storks(rng(6), nest, { clatter() { claps++; } }), player = ground(nest.x + 60, nest.z + 60);
+  const last = s.birds.map((b) => b.pos.clone());
+  for (let t = 0; t < 900; t += DT) {
+    s.update(DT, player);
+    assert.ok(s.birds.some((b) => b.mode === 'v hnízdě'), 'hnízdo je prázdné');
+    s.birds.forEach((b, i) => { assert.ok(b.pos.distanceTo(last[i]) < 0.8); if (b.mode === 'na louce') { walked += flat(b.pos, last[i]); assert.ok(Math.abs(b.pos.y - heightAt(b.pos.x, b.pos.z)) < 0.01); } else if (b.mode !== 'v hnízdě') air += DT; last[i].copy(b.pos); });
+  }
+  assert.ok(claps > 5 && walked > 25 && air > 40, `klapání ${claps}, ušli ${walked.toFixed(0)} m, ve vzduchu ${air.toFixed(0)} s`);
+});
+
+test('Mimo dohled se z ptáků nic nekreslí, jen hnízdo', () => {
   const scene = new Scene(), birds = createBirds(scene, { spruces: [], leafy: [new Matrix4()] }, {}, rng(4));
-  birds.update(DT, { x: 400, y: 40, z: -400 }, null);
-  assert.equal(scene.children.length, 4); assert.ok(scene.children.every((m) => !m.visible));
+  birds.update(DT, { x: 400, y: 40, z: 400 }, null);
+  assert.equal(scene.children.filter((m) => m.isInstancedMesh && m.visible).length, 0);
 });

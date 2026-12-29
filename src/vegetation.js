@@ -50,7 +50,7 @@ function spruce(cones) {
   }
   return shade(b.geometry(), 1, 10, 0.55);
 }
-function leafy() {
+export function leafy() {
   const b = new Builder();
   b.add(new THREE.CylinderGeometry(0.16, 0.36, 4.4, 7), 0x54402c, 0, 1.9, 0);
   b.add(new THREE.CylinderGeometry(0.07, 0.15, 2.6, 5), 0x54402c, 0.7, 4, 0, 0, 0, -0.7);

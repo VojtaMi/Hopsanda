@@ -1,7 +1,7 @@
 // Zvuky počítané za běhu, bez zvukových souborů. Ladění: klidné, tiché, bez ostrých hran.
 let ctx, master, air, room, noiseBuf, loops, muted = false;
 const VOLUME = 2.2;
-const next = { bird: 2.5, cricket: 5, bell: 14, pecker: 18, cuckoo: 25 };
+const next = { cricket: 5, bell: 14, cuckoo: 25 };
 const between = (a, b) => a + Math.random() * (b - a);
 
 export function startAudio(context) {
@@ -61,26 +61,26 @@ function place(level) {
   return f;
 }
 
-const nature = {
-  bird() {
-    const out = place(0.05), kind = Math.floor(Math.random() * 3);
-    if (kind === 0) { // kos: pár flétnových tónů
-      const base = between(1500, 2000), scale = [1, 1.125, 1.25, 1.5, 1.335]; let t = 0;
-      for (let i = 0, n = 3 + Math.floor(Math.random() * 4); i < n; i++) { const f = base * scale[Math.floor(Math.random() * 5)], l = between(0.13, 0.3); tone(f, f * between(0.92, 1.1), l, 1, { delay: t, attack: 0.04, out }); t += l + between(0.02, 0.09); }
-    } else if (kind === 1) { // sýkora: dva střídavé tóny
-      const f = between(3000, 3500);
-      for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) { tone(f, f * 0.98, 0.11, 0.55, { delay: i * 0.3, out }); tone(f * 0.78, f * 0.77, 0.12, 0.5, { delay: i * 0.3 + 0.14, out }); }
-    } else { // pěnkava: klesající trylek
-      const f = between(3300, 3900);
-      for (let i = 0; i < 9; i++) tone(f * (1 - i * 0.045), f * (0.93 - i * 0.045), 0.07, 0.45, { delay: i * 0.095, out });
-    }
+const songs = {
+  kos(out) { // pár flétnových tónů
+    const base = between(1500, 2000), scale = [1, 1.125, 1.25, 1.5, 1.335]; let t = 0;
+    for (let i = 0, n = 3 + Math.floor(Math.random() * 4); i < n; i++) { const f = base * scale[Math.floor(Math.random() * 5)], l = between(0.13, 0.3); tone(f, f * between(0.92, 1.1), l, 1, { delay: t, attack: 0.04, out }); t += l + between(0.02, 0.09); }
   },
+  sykora(out) { // dva střídavé tóny
+    const f = between(3000, 3500);
+    for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) { tone(f, f * 0.98, 0.11, 0.55, { delay: i * 0.3, out }); tone(f * 0.78, f * 0.77, 0.12, 0.5, { delay: i * 0.3 + 0.14, out }); }
+  },
+  penkava(out) { // klesající trylek
+    const f = between(3300, 3900);
+    for (let i = 0; i < 9; i++) tone(f * (1 - i * 0.045), f * (0.93 - i * 0.045), 0.07, 0.45, { delay: i * 0.095, out });
+  },
+};
+const nature = {
   cricket() {
     const out = place(0.013), f = between(3900, 4400);
     for (let c = 0, n = 5 + Math.floor(Math.random() * 6); c < n; c++) for (let i = 0; i < 3; i++) tone(f, f, 0.035, 1, { delay: c * 0.42 + i * 0.045, attack: 0.012, out });
   },
   cuckoo() { const out = place(0.045); for (let i = 0; i < 3; i++) { tone(700, 690, 0.22, 1, { delay: i * 1.25, attack: 0.05, out }); tone(565, 555, 0.34, 0.9, { delay: i * 1.25 + 0.36, attack: 0.06, out }); } },
-  pecker() { const out = place(0.22); for (let i = 0; i < 11; i++) thump(0.8 - i * 0.05, 1100, 0.04, i * 0.055, out); },
   bell(near) { for (let k = 0; k < 3; k++) [[1, 1], [2.0, 0.45], [2.4, 0.3], [3.0, 0.16]].forEach(([m, v]) => tone(262 * m, 261 * m, 3.2 / Math.sqrt(m), 0.05 * v * near, { delay: k * 1.9, attack: 0.015, out: air })); },
 };
 
@@ -95,10 +95,8 @@ export function ambience(s, dt) {
   set(loops.tyre.g, roll * 0.055, 0.12); set(loops.tyre.f, 170 + roll * 190, 0.2);
 
   const due = (k, a, b) => { if ((next[k] -= dt) > 0) return false; next[k] = between(a, b); return true; };
-  if (due('bird', 5, 14) && Math.random() > s.town * 0.6) nature.bird();
   if (due('cricket', 7, 16) && s.forest < 0.5 && s.town < 0.8) nature.cricket();
   if (due('cuckoo', 50, 110) && s.town < 0.5) nature.cuckoo();
-  if (due('pecker', 28, 65) && s.forest > 0.4) nature.pecker();
   if (due('bell', 70, 120) && s.town > 0.05) nature.bell(0.3 + 0.7 * s.town);
 }
 
@@ -111,6 +109,14 @@ function from(pan, level, freq) {
 }
 
 export const sfx = {
+  /** Zpěv konkrétního ptáka na stromě: kos, sykora nebo penkava. */
+  song(kind, pan, near) { if (ctx && near > 0) songs[kind](from(pan, 0.055 * near, 2500 + 5000 * near)); },
+  /** Datel: jedenáct úderů po 55 ms, hlava v songbirds.js buší stejně. */
+  drum(pan, near) { if (!ctx || near <= 0) return; const out = from(pan, 0.26 * near, 6000); for (let i = 0; i < 11; i++) thump(0.8 - i * 0.05, 1100, 0.04, i * 0.055, out); },
+  /** Čáp klape zobákem, zrychluje a slábne. */
+  clatter(pan, near) { if (!ctx || near <= 0) return; const out = from(pan, 0.3 * near, 5000); for (let i = 0, t = 0; i < 30; i++, t += 0.115 - i * 0.0014) { thump(0.5 * Math.sin((i + 3) / 34 * Math.PI), 2300, 0.035, t, out); tone(900, 760, 0.03, 0.05, { delay: t, attack: 0.004, out }); } },
+  /** Poštolka: rychlé „ki-ki-ki“. */
+  kestrel(pan, near) { if (!ctx || near <= 0) return; const out = from(pan, 0.035 * near, 6500), f = between(2700, 3000); for (let i = 0; i < 7; i++) tone(f * 0.88, f, 0.1, 0.8, { delay: i * 0.16, attack: 0.02, out }); },
   /** Volání káněte: táhlé klesající „hiééé“, občas dvakrát. */
   mew(pan, near) {
     if (!ctx || near <= 0) return;
