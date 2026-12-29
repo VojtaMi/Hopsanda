@@ -91,6 +91,22 @@ export const TRAILS = [
   { id: 'zluta', color: 0xf2c414, parts: [added.zluta] },
 ];
 
+// Dlážděné ulice městečka: okruh za domy náměstí, uličky z náměstí, dvě do stran a začátky cest z města.
+const town = (p) => p.map(([x, z]) => [TOWN.x + x, TOWN.z + z]);
+const out = (pts) => pts.filter((p) => Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) > 34 && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < 92);
+export const STREETS = [
+  ...[
+    [town([[56, 0], [56, 42], [42, 56], [-42, 56], [-56, 42], [-56, -42], [-42, -56], [42, -56], [56, -42], [56, 0]]), 2.6],
+    [town([[-20, -30], [-20, -56], [-24, -88]]), 2], [town([[17, 30], [17, 56], [24, 88]]), 2],
+    [town([[42, -56], [64, -74]]), 2], [town([[-56, 34], [-86, 28]]), 2],
+  ].map(([p, half]) => {
+    const pts = [];
+    for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) pts.push({ x: lerp(a[0], b[0], k / n), z: lerp(a[1], b[1], k / n) }); }
+    return { pts: [...pts, { x: p.at(-1)[0], z: p.at(-1)[1] }], half };
+  }),
+  ...[oldPaths[0], oldPaths[1], added.zelena].map((pts) => ({ pts: out(pts), half: 2.6 })),
+];
+
 const flat = (h, x, z, p, target, r0, r1) => lerp(h, target, smooth(r1, r0, Math.hypot(x - p.x, z - p.z)));
 
 for (const f of FARMS) { f.y = 0; f.y = rawHeight(f.x, f.z, true); }
@@ -205,6 +221,16 @@ for (const pts of FOOTPATHS) for (let k = 1; k < pts.length; k++) {
   }
 }
 
+// ulice: vzdálenost od okraje dlažby, pro postavy a trávu platí jako cesta
+const SD = new Float32Array(W * W).fill(99);
+for (const { pts, half } of STREETS) for (const p of pts) {
+  const ci = Math.round((p.x + HALF) / CELL), cj = Math.round((p.z + HALF) / CELL);
+  for (let j = cj - 4; j <= cj + 4; j++) for (let i = ci - 4; i <= ci + 4; i++) {
+    const o = j * W + i, d = Math.hypot(i * CELL - HALF - p.x, j * CELL - HALF - p.z);
+    SD[o] = Math.min(SD[o], d - half); PD[o] = Math.min(PD[o], Math.max(0, d - half + 1.9));
+  }
+}
+
 function sampleGrid(grid, x, z) {
   const gx = clamp((x + HALF) / CELL, 0, N - 0.001), gz = clamp((z + HALF) / CELL, 0, N - 0.001);
   const i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j, o = j * W + i;
@@ -216,9 +242,9 @@ export function heightAt(x, z) {
   return sampleGrid(H, x, z);
 }
 function pavedAt(x, z) {
-  const town = smooth(44, 36, Math.max(Math.abs(x - TOWN.x), Math.abs(z - TOWN.z) + 6));
+  const square = smooth(44, 36, Math.max(Math.abs(x - TOWN.x), Math.abs(z - TOWN.z) + 6));
   const castle = smooth(32, 26, Math.hypot(x - CASTLE.x, z - CASTLE.z));
-  return Math.max(town, castle);
+  return Math.max(square, castle, smooth(1.5, -0.2, sampleGrid(SD, x, z)));
 }
 export function grassAt(x, z) {
   return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z);

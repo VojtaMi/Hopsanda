@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER } from './terrain.js';
+import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, STREETS } from './terrain.js';
+import { TOWN_PLAN } from './town.js';
 import { MILL } from './pond.js';
 import { CHARACTERS } from './characters.js';
 const $ = (s) => document.querySelector(s);
@@ -26,10 +27,13 @@ export class Hud {
     g.lineCap = 'round';
     g.strokeStyle = '#8b7a6a'; g.lineWidth = 3; g.beginPath(); g.moveTo(...P(VIADUCT.x, VIADUCT.z0)); g.lineTo(...P(VIADUCT.x, VIADUCT.z1)); g.stroke();
     for (const pts of pathPoints) { const trail = pts === pathPoints[CASTLE_TRAIL]; g.strokeStyle = trail ? '#c99a5c' : '#e9b765'; g.lineWidth = trail ? 1.1 : 2.2; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
+    g.strokeStyle = '#a9a3a0'; for (const { pts, half } of STREETS) { g.lineWidth = half * 0.8; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
+    g.fillStyle = '#a9a3a0'; g.fillRect(...P(TOWN.x - 36, TOWN.z - 29), 36, 29);
     for (const { color, parts } of TRAILS) for (const pts of parts) for (const [style, width] of [['#f4ecd8', 3.4], [`#${color.toString(16).padStart(6, '0')}`, 1.9]]) {
       g.strokeStyle = style; g.lineWidth = width; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke();
     }
-    g.fillStyle = '#d9785a'; for (let i = 0; i < 60; i++) { const a = i * 2.4, r = 18 + ((i * 7) % 60); g.fillRect(...P(TOWN.x + Math.cos(a) * r, TOWN.z + Math.sin(a) * r), 4, 4); }
+    g.fillStyle = '#d9785a'; g.strokeStyle = '#8a3f2c'; g.lineWidth = 0.4;
+    for (const { x, z, rot, w, d } of TOWN_PLAN.houses) { g.save(); g.translate(...P(x, z)); g.rotate(-rot); g.fillRect(-w / 4, -d / 4, w / 2, d / 2); g.strokeRect(-w / 4, -d / 4, w / 2, d / 2); g.restore(); }
     g.fillStyle = '#ddd2c0'; const [cx, cy] = P(CASTLE.x, CASTLE.z); g.fillRect(cx - 9, cy - 7, 18, 14); g.fillRect(cx - 2, cy - 13, 7, 9);
     const house = (x, z, wall, roof) => {
       const [u, v] = P(x, z);

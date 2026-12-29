@@ -11,9 +11,9 @@ test('Kobylka zpomaluje na krajnici a v trávě, dlažba zachová tempo cesty', 
     return player.speed;
   }
   for (const sprint of [false, true]) {
-    const road = speed(-120, 60, sprint);
-    const edge = speed(-120, 63, sprint);
-    const grass = speed(-120, 70, sprint);
+    const road = speed(-60, 69, sprint);
+    const edge = speed(-60, 72, sprint);
+    const grass = speed(-60, 77, sprint);
     assert.ok(road > edge && edge > grass);
     assert.ok(Math.abs(grass / road - 0.88) < 1e-6);
     assert.equal(speed(-170, 70, sprint), road);

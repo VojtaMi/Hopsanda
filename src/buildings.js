@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { rng } from './utils.js';
-import { TOWN, CASTLE, LOOKOUT, START, VIADUCT, heightAt, pathDist } from './terrain.js';
+import { TOWN, CASTLE, LOOKOUT, START, VIADUCT, heightAt } from './terrain.js';
+import { TOWN_PLAN } from './town.js';
 import { addSolid } from './solids.js';
 import { Builder } from './builder.js';
-import { TOWN_HALL, townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
+import { townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
 const cone = (r, h, n = 12) => new THREE.ConeGeometry(r, h, n);
@@ -50,27 +51,8 @@ export function createBuildings(scene) {
   };
 
   const { x: tx, z: tz } = TOWN;
-  const placed = [];
-  const tryHouse = (x, z, rot, w, d, h) => {
-    if (pathDist(x, z) < Math.max(w, d) / 2 + 3.2) return;
-    if (placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < (p[2] + Math.max(w, d)) / 2 + 0.2)) return;
-    placed.push([x, z, Math.min(w, d)]);
-    house(x, z, rot, w, d, h);
-  };
-  placed.push([tx + 4, tz - 34, 24]); // místo pro kostel
-  placed.push([TOWN_HALL.x, TOWN_HALL.z, 14]);
+  for (const { x, z, rot, w, d, h } of TOWN_PLAN.houses) house(x, z, rot, w, d, h);
   townHall(b, glow); square(b, glow);
-  for (let i = -4; i <= 4; i++) {
-    const h = () => 5.4 + Math.floor(rand() * 2) * 2.7;
-    tryHouse(tx + i * 8.3, tz + 34, Math.PI, 8, 11, h());
-    tryHouse(tx + i * 8.3, tz - 34, 0, 8, 11, h());
-    if (Math.abs(i) < 3) { tryHouse(tx - 41, tz + i * 8.3, Math.PI / 2, 8, 11, h()); tryHouse(tx + 41, tz + i * 8.3, -Math.PI / 2, 8, 11, h()); }
-  }
-  for (let i = 0; i < 240; i++) {
-    const a = rand() * 6.28, r = 50 + rand() * 45, x = tx + Math.cos(a) * r, z = tz + Math.sin(a) * r;
-    if (Math.max(Math.abs(x - tx), Math.abs(z - tz)) < 48) continue;
-    tryHouse(x, z, Math.round(a / 0.4) * 0.4 + Math.PI / 2, 6.5 + rand() * 2, 9 + rand() * 3, 3.2 + Math.floor(rand() * 2) * 2.4);
-  }
 
   // --- kostel ---
   {
@@ -87,9 +69,10 @@ export function createBuildings(scene) {
     addSolid({ x, z: z + 5, hw: 4.7, hd: 4.7, top: y + 26.4 });
     addSolid({ x, z: z - 7, hw: 5.5, hd: 8.5, top: y + 10 });
   }
-  // --- lampy na náměstí ---
+  // --- lampy na náměstí a v ulicích ---
   {
-    for (const [lx, lz] of [[-20, -18], [20, -18], [-20, 16], [20, 16], [-8, 18], [9, 18]]) {
+    const lamps = [[-20, -18], [20, -18], [-20, 16], [20, 16], [-8, 18], [9, 18], ...TOWN_PLAN.lamps.map((p) => [p.x - tx, p.z - tz])];
+    for (const [lx, lz] of lamps) {
       const ly = heightAt(tx + lx, tz + lz);
       b.at(tx + lx, ly, tz + lz).add(cyl(0.07, 0.13, 4, 6), 0x24282a, 0, 2, 0).add(cone(0.42, 0.35, 6), 0x24282a, 0, 4.75, 0);
       glow.at(tx + lx, ly, tz + lz).add(new THREE.SphereGeometry(0.3, 8, 6), 0xffc878, 0, 4.3, 0);
@@ -185,7 +168,7 @@ export function createBuildings(scene) {
   };
   sign(START.x - 6, START.z - 6.7, Math.PI / 2 - 0.22);
   sign(168, 23, Math.PI / 2);
-  sign(-112, 56, Math.PI / 2);
+  sign(-103, 57.5, Math.PI / 2);
 
   scene.add(b.tiles(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 })));
   const gm = glow.tiles(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.3, 1.1) }));
