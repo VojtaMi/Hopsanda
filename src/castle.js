@@ -145,7 +145,7 @@ export function finish(b, material) {
       c.copy(aged.base);
       if (BEZDEZ && aged.kind === 'wall') { // lomové zdivo: světlé vápno, kámen od kamene jiný, dolní zeď špinavější
         const up = p[i + 1] - Math.min(y0, heightAt(p[i], p[i + 2])), stone = noise(p[from] * 3.1 + p[from + 1] * 1.7 + 900, p[from + 2] * 3.1 - p[from + 1] * 2.3 + 900);
-        c.lerp(GRIME, (p[i] > CASTLE.x + 25.5 ? 0.75 : 0.42) * smooth(0.42, 0.7, big)).lerp(GRIME, 0.45 * smooth(3, 0, up + fine)).multiplyScalar(0.78 + 0.26 * fine + 0.26 * stone);
+        c.lerp(GRIME, (p[i] > CASTLE.x + 25.5 ? 0.8 : 0.65) * smooth(0.42, 0.7, big)).lerp(GRIME, 0.45 * smooth(3, 0, up + fine)).multiplyScalar(0.78 + 0.26 * fine + 0.26 * stone);
         c.toArray(col, i); continue;
       }
       if (aged.kind === 'wall') {

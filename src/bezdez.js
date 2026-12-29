@@ -1,11 +1,11 @@
-// Hrad podle Bezdězu: horní hrad je opravený a obydlený, zeď po svahu a dolní věž se rozpadají.
+// Hrad podle Bezdězu: palác, kaple a velká věž jsou opravené, opevnění kolem nich se rozpadá.
 // Zámek podle Lemberka (castle.js) čeká na jiné místo, na kopci se ukáže s adresou ?lemberk.
 import * as THREE from 'three';
 import { addSolid } from './solids.js';
 import { rng } from './utils.js';
 
 export const BEZDEZ = !new URLSearchParams(globalThis.location?.search ?? '').has('lemberk');
-const WALL = 0xcac5b6, TRIM = 0xaaa596, ROOF = 0x4c4d52, SPIRE = 0x5f9a82, HOLE = 0x2b2a2e;
+const WALL = 0xa8a294, TRIM = 0x8d887b, ROOF = 0x4c4d52, SPIRE = 0x5f9a82, HOLE = 0x2b2a2e;
 const cyl = (a, b, h, n = 18) => new THREE.CylinderGeometry(a, b, h, n);
 /** Budovy: půdorys a výška zdi. Všechny stojí zády k hradbě, mezi nimi nejsou uličky. */
 export const HOUSES = [
@@ -20,9 +20,9 @@ export const lowerDist = (dx, dz) => (BEZDEZ ? Math.min(Math.hypot(dx - Math.min
 const KEEP = { x: -2.5, z: -15, r: 5.2, h: 35 };
 
 /** Cimbuří věže. Rozpadlé má zuby různě vysoké a některé chybí. */
-export function crown(b, r, h, n, rand) {
+export function crown(b, r, h, n, rand, gone = 0.3) {
   for (let i = 0; i < n; i++) {
-    if (rand && rand() < 0.3) continue;
+    if (rand && rand() < gone) continue;
     const a = (i / n) * Math.PI * 2, up = rand ? 0.5 + rand() * 1.4 : 1.2;
     b.box((r * Math.PI * 2) / n * 0.58, up, 0.8, WALL, Math.sin(a) * (r - 0.4), h + up / 2, Math.cos(a) * (r - 0.4), 0, a);
   }
@@ -48,7 +48,7 @@ export function bezdez(b, glow, { x, z }, heightAt) {
       for (const e of [-d / 2, d / 2 - 1.1]) b.add(prism([[-w / 2, h - 1], [w / 2, h - 1], [w / 2, h + 0.9], [0.5, h + rise + 1.1], [-0.5, h + rise + 1.1], [-w / 2, h + 0.9]], 1.1), WALL, 0, 0, e);
     } else {
       b.box(w, h + 3, d, WALL, 0, h / 2 - 1.5, 0);
-      for (let i = -w / 2 + 0.8; i < w / 2; i += 1.9) b.box(1.1, 1.2, 0.8, WALL, i, h + 0.6, d / 2 - 0.4);
+      for (let i = -w / 2 + 0.8; i < w / 2; i += 1.9) { const up = 0.4 + rand() * 0.9; if (rand() > 0.2) b.box(1.1, up, 0.8, WALL, i, h + up / 2, d / 2 - 0.4); }
     }
     addSolid({ x: x + cx, z: z + cz, rot, hw: w / 2 + 0.18, hd: d / 2 + 0.18, top: rise ? (lx) => y + h + 0.4 + rise * (1 - Math.min(1, Math.abs(lx) / (w / 2))) : y + h });
   }
@@ -72,7 +72,7 @@ export function bezdez(b, glow, { x, z }, heightAt) {
   for (const u of [-16, -11, 13, 18]) slit(u, 3.4, 25, 0, 1, 0.45, 1.5);
 
   // --- velká věž ---
-  b.at(x + KEEP.x, y, z + KEEP.z).add(cyl(KEEP.r * 0.97, KEEP.r * 1.05, KEEP.h + 3), WALL, 0, KEEP.h / 2 - 1.5, 0); b.add(cyl(KEEP.r * 1.07, KEEP.r * 0.98, 1, 18), TRIM, 0, KEEP.h - 0.5, 0); crown(b, KEEP.r * 1.05, KEEP.h, 12);
+  b.at(x + KEEP.x, y, z + KEEP.z).add(cyl(KEEP.r * 0.97, KEEP.r * 1.05, KEEP.h + 3), WALL, 0, KEEP.h / 2 - 1.5, 0); b.add(cyl(KEEP.r * 1.07, KEEP.r * 0.98, 1, 18), TRIM, 0, KEEP.h - 0.5, 0); crown(b, KEEP.r * 1.05, KEEP.h, 12, rng(21), 0.12);
   b.box(0.12, 5, 0.12, 0x5a3d28, 0, KEEP.h + 2.5, 0).box(2.6, 1.3, 0.05, 0xb8322a, 1.35, KEEP.h + 4.2, 0);
   for (const [a, h] of [[0.2, 14], [-0.5, 21], [0.6, 28], [2.2, 24], [-1.7, 27]]) { const nx = Math.sin(a), nz = Math.cos(a); b.at(x + KEEP.x, y, z + KEEP.z); glow.at(x + KEEP.x, y, z + KEEP.z); slit(nx * KEEP.r * 1.01, h, nz * KEEP.r * 1.01, nx, nz, 0.7, 1.5, h > 20); }
   addSolid({ x: x + KEEP.x, z: z + KEEP.z, r: KEEP.r * 1.04, top: y + KEEP.h });

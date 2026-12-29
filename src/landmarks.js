@@ -115,16 +115,23 @@ export function gatehouse(b, glow) {
   for (const s of [-1, 1]) {
     const tx = s * 5.6;
     b.add(cyl(2.3, 2.6, 16, 12), S, tx, 4, 0.6).add(cyl(2.7, 2.5, 1, 12), L, tx, 11.6, 0.6);
-    if (BEZDEZ) b.add(cone(3.1, 4.4, 12), BEZDEZ_COLORS.roof, tx, 14.3, 0.6); else b.add(onion(2.4), DOME, tx, 12, 0.6);
+    if (BEZDEZ && s < 0) { b.at(gx + tx, y, gz + 0.6); crown(b, 2.6, 12, 8, rng(9), 0.25); b.at(gx, y, gz); } // levá věž přišla o střechu
+    else if (BEZDEZ) b.add(cone(3.1, 4.4, 12), BEZDEZ_COLORS.roof, tx, 14.3, 0.6); else b.add(onion(2.4), DOME, tx, 12, 0.6);
     for (const h of [5, 9]) glow.box(0.35, 1.3, 0.2, 0xffb050, tx, h, 2.95);
-    b.box(0.06, 2.6, 0.06, D, tx, 17.6, 0.6).box(1.5, 0.8, 0.04, s < 0 ? 0xb8322a : 0xf0e6d2, tx + 0.78, 18.3, 0.6);
+    if (!BEZDEZ || s > 0) b.box(0.06, 2.6, 0.06, D, tx, 17.6, 0.6).box(1.5, 0.8, 0.04, s < 0 ? 0xb8322a : 0xf0e6d2, tx + 0.78, 18.3, 0.6);
     b.box(1.5, 2.4, 0.06, 0xa82c26, tx, 7, 3.02).box(0.5, 0.5, 0.08, 0xe0b04a, tx, 7.5, 3.04);
     addSolid({ x: gx + tx, z: gz + 0.6, r: 2.6, top: y + 12 });
   }
   const arch = new THREE.Shape(); arch.moveTo(-3.6, 0); arch.lineTo(-2.9, 0); arch.lineTo(-2.9, 3.2); arch.absarc(0, 3.2, 2.9, Math.PI, 0, true); arch.lineTo(2.9, 0); arch.lineTo(3.6, 0); arch.lineTo(3.6, 9); arch.lineTo(-3.6, 9); arch.closePath();
   b.add(new THREE.ExtrudeGeometry(arch, { depth: 3.4, bevelEnabled: false, curveSegments: 10 }), S, 0, 0, -1.4);
-  for (const s of [-1.1, 1.7]) b.box(7.2, 0.9, 0.5, S, 0, 9.4, s).box(7.3, 0.14, 0.7, BEZDEZ ? L : BAND, 0, 9.9, s);
-  b.box(7.3, 0.3, 3.9, BEZDEZ ? L : BAND, 0, 8.7, 0.3);
+  if (BEZDEZ) { // koruna brány je olámaná
+    b.box(7.3, 0.3, 3.9, L, 0, 8.7, 0.3);
+    for (const [u, w, up] of [[-2.9, 1.3, 1.3], [-1.1, 1.1, 0.5], [0.8, 1.2, 0.95], [2.9, 1.3, 0.35]]) b.box(w, up, 0.6, S, u, 8.95 + up / 2, 1.7);
+    for (const [u, w, up] of [[-2.6, 1.5, 0.6], [0.2, 1.2, 1.1], [2.5, 1.4, 0.8]]) b.box(w, up, 0.6, S, u, 8.95 + up / 2, -1.1);
+  } else {
+    for (const s of [-1.1, 1.7]) b.box(7.2, 0.9, 0.5, S, 0, 9.4, s).box(7.3, 0.14, 0.7, BAND, 0, 9.9, s);
+    b.box(7.3, 0.3, 3.9, BAND, 0, 8.7, 0.3);
+  }
   for (let i = -3; i <= 3; i++) b.box(0.13, 1.7, 0.13, 0x33302e, i * 0.8, 5.35 - Math.abs(i) * 0.12, 1.2).add(cone(0.1, 0.3, 4), 0x33302e, i * 0.8, 4.4 - Math.abs(i) * 0.12, 1.2, Math.PI); // vytažená mříž
   b.box(5.4, 0.13, 0.14, 0x33302e, 0, 5.4, 1.2);
   for (const s of [-1, 1]) glow.add(new THREE.SphereGeometry(0.22, 8, 6), 0xffa040, s * 3.3, 3.3, 2.3);
@@ -156,10 +163,10 @@ export function ramparts(b, glow) {
       for (const up of [0.5, 0.98]) bar(l, 0.09, 0.09, W, 0, up);
       for (let i = 0; i <= n; i++) bar(0.13, 1.1, 0.13, D, (i / n - 0.5) * l, 0.52);
     } else {
-      if (BEZDEZ) { // cimbuří, na jihozápadě olámané
-        const worn = cx < -5 && cz > -1;
+      if (BEZDEZ) { // olámané cimbuří, nejvíc na jihozápadě
+        const worn = cx < -5 && cz > -1, chip = rng(Math.round(200 + cx * 3 + cz * 7));
         bar(l, 0.7, 0.45, S, 0, 0.35);
-        for (let i = 0; i < n; i++) if (!worn || (i * 7) % 5) bar(l / n * 0.55, worn ? 0.3 + ((i * 5) % 7) * 0.08 : 0.62, 0.45, S, ((i + 0.5) / n - 0.5) * l, worn ? 0.8 : 1);
+        for (let i = 0; i < n; i++) if (chip() > (worn ? 0.4 : 0.22)) { const up = 0.25 + chip() * (worn ? 0.35 : 0.6); bar(l / n * (0.4 + chip() * 0.25), up, 0.45, S, ((i + 0.5) / n - 0.5) * l, 0.69 + up / 2); }
       }
       else { bar(l, 0.95, 0.45, S, 0, 0.47); bar(l, 0.14, 0.62, BAND, 0, 1); }
     }
@@ -195,7 +202,7 @@ export function ramparts(b, glow) {
     const dx = sx * 23, dz = sz * 24;
     b.at(x + dx, y, z + dz).add(cyl(r, r * 1.1, h + 6, 14), S, 0, h / 2 - 3 - 0.02, 0).add(cyl(r * 1.02, r * 1.02, 0.16, 14), F, 0, h - 0.08, 0)
       .add(cyl(r, r, top - 10, 14), S, 0, (top + 10) / 2, 0).add(cyl(r * 1.14, r * 1.14, 0.9, 14), L, 0, top - 0.4, 0).add(cyl(r * 1.05, r * 1.05, 0.35, 14), L, 0, 10.05, 0);
-    if (BEZDEZ) crown(b, r * 1.12, top, 10, sx < 0 && sz > 0 ? rng(5) : null); // jihozápadní věž se rozpadá
+    if (BEZDEZ) crown(b, r * 1.12, top, 10, sx < 0 && sz > 0 ? rng(5) : rng(31 + sx * 3 + sz), sx < 0 && sz > 0 ? 0.42 : 0.24); // nejhůř je na tom jihozápadní věž
     else b.add(cone(r * 1.3, roof, 14), SLATE, 0, top + roof / 2, 0);
     addSolid({ x: x + dx, z: z + dz, r, top: y + h });
     addSolid({ x: x + dx, z: z + dz, r: r * 1.08, top: y + top, bottom: y + 9.9 });
