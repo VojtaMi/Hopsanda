@@ -21,6 +21,7 @@ export const POSTS = [
   [-49.5, 75.5, ['Rybník', 'Městečko', 'Start']],
   [-237.5, 114.5, ['Mlýn', 'Pole a sady', 'Městečko']],
   [-268.5, 346, ['Městečko', 'Pole a sady', 'Větrný mlýn']],
+  [172.3, -96.4, ['Rozhledna', 'Statky', 'Start']],
   [-225.5, -103.5, ['Statky', 'Hrad', 'Městečko']],
 ];
 
@@ -65,10 +66,19 @@ export function directions(x, z, name) {
 }
 const colorOf = (path) => TRAILS.find((t) => t.parts.includes(pathPoints[path]))?.color;
 
-/** Místa pásových značek. Přednost má strom u cesty, jinak stojí sloupek. */
+// Modrá cestou od rozhledny kříží sama sebe. Hlavní trasa na křížení odbočí, smyčka k rozhledně je odbočka k vyhlídce.
+const [up, down] = TRAILS.find((t) => t.id === 'modra').parts;
+const [forkUp, forkDown] = up.flatMap((p, i) => down.map((q, j) => [i, j, gap(p, q)])).filter(([, j]) => j > 5).reduce((a, b) => (b[2] < a[2] ? b : a));
+export const FORK = up[forkUp];
+/** Úseky k vyznačení: `peak` je odbočka k vyhlídce s trojúhelníky místo pásů. */
+const SECTIONS = TRAILS.flatMap(({ id, color, parts }) => (id === 'modra'
+  ? [{ pts: [...up.slice(0, forkUp), ...down.slice(forkDown)] }, { pts: up.slice(forkUp), peak: true }, { pts: down.slice(0, forkDown + 1), peak: true }]
+  : parts.map((pts) => ({ pts }))).map((s) => ({ peak: false, ...s, id, color, parts })));
+
+/** Místa pásových značek a trojúhelníků. Přednost má strom u cesty, jinak stojí sloupek. */
 export function blazes(trees) {
   const out = [], used = new Set();
-  for (const { id, color, parts } of TRAILS) for (const pts of parts) {
+  for (const { id, color, pts, peak } of SECTIONS) {
     let run = SPACING * 0.6, side = 1;
     for (let i = 1; i < pts.length - 2; i++) {
       run += gap(pts[i], pts[i - 1]);
@@ -77,12 +87,12 @@ export function blazes(trees) {
       if (Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 48 || Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 30) continue;
       let best = null, bd = 7.5;
       for (const t of trees) { const d = gap(t, p); if (d < bd && !used.has(t)) { bd = d; best = t; } }
-      if (best) { used.add(best); out.push({ ...best, id, color, dx, dz, tree: true }); }
+      if (best) { used.add(best); out.push({ ...best, id, color, dx, dz, peak, tree: true }); }
       else {
         // ze dvou stran cesty ta volná, ne do jiné cesty ani pod viadukt
         const spot = [side, -side].map((s) => ({ x: p.x - dz * s * 3, z: p.z + dx * s * 3 })).find((s) => pathDist(s.x, s.z) > 2 && Math.abs(s.x - VIADUCT.x) > 5);
         if (!spot) continue;
-        out.push({ ...spot, r: 0.09, id, color, dx, dz, tree: false });
+        out.push({ ...spot, r: 0.09, id, color, dx, dz, peak, tree: false });
         side = -side;
       }
       run = 0;
@@ -94,15 +104,21 @@ export function blazes(trees) {
 /** Odbočky: před ostrou zatáčkou trasy v obou směrech šipka, jako na stromě u cesty. */
 export function turns(trees) {
   const out = [], REACH = 3;
-  for (const { id, color, parts } of TRAILS) for (const pts of parts) for (const way of [pts, [...pts].reverse()]) {
+  for (const { id, color, pts, parts } of SECTIONS) for (const way of [pts, [...pts].reverse()]) {
     let last = -99;
     for (let i = REACH + 2; i < way.length - REACH; i++) {
       const a = way[i - REACH], p = way[i], c = way[i + REACH], bend = Math.atan2((p.x - a.x) * (c.z - p.z) - (p.z - a.z) * (c.x - p.x), (p.x - a.x) * (c.x - p.x) + (p.z - a.z) * (c.z - p.z));
-      const crossing = pathPoints.some((o) => !parts.includes(o) && o.some((q) => gap(q, p) < 5));
-      if (i - last < 12 || Math.abs(bend) < (crossing ? 0.35 : 0.95) || Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 48 || Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 36) continue;
-      const q = way[i - 1], l = gap(q, p), dx = (p.x - q.x) / l, dz = (p.z - q.z) / l;
-      const tree = trees.find((t) => gap(t, q) < 5.5), outer = bend > 0 ? 1 : -1;
-      const spot = tree ?? [outer, -outer].map((s) => ({ x: q.x + dz * s * 2.8, z: q.z - dx * s * 2.8, r: 0.09 })).find((s) => pathDist(s.x, s.z) > 1.7);
+      const fork = gap(p, FORK) < 5, crossing = pathPoints.some((o) => !parts.includes(o) && o.some((q) => gap(q, p) < 5));
+      if (i - last < 12 || Math.abs(bend) < (fork ? 0.3 : crossing ? 0.35 : 0.95) || Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 48 || Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 36) continue;
+      const outer = bend > 0 ? 1 : -1;
+      let spot, tree, dx, dz;
+      // na křížení modré jsou cesty těsně u sebe, šipka proto smí couvnout
+      for (let k = 1; k <= (fork ? 8 : 1) && !spot && i > k; k++) {
+        const q = way[i - k], n = way[i - k + 1], l = gap(q, n);
+        dx = (n.x - q.x) / l; dz = (n.z - q.z) / l;
+        tree = trees.find((t) => gap(t, q) < 5.5);
+        spot = tree ?? [outer, -outer].map((s) => ({ x: q.x + dz * s * 2.8, z: q.z - dx * s * 2.8, r: 0.09 })).find((s) => pathDist(s.x, s.z) > 1.7);
+      }
       if (!spot) continue;
       out.push({ ...spot, id, color, dx, dz, right: bend > 0, tree: !!tree });
       last = i;
@@ -119,6 +135,10 @@ const ARROW = [
 ].map(([c, pts]) => [c, new THREE.Shape(pts.map((p) => new THREE.Vector2(...p)))]);
 const arrow = (b, color, depth, place) => { for (const [c, shape] of ARROW) b.add(place(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2)), c ?? color); };
 
+/** Odbočka k vrcholu nebo vyhlídce: bílý čtverec s barevným trojúhelníkem. */
+const PEAK = [[WHITE, 0.02, [[-0.14, -0.14], [0.14, -0.14], [0.14, 0.14], [-0.14, 0.14]]], [null, 0.03, [[-0.1, -0.085], [0.1, -0.085], [0, 0.095]]]]
+  .map(([c, depth, pts]) => [c, new THREE.ExtrudeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(...p))), { depth, bevelEnabled: false })]);
+
 export function createTrails(scene, { spruces, leafy }) {
   const b = new Builder(), box = new THREE.Vector3();
   const trees = [[spruces, 0.2], [leafy, 0.285]].flatMap(([list, r]) => list.map((m) => {
@@ -133,7 +153,11 @@ export function createTrails(scene, { spruces, leafy }) {
       b.add(new THREE.CylinderGeometry(0.07, 0.085, 2.1, 7), WOOD, 0, 0.7, 0);
       addSolid({ x: m.x, z: m.z, r: 0.1, top: y + 1.7, noStand: true });
     }
-    // pruh je vidět z obou směrů chůze
+    // značka je vidět z obou směrů chůze
+    if (m.peak) {
+      for (const s of [1, -1]) for (const [c, geo] of PEAK) b.add(geo.clone().translate(0, 0, m.r + 0.015).rotateY(Math.atan2(m.dx * s, m.dz * s)), c ?? m.color, 0, h + STRIPE / 2, 0);
+      continue;
+    }
     for (const s of [1, -1]) [WHITE, m.color, WHITE].forEach((c, i) => {
       const a = Math.atan2(m.dx * s, m.dz * s), R = m.r + (m.tree ? 0.04 : 0.02), w = Math.min(2.4, 0.22 / R);
       b.add(new THREE.CylinderGeometry(R, R, STRIPE, 4, 1, true, a - w / 2, w), c, 0, h + (1 - i) * STRIPE, 0);

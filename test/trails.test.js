@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { PathFinder } from '../src/missions.js';
 import { FARMS, FOOTPATHS, TRAILS, forestAt, heightAt, pathDist, pathPoints } from '../src/terrain.js';
-import { POSTS, blazes, directions } from '../src/trails.js';
+import { FORK, POSTS, blazes, directions, turns } from '../src/trails.js';
 import { Player } from '../src/player.js';
 
 const added = pathPoints.slice(4);
@@ -53,6 +53,13 @@ test('Značky lemují každou trasu a nestojí v cestě', () => {
   const marks = blazes([]);
   for (const { id } of TRAILS) assert.ok(marks.filter((m) => m.id === id).length > 15, id);
   for (const m of marks) assert.ok(pathDist(m.x, m.z) > 1.5 && Number.isFinite(forestAt(m.x, m.z)));
+});
+
+test('Smyčka k rozhledně má trojúhelníky, zbytek tras pásy', () => {
+  const marks = blazes([]), peaks = marks.filter((m) => m.peak);
+  assert.ok(peaks.length >= 6 && peaks.every((m) => m.id === 'modra' && m.z < FORK.z + 25), `${peaks.length} trojúhelníků`);
+  assert.ok(marks.some((m) => m.id === 'modra' && !m.peak && m.z > FORK.z) && marks.some((m) => m.id === 'modra' && !m.peak && m.x < FORK.x - 20));
+  assert.ok(turns([]).filter((m) => m.id === 'modra' && Math.hypot(m.x - FORK.x, m.z - FORK.z) < 12).length >= 2, 'na křížení chybí šipky');
 });
 
 test('Pěšina se objeví až po projití většiny délky a jen jednou', () => {
