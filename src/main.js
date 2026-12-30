@@ -43,7 +43,7 @@ function adapterName(gl) {
 
 // MSAA lze zvolit jen při vytvoření kontextu. Na Intel HD/UHD stojí víc než stíny.
 function createRenderer() {
-  const options = { antialias: !location.search.includes('bezaa'), powerPreference: 'high-performance' };
+  const options = { antialias: true, powerPreference: 'high-performance' };
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', options);
   if (!context) return new THREE.WebGLRenderer(options);
