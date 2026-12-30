@@ -13,13 +13,13 @@
     current.item.querySelector('span').textContent = ' — ' + elapsed(ms) + (status ? ' · ' + status : '');
     current = null;
   }
-  function showError(message) {
+  function showError(message, stopped) {
     var lastStage = current ? current.label : 'před spuštěním inicializace';
     closeCurrent('CHYBA');
     if (!loading.parentNode) document.body.appendChild(loading);
     document.body.classList.add('loading');
     errorBox.hidden = false;
-    errorBox.textContent = 'Inicializace se zastavila po ' + elapsed(performance.now() - started) + '.\nPoslední krok: ' + lastStage + '.\n' + message;
+    errorBox.textContent = (stopped ? 'Inicializace se zastavila po ' : 'Zachycena chyba JavaScriptu po ') + elapsed(performance.now() - started) + '.\nPoslední krok: ' + lastStage + '.\n' + message;
   }
 
   window.__hopsandaDiagnostics = {
@@ -45,7 +45,7 @@
     },
     fail: function (error) {
       var message = error && error.stack ? error.stack : error && error.message ? error.message : String(error);
-      showError(message);
+      showError(message, true);
     }
   };
 
@@ -56,11 +56,11 @@
     if (event.target && event.target.tagName === 'SCRIPT' && event.target.src) message += '\nSkript: ' + event.target.src;
     if (!error && (!event.filename || event.message === 'Script error.')) message += '\nChromium skryl detail výjimky; uvedený krok a skript pomohou určit, kde vznikla.';
     if (error && error.stack) message += '\n' + error.stack;
-    showError(message);
+    showError(message, false);
   }, true);
 
   window.addEventListener('unhandledrejection', function (event) {
     var reason = event.reason;
-    showError(reason && reason.stack ? reason.stack : String(reason));
+    showError(reason && reason.stack ? reason.stack : String(reason), false);
   });
 }());
