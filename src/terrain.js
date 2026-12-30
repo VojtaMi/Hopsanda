@@ -433,7 +433,8 @@ export function coarseIndex(row, col, size, stride) {
   return out;
 }
 
-export function createTerrain(scene) {
+/** hills: na kolik polí se dělí vzdálené kopce. */
+export function createTerrain(scene, hills = 150) {
   const group = new THREE.Group();
   const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), mask = new Float32Array(pos.count * 4), spur = new Float32Array(pos.count * 2);
@@ -549,7 +550,7 @@ export function createTerrain(scene) {
   };
 
   // vzdálené kopce: hrubá síť, pod hratelnou plochou zapuštěná
-  const far = new THREE.PlaneGeometry(6000, 6000, 150, 150).rotateX(-Math.PI / 2);
+  const far = new THREE.PlaneGeometry(6000, 6000, hills, hills).rotateX(-Math.PI / 2);
   const fp = far.attributes.position, fc = new Float32Array(fp.count * 3);
   for (let k = 0; k < fp.count; k++) {
     const x = fp.getX(k), z = fp.getZ(k), h = rawHeight(x, z), inside = Math.max(Math.abs(x), Math.abs(z)) < HALF - 1;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, damp, angleDiff } from './utils.js';
-import { installFog, createSky, SUN_DIR, FOG_DENSITY } from './sky.js';
+import { installFog, createSky, bakeSky, SUN_DIR, FOG_DENSITY } from './sky.js';
 import { createTerrain, heightAt, pathPoints, forestAt, waterDepth, POND, TOWN } from './terrain.js';
 import { createVegetation } from './vegetation.js';
 import { createBuildings } from './buildings.js';
@@ -23,6 +23,7 @@ import { Hud } from './hud.js';
 import { uPixel } from './lod.js';
 import { MIN_SCALE, Quality, SAVER_SCALE, TOUCH_SCALE } from './quality.js';
 import { Missions } from './missions.js';
+import { distantTwins, lighten } from './simplify.js';
 import { TOUCH, Touch } from './touch.js';
 import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx } from './audio.js';
 
@@ -42,7 +43,7 @@ function adapterName(gl) {
 
 // MSAA lze zvolit jen při vytvoření kontextu. Na Intel HD/UHD stojí víc než stíny.
 function createRenderer() {
-  const options = { antialias: true, powerPreference: 'high-performance' };
+  const options = { antialias: !location.search.includes('bezaa'), powerPreference: 'high-performance' };
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('webgl2', options);
   if (!context) return new THREE.WebGLRenderer(options);
@@ -71,19 +72,21 @@ const sky = createSky(uTime);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(s, 0.02).texture; scene.environmentIntensity = 0.55; pm.dispose();
 }
 scene.add(sky);
+if (TOUCH && !location.search.includes('obloha')) bakeSky(renderer, sky);
 const sun = new THREE.DirectionalLight(0xffb16a, 5.2);
 sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
 Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 420 });
 scene.add(sun, sun.target, new THREE.HemisphereLight(0xb6bfe5, 0x967559, 1.8));
 
 await stage('Barvím louky a cesty…', 0.2);
-const terrain = createTerrain(scene), { dataTex } = terrain;
+const terrain = createTerrain(scene, TOUCH ? 90 : 150), { dataTex } = terrain;
 await stage('Sázím lesy…', 0.35);
 const veg = createVegetation(scene, dataTex, uTime);
 await stage('Stavím město a hrad…', 0.6);
-const barricades = createBuildings(scene);
+const world = new THREE.Group(); scene.add(world); // pevné stavby
+const barricades = createBuildings(world);
 createTrails(scene, veg);
-createRuin(scene);
+createRuin(world);
 const scree = createScree(scene, uTime);
 const lizards = createLizards(scene);
 const pond = createPond(scene, uTime);
@@ -159,6 +162,8 @@ const player = new Player(scene, {
   splash(force, at) { const big = force > 7; puff(at, big ? 34 : 14, big ? 4 : 2); if (force > 0) sfx.splash(force); },
   smash(solid) { smash(barricades.find((b) => b.solid === solid)); },
 }, { pace: TOUCH ? 0.75 : 1 });
+if (TOUCH) for (const id of ['vcela', 'kobylka']) { player.setCharacter(id); lighten(player.model.root, 0.011, (m) => !m.frustumCulled || m.material.transparent); }
+const updateTwins = TOUCH ? distantTwins(world) : null;
 const missions = new Missions(scene, hud);
 
 // --- ovládání ---
@@ -425,11 +430,11 @@ function toggleGraphics() {
 }
 function adapt(dt) {
   // Na telefonu se i v úsporném režimu ladí rozlišení, režim si hráč volí v menu.
-  const act = quality.next(dt, TOUCH ? { scale, max: maxScale(), saver: false, manual: true, grass: false, floor: minScale(), probe: true } : { scale, max: maxScale(), saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
+  const act = quality.next(dt, TOUCH ? { scale, max: maxScale(), saver: false, manual: true, grass: false, floor: minScale() } : { scale, max: maxScale(), saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
   if (act === 'saver') { setSaver(true); hud.toast('Úsporná grafika', 'Klávesou G ji vypneš', 3); }
   else if (act === 'grass') veg.grass.limit -= 8500;
   else if (act) {
-    scale = act === 'lower' ? Math.max(minScale(), scale - 0.12) : Math.min(maxScale(), scale + (act === 'undo' ? 0.12 : 0.08));
+    scale = act === 'lower' ? Math.max(minScale(), scale - 0.12) : Math.min(maxScale(), scale + 0.08);
     resize();
   }
 }
@@ -470,6 +475,7 @@ function step(dt) {
   pond.update(dt, camera); windmill.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20, normal ? 65 : 110);
   terrain.update(camera, normal ? 150 : Infinity);
+  updateTwins?.(camera);
   scree.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null;
   lizards.update(dt, player.pos, view); birds.update(dt, player.pos, view); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);

@@ -24,7 +24,7 @@ export function installFog() {
 export function createSky(uTime) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTime, uSun: { value: SUN_DIR } },
+    uniforms: { uTime, uSun: { value: SUN_DIR }, uBaked: { value: null } },
     vertexShader: `varying vec3 vDir;
       void main(){ vDir = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position,1.0); gl_Position = p.xyww; }`,
     fragmentShader: `varying vec3 vDir; uniform float uTime; uniform vec3 uSun;
@@ -32,8 +32,12 @@ export function createSky(uTime) {
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       float fbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.3; a*=0.5; } return s; }
+      uniform samplerCube uBaked;
       void main(){
         vec3 d = normalize(vDir); float y = max(d.y, 0.0); float s = max(dot(d,uSun),0.0);
+        #ifdef BAKED
+        vec3 col = textureCube(uBaked, d).rgb; col *= col*1.4;
+        #else
         vec3 col = mix(vec3(0.95,0.47,0.32), vec3(0.24,0.27,0.48), smoothstep(0.0,0.22,y));
         col = mix(col, vec3(0.13,0.17,0.36), smoothstep(0.15,0.8,y));
         col = mix(col, vec3(1.0,0.50,0.20), pow(s,6.0)*(1.0-smoothstep(0.0,0.5,y))*0.9);
@@ -42,6 +46,11 @@ export function createSky(uTime) {
         float lit = 1.0-smoothstep(0.34,0.71,fbm(q+uSun.xz*0.32));
         vec3 cc = mix(vec3(0.22,0.18,0.27), vec3(1.35,0.64,0.38), lit*(0.35+0.65*pow(s,1.5)));
         col = mix(col, cc, cover*0.72);
+        #endif
+        #ifdef BAKING
+        gl_FragColor = vec4(sqrt(col/1.4), 1.0);
+        return;
+        #endif
         col += vec3(1.0,0.41,0.075)*(pow(s,55.0)*0.68 + pow(s,470.0)*2.0);
         col = mix(col, vec3(5.5,2.7,0.82), smoothstep(0.99975,0.99985,s));
         gl_FragColor = vec4(col,1.0);
@@ -53,4 +62,15 @@ export function createSky(uTime) {
   sky.frustumCulled = false;
   sky.renderOrder = 10; // až po neprůhledných věcech, ušetří zakryté pixely
   return sky;
+}
+
+/** Spočítá barvy a mraky jednou do textury. Mraky pak stojí, ale telefon nepočítá šum pro každý pixel. Slunce zůstává přesné. */
+export function bakeSky(renderer, sky) {
+  const target = new THREE.WebGLCubeRenderTarget(1024), scene = new THREE.Scene(), live = sky.material, parent = sky.parent;
+  const variant = (define) => { const m = live.clone(); m.uniforms.uSun = live.uniforms.uSun; m.defines = { [define]: '' }; return m; };
+  sky.material = variant('BAKING'); scene.add(sky);
+  new THREE.CubeCamera(1, 1000, target).update(renderer, scene);
+  sky.material.dispose();
+  sky.material = variant('BAKED'); sky.material.uniforms.uBaked.value = target.texture;
+  parent.add(sky);
 }
