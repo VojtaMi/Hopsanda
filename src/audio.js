@@ -7,7 +7,7 @@ const between = (a, b) => a + Math.random() * (b - a);
 export function startAudio(context) {
   if (ctx) return ctx.resume();
   ctx = context || new AudioContext();
-  master = ctx.createGain(); master.gain.value = VOLUME;
+  master = ctx.createGain(); master.gain.value = muted ? 0 : VOLUME;
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -16; limit.ratio.value = 5;
   master.connect(limit).connect(ctx.destination);
 
@@ -32,6 +32,7 @@ export function startAudio(context) {
   loops = { wind: loop('lowpass', 260, 0.2, 0), leaves: loop('bandpass', 1500, 0.35, 1.3), tyre: loop('lowpass', 240, 0.3, 2.6) };
 }
 export function suspendAudio(off) { if (ctx) off ? ctx.suspend() : ctx.resume(); }
+export const isMuted = () => muted;
 export function toggleMute() {
   muted = !muted;
   if (ctx) master.gain.setTargetAtTime(muted ? 0 : VOLUME, ctx.currentTime, 0.08);

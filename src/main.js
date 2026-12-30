@@ -23,7 +23,8 @@ import { Hud } from './hud.js';
 import { uPixel } from './lod.js';
 import { MIN_SCALE, Quality, SAVER_SCALE } from './quality.js';
 import { Missions } from './missions.js';
-import { startAudio, suspendAudio, toggleMute, ambience, sfx } from './audio.js';
+import { TOUCH, Touch } from './touch.js';
+import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 /** Ukáže, co se právě připravuje, a nechá prohlížeč překreslit. Karta na pozadí nekreslí, proto časovač. */
@@ -32,6 +33,7 @@ async function stage(text, done) {
   $('#loading span').textContent = text; $('#loading i').style.transform = `scaleX(${done})`;
   await new Promise((resolve) => { const t = setTimeout(resolve, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); resolve(); })); });
 }
+document.body.classList.toggle('touch', TOUCH);
 installFog();
 function adapterName(gl) {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -53,11 +55,13 @@ function createRenderer() {
 const renderer = createRenderer();
 const adapter = adapterName(renderer.getContext());
 const integrated = /Intel.*\bU?HD Graphics/i.test(adapter);
-const shadowSize = integrated ? 1024 : 2048;
+const shadowSize = integrated || TOUCH ? 1024 : 2048;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
+canvas.addEventListener('webglcontextlost', () => { $('#lost').hidden = false; suspendAudio(true); });
+$('#lost button').addEventListener('click', () => location.reload());
 
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.1, 5000), uTime = { value: 0 };
 scene.fog = new THREE.FogExp2(new THREE.Color(0.42, 0.33, 0.42), FOG_DENSITY);
@@ -164,8 +168,22 @@ const head = new THREE.Vector3(), soon = new THREE.Vector3();
 /** Pohled z očí postavy a zpět za záda. */
 function toggleEyes() { cam.eyes = !cam.eyes; eyes.id = null; cam.pitch = cam.eyes ? 0 : 0.14; boom.arm.v = 0.3; boom.arm.vel = 0; }
 function choose(id) { player.setCharacter(id); hud.character(id); }
-function lock() { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* bez zámku myši jde kamera ovládat tažením */ } }
-function play() { playing = true; paused = false; document.body.classList.add('playing'); $('#menu').hidden = true; startAudio(); lock(); }
+function lock() { if (TOUCH) return; try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* bez zámku myši jde kamera ovládat tažením */ } }
+function play() { playing = true; paused = false; document.body.classList.add('playing'); $('#menu').hidden = true; startAudio(); lock(); if (TOUCH) fillScreen(); checkTurn(); }
+/** Telefon: celá obrazovka na šířku. iPhone to neumí, tam hráče vyzve #turn. */
+async function fillScreen() {
+  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* hra běží i v okně */ }
+}
+const upright = matchMedia('(orientation: portrait) and (max-width: 600px)');
+let turned = false;
+/** Na výšku se na telefonu hrát nedá, hra počká na otočení. */
+function checkTurn() {
+  const now = TOUCH && playing && upright.matches;
+  document.body.classList.toggle('upright', now);
+  if (now === turned) return;
+  turned = now; releaseKeys(); suspendAudio(turned || paused || !playing); resetStats();
+}
+upright.addEventListener('change', checkTurn);
 /** Zpět do hlavního menu. Postup zůstává, hra čeká na pokračování. */
 function openMenu() {
   if (!playing) return;
@@ -175,10 +193,13 @@ function openMenu() {
   $('#bigmap').hidden = true; $('#menu').hidden = false; $('#play').textContent = 'Pokračovat';
   suspendAudio(true);
   if (document.pointerLockElement) document.exitPointerLock();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  checkTurn(); showOptions();
 }
 /** Velká mapa uvolní myš, aby na ni šlo kliknout. Hra běží dál. */
 function toggleMap(open) {
   $('#bigmap').hidden = !open;
+  touch?.reset(); player.setJump(false);
   if (!open) lock();
   else if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -187,8 +208,14 @@ function teleport(x, z) {
   cam.target.copy(player.pos);
   toggleMap(false);
 }
+/** Vrátí postavu na nejbližší cestu. */
+function toPath() {
+  let best = null, bd = 1e9;
+  for (const pts of pathPoints) for (const p of pts) { const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d < bd) { bd = d; best = p; } }
+  player.respawn(best.x, best.z);
+}
 function releaseKeys() {
-  keys.clear(); mouseJump = false;
+  keys.clear(); mouseJump = false; touch?.reset();
   player.held = false; player.charge = 0; player.sinceRelease = 9;
 }
 // Se zamknutou myší si první Esc nechá prohlížeč a jen zruší zámek, keydown nepřijde.
@@ -213,11 +240,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') toggleMap($('#bigmap').hidden);
   if (e.code === 'KeyV') toggleEyes();
   if (e.code === 'KeyN') hud.toast(toggleMute() ? 'Zvuk vypnutý' : 'Zvuk zapnutý', '', 1.2);
-  if (e.code === 'KeyR') {
-    let best = null, bd = 1e9;
-    for (const pts of pathPoints) for (const p of pts) { const d = Math.hypot(p.x - player.pos.x, p.z - player.pos.z); if (d < bd) { bd = d; best = p; } }
-    player.respawn(best.x, best.z);
-  }
+  if (e.code === 'KeyR') toPath();
 });
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
@@ -243,9 +266,35 @@ addEventListener('mouseup', (e) => {
 });
 addEventListener('mousemove', (e) => {
   if (!playing || !$('#bigmap').hidden || (document.pointerLockElement !== canvas && !e.buttons)) return;
-  cam.yaw -= e.movementX * 0.0024; cam.pitch = clamp(cam.pitch + e.movementY * 0.002, cam.eyes ? -1.3 : -0.5, cam.eyes ? 1.3 : 1.2); cam.idle = 0;
+  turnCamera(e.movementX * 0.0024, e.movementY * 0.002);
 });
-document.addEventListener('visibilitychange', () => { paused = document.hidden; suspendAudio(paused || !playing); resetStats(); });
+function turnCamera(yaw, pitch) { cam.yaw -= yaw; cam.pitch = clamp(cam.pitch + pitch, cam.eyes ? -1.3 : -0.5, cam.eyes ? 1.3 : 1.2); cam.idle = 0; }
+
+// --- dotyk ---
+const touch = TOUCH ? new Touch($('#touch'), {
+  look: (dx, dy) => turnCamera(dx * 0.0056, dy * 0.0042),
+  jump: (held, time) => player.setJump(held, time),
+  press: (act) => ({ menu: openMenu, map: () => toggleMap(true), path: toPath, eyes: toggleEyes })[act](),
+}) : null;
+if (TOUCH) {
+  $('#bigmap p').textContent = 'Ťukni na místo, kam se chceš přenést';
+  document.addEventListener('gesturestart', (e) => e.preventDefault()); // Safari: přiblížení dvěma prsty
+}
+$('#closemap').addEventListener('click', () => toggleMap(false));
+/** Volby v menu na telefonu, kde nejsou klávesy G, N a P. */
+function showOptions() {
+  $('[data-option="graphics"]').textContent = normal ? 'Grafika: úsporná' : 'Grafika: plná';
+  $('[data-option="sound"]').textContent = isMuted() ? 'Zvuk: vypnutý' : 'Zvuk: zapnutý';
+  $('[data-option="fps"]').textContent = stats.hidden ? 'FPS: skryté' : 'FPS: zobrazené';
+}
+$('#options').addEventListener('click', (e) => {
+  const option = e.target.dataset.option;
+  if (option === 'graphics') { manualGraphics = true; setSaver(!normal); }
+  if (option === 'sound') toggleMute();
+  if (option === 'fps') showStats(stats.hidden);
+  showOptions();
+});
+document.addEventListener('visibilitychange', () => { paused = document.hidden; suspendAudio(paused || turned || !playing); resetStats(); });
 
 const look = new THREE.Vector3(), want = new THREE.Vector3();
 function updateCamera(dt, t) {
@@ -301,21 +350,24 @@ function updateCamera(dt, t) {
 const input = { x: 0, z: 0, sprint: false, jump: false };
 function readInput() {
   const has = (...c) => c.some((k) => keys.has(k));
-  const f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), r = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft'), l = Math.hypot(f, r) || 1;
+  let f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), r = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft');
+  if (touch?.active) { f = -touch.move.y; r = touch.move.x; }
+  const l = Math.max(1, Math.hypot(f, r));
   const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
   input.x = (s * f - c * r) / l; input.z = (c * f + s * r) / l;
   input.now = performance.now() / 1000;
-  input.sprint = has('ShiftLeft', 'ShiftRight'); input.jump = has('Space') || mouseJump;
+  input.sprint = has('ShiftLeft', 'ShiftRight') || !!touch?.move.sprint; input.jump = has('Space') || mouseJump || !!touch?.jump;
 }
 
 // --- rozlišení se přizpůsobí výkonu ---
-const maxScale = () => Math.min(devicePixelRatio, 1.25);
+// Telefon má malé, ale husté body: rozhoduje celkový počet pixelů.
+const maxScale = () => TOUCH ? Math.min(devicePixelRatio, 1.5, Math.sqrt(9e5 / (innerWidth * innerHeight))) : Math.min(devicePixelRatio, 1.25);
 const initialScale = () => integrated ? Math.min(maxScale(), Math.max(0.6, 1280 / innerWidth)) : maxScale();
-const saverScale = () => Math.min(maxScale(), SAVER_SCALE, 1280 / innerWidth);
+const saverScale = () => TOUCH ? maxScale() : Math.min(maxScale(), SAVER_SCALE, 1280 / innerWidth);
 const quality = new Quality();
 let scale = initialScale(), manualGraphics = false;
 function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', () => { scale = normal ? saverScale() : initialScale(); resize(); }); resize();
+addEventListener('resize', () => { scale = TOUCH ? Math.min(scale, maxScale()) : normal ? saverScale() : initialScale(); resize(); }); resize();
 const stats = $('#performance');
 const samples = [];
 let elapsed = 0, warmup = 0, normal = null;
@@ -340,9 +392,9 @@ function measure(dt) {
   const p95 = samples[Math.ceil(samples.length * 0.95) - 1];
   stats.textContent = [
     Math.round(samples.length / elapsed) + ' FPS  ·  95 % snímků do ' + Math.ceil(p95) + ' ms',
-    (normal ? 'Úsporná' : 'Automatická') + '  ·  ' + canvas.width + ' × ' + canvas.height + '  ·  G přepnout',
-    adapter,
-  ].join('\n');
+    (normal ? 'Úsporná' : 'Automatická') + '  ·  ' + canvas.width + ' × ' + canvas.height + (TOUCH ? '' : '  ·  G přepnout'),
+    TOUCH ? '' : adapter,
+  ].join('\n').trim();
   elapsed = 0;
   samples.length = 0;
 }
@@ -369,7 +421,8 @@ function toggleGraphics() {
   showStats(true);
 }
 function adapt(dt) {
-  const act = quality.next(dt, { scale, max: maxScale(), saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
+  // Na telefonu se i v úsporném režimu ladí rozlišení, režim si hráč volí v menu.
+  const act = quality.next(dt, TOUCH ? { scale, max: maxScale(), saver: false, manual: true, grass: false } : { scale, max: maxScale(), saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
   if (act === 'saver') { setSaver(true); hud.toast('Úsporná grafika', 'Klávesou G ji vypneš', 3); }
   else if (act === 'grass') veg.grass.limit -= 8500;
   else if (act) {
@@ -380,7 +433,7 @@ function adapt(dt) {
 /** Přeloží shadery předem, aby se nepřekládaly až za jízdy. Nic nekreslí: celý svět naráz slabá grafika nezvládne. */
 function warmUp() {
   // Slabá grafika nejspíš přejde do úsporného režimu, ať je připravený i ten.
-  for (const shadows of integrated ? [false, true] : [true]) { sun.castShadow = shadows; renderer.compile(scene, camera); }
+  for (const shadows of TOUCH ? [false] : integrated ? [false, true] : [true]) { sun.castShadow = shadows; renderer.compile(scene, camera); }
 }
 
 const snap = new THREE.Vector3();
@@ -426,13 +479,15 @@ function step(dt) {
 const timer = new THREE.Timer();
 choose('kobylka');
 await stage('Ladím světla…', 0.93);
+if (TOUCH) setSaver(true);
+showOptions();
 warmUp();
 let manual = false;
 renderer.setAnimationLoop((t) => {
   timer.update(t); const raw = timer.getDelta();
-  if (paused || manual) return;
+  if (paused || turned || manual) return;
   measure(raw);
   adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.1));
 });
 $('#loading').remove(); document.body.classList.remove('loading'); performance.mark('hotovo');
-if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };

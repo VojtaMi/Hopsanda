@@ -46,6 +46,10 @@ Pak otevři v prohlížeči adresu, kterou příkaz vypíše.
 | P | Výkon a FPS |
 | Esc | Hlavní menu |
 
+### Na telefonu a tabletu
+
+Hraje se na šířku. Levý palec řídí joystickem, vytažením za okraj kruhu se sprintuje. Tažením vpravo se otáčí kamera a velké tlačítko je skok, podržením ve vzduchu Kobylka plachtí. Malá tlačítka nahoře otevřou menu a mapu, vrátí postavu na cestu a přepnou pohled z očí. Grafiku, zvuk a FPS nastavíš v hlavním menu.
+
 ## Vývoj
 
 Hra je napsaná v JavaScriptu s knihovnou [Three.js](https://threejs.org/) a sestavuje se pomocí [Vite](https://vite.dev/).
