@@ -126,7 +126,7 @@ export const STREETS = [
   ].map(([p, half]) => {
     const pts = [];
     for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) pts.push({ x: lerp(a[0], b[0], k / n), z: lerp(a[1], b[1], k / n) }); }
-    return { pts: [...pts, { x: p.at(-1)[0], z: p.at(-1)[1] }], half };
+    return { pts: [...pts, { x: p[p.length - 1][0], z: p[p.length - 1][1] }], half };
   }),
   ...[oldPaths[0], oldPaths[1], added.zelena].map((pts) => ({ pts: out(pts), half: 2.6 })),
 ];
@@ -224,7 +224,8 @@ function follow(pts, max) {
   const nearest = (pts, x, z) => pts.reduce((b, p, i) => Math.hypot(p.x - x, p.z - z) < Math.hypot(pts[b].x - x, pts[b].z - z) ? i : b, 0);
   const road = pathPoints[CASTLE_ROAD], trail = pathPoints[CASTLE_TRAIL];
   const roadH = grade(road, nearest(road, -230, 14), nearest(road, -339, -42), TOWN_Y, CASTLE_Y);
-  const top = roadH[nearest(road, trail.at(-1).x, trail.at(-1).z)];
+  const last = trail[trail.length - 1];
+  const top = roadH[nearest(road, last.x, last.z)];
   carve(trail, grade(trail, nearest(trail, -241, 18), trail.length - 5, TOWN_Y, top), 2, 6.5, 0.35);
   carve(road, roadH, 3.4, 11, -0.9);
   for (const [id, pts] of newPaths) {

@@ -27,14 +27,18 @@ import { distantTwins, lighten } from './simplify.js';
 import { TOUCH, Touch } from './touch.js';
 import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx } from './audio.js';
 
+// Chromium 87 does not support top-level await; keep asynchronous startup inside a function.
+async function startGame() {
 const $ = (s) => document.querySelector(s);
 /** Ukáže, co se právě připravuje, a nechá prohlížeč překreslit. Karta na pozadí nekreslí, proto časovač. */
 async function stage(text, done) {
   performance.mark(text);
+  window.__hopsandaDiagnostics?.stage(text, done);
   $('#loading span').textContent = text; $('#loading i').style.transform = `scaleX(${done})`;
   await new Promise((resolve) => { const t = setTimeout(resolve, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); resolve(); })); });
 }
 document.body.classList.toggle('touch', TOUCH);
+await stage('Spouštím hru…', 0.04);
 installFog();
 function adapterName(gl) {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -78,24 +82,28 @@ sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shado
 Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 420 });
 scene.add(sun, sun.target, new THREE.HemisphereLight(0xb6bfe5, 0x967559, 1.8));
 
-await stage('Barvím louky a cesty…', 0.2);
+await stage('Modeluji krajinu…', 0.2);
 const terrain = createTerrain(scene, TOUCH ? 90 : 150), { dataTex } = terrain;
 await stage('Sázím lesy…', 0.35);
 const veg = createVegetation(scene, dataTex, uTime);
-await stage('Stavím město a hrad…', 0.6);
+await stage('Stavím město…', 0.48);
 const world = new THREE.Group(); scene.add(world); // pevné stavby
 const barricades = createBuildings(world);
+await stage('Vyznačuji cesty…', 0.55);
 createTrails(scene, veg);
+await stage('Připravuji zajímavá místa…', 0.62);
 createRuin(world);
 const scree = createScree(scene, uTime);
 const lizards = createLizards(scene);
+await stage('Doplňuji vodu a mlýn…', 0.68);
 const pond = createPond(scene, uTime);
 createBrook(scene, uTime);
 const windmill = createWindmill(scene);
 await stage('Osévám pole…', 0.75);
 const fields = createFields(scene, uTime);
-await stage('Budím zvířata a lidi…', 0.85);
+await stage('Osazuji zvířata…', 0.81);
 const fauna = createAnimals(scene, veg);
+await stage('Rozmisťuji obyvatele…', 0.86);
 const people = createPeople(scene, { barricades });
 /** Odkud je pták slyšet: strana podle pohledu a síla podle vzdálenosti. */
 const heard = (at, reach) => { const dx = at.x - player.pos.x, dz = at.z - player.pos.z, d = Math.hypot(dx, dz, at.y - player.pos.y); return [clamp((dz * Math.sin(cam.yaw) - dx * Math.cos(cam.yaw)) / Math.max(d, 4), -0.85, 0.85), clamp(1 - d / reach)]; };
@@ -108,6 +116,7 @@ const birds = createBirds(scene, veg, {
   clatter(at) { if (playing) sfx.clatter(...heard(at, 110)); },
   kestrel(at) { if (playing) sfx.kestrel(...heard(at, 120)); },
 });
+await stage('Připravuji ovládání…', 0.90);
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };
@@ -490,7 +499,7 @@ function step(dt) {
 }
 const timer = new THREE.Timer();
 choose('kobylka');
-await stage('Ladím světla…', 0.93);
+await stage('Připravuji shadery…', 0.93);
 if (TOUCH) setSaver(true);
 showOptions();
 warmUp();
@@ -501,5 +510,12 @@ renderer.setAnimationLoop((t) => {
   measure(raw);
   adapt(Math.min(raw, 0.1)); const from = performance.now(); step(Math.min(raw, 0.1)); if (warmup <= 0) busy += performance.now() - from;
 });
+window.__hopsandaDiagnostics?.finish();
 $('#loading').remove(); document.body.classList.remove('loading'); performance.mark('hotovo');
 if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
+}
+
+startGame().catch((error) => {
+  if (window.__hopsandaDiagnostics) window.__hopsandaDiagnostics.fail(error);
+  else throw error;
+});

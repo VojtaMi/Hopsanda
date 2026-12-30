@@ -42,7 +42,7 @@ export function townPlan() {
     const seg = [];
     for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 0.01) seg.push({ a, l, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l }); }
     const total = seg.reduce((s, q) => s + q.l, 0);
-    const at = (v) => { for (const q of seg) { if (v <= q.l || q === seg.at(-1)) return { x: q.a[0] + q.dx * v, z: q.a[1] + q.dz * v, dx: q.dx, dz: q.dz }; v -= q.l; } };
+    const at = (v) => { for (const q of seg) { if (v <= q.l || q === seg[seg.length - 1]) return { x: q.a[0] + q.dx * v, z: q.a[1] + q.dz * v, dx: q.dx, dz: q.dz }; v -= q.l; } };
     for (const s of sides) for (let v = 3; v < total - 2;) {
       const w = 6.6 + rand() * 1.8, d = 8.6 + rand() * 2.2, h = floors(rand()), p = at(v + w / 2);
       if (tryHouse(p.x, p.z, -p.dz * s, p.dx * s, w, d, h, front)) v += w + 0.5 + (rand() < gap ? 4 + rand() * 4 : 0);

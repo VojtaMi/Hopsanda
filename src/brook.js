@@ -11,7 +11,7 @@ const STONE = [0x9a958c, 0x857f75, 0xaaa294], WET = [0x66645f, 0x57544f, 0x736d6
 
 /** Kameny ve vodě a u ní: stupně, balvany v proudu, břehy a pramen. */
 function stones() {
-  const rand = rng(77), out = [], last = BROOK.at(-1).run;
+  const rand = rng(77), out = [], last = BROOK[BROOK.length - 1].run;
   const at = (run, side) => {
     const i = Math.max(1, BROOK.findIndex((p) => p.run >= run)), a = BROOK[i - 1], b = BROOK[i], l = Math.hypot(b.x - a.x, b.z - a.z), w = side * a.half;
     return { x: a.x - (b.z - a.z) / l * w, z: a.z + (b.x - a.x) / l * w };
@@ -48,7 +48,7 @@ export function createBrook(scene, uTime) {
     const q = BROOK[i + 1]; if (!q) return [p];
     const x = (p.x + q.x) / 2, z = (p.z + q.z) / 2;
     return [p, { ...nearBrook(x, z), x, z }];
-  }), ends(BROOK.at(-1), BROOK.at(-2))];
+  }), ends(BROOK[BROOK.length - 1], BROOK[BROOK.length - 2])];
   ribbon(course, 10, 0.2, (x, z, p) => {
     let foam = 0;
     for (const s of STEPS) foam = Math.max(foam, smooth(-0.3, 0.1, p.run - s.run) * smooth(1.5, 0.2, p.run - s.run));

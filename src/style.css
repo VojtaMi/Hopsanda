@@ -4,6 +4,12 @@ body { overflow: hidden; height: 100vh; background: #2b2531; color: var(--ink); 
 body > canvas { position: fixed; inset: 0; display: block; }
 #loading { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 14px; font-size: 17px; background: linear-gradient(#4a4260, #8a6a72 70%, #2b2531); }
 #loading b { font: bold 56px/1 Georgia, serif; letter-spacing: -.05em; }
+#loading-debug { width: min(520px, 86vw); max-height: 34vh; overflow: auto; font: 12px/1.45 monospace; color: #fff; text-shadow: 0 1px 3px #000; }
+#loading-debug > b { display: block; margin-bottom: 4px; font: bold 12px/1.4 monospace; letter-spacing: 0; }
+#loading-debug ol { margin: 0; padding-left: 22px; }
+#loading-debug li { overflow-wrap: anywhere; }
+#loading-debug li span { opacity: .8; }
+#loading-debug p { margin-top: 8px; padding: 8px; border: 1px solid #ffc1a8; border-radius: 4px; background: #351c1bef; color: #fff2eb; white-space: pre-wrap; overflow-wrap: anywhere; }
 #loading .bar { width: 240px; height: 5px; border-radius: 3px; background: rgb(0 0 0 / .35); overflow: hidden; }
 #loading i { display: block; height: 100%; width: 100%; background: var(--gold); transform: scaleX(.05); transform-origin: left; transition: transform .3s; }
 .loading #menu { visibility: hidden; }

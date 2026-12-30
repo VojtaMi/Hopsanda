@@ -40,7 +40,7 @@ export class Group {
   /** Vyrazí po síti cest k cíli. */
   depart(to) {
     const pts = route(this.place.at, to.at), free = (p) => !collide({ x: p.x, z: p.z, y: heightAt(p.x, p.z) }, 0.7);
-    for (let cut = to.short ?? 0; pts.length > 2 && (cut > 0 || !free(pts.at(-1)));) { const p = pts.pop(); cut -= Math.hypot(p.x - pts.at(-1).x, p.z - pts.at(-1).z); }
+    for (let cut = to.short ?? 0; pts.length > 2 && (cut > 0 || !free(pts[pts.length - 1]));) { const p = pts.pop(), last = pts[pts.length - 1]; cut -= Math.hypot(p.x - last.x, p.z - last.z); }
     let l = 0;
     this.way = pts.map((p, i) => { if (i) l += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z); return { ...p, l }; });
     this.to = to; this.length = l; this.s = 0; this.leaving = 0; this.walking = true; this.seg = 1;

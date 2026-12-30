@@ -68,7 +68,7 @@ export function directions(x, z, name) {
 /** Body cesty po síti z místa na místo, obojí je [x, z]. */
 export function route(from, to) {
   const dist = distances(to), out = [nearest(...from)];
-  while (dist.get(out.at(-1)) > 0) out.push(out.at(-1).links.reduce((b, l) => (dist.get(l[0]) < dist.get(b[0]) ? l : b))[0]);
+  while (dist.get(out[out.length - 1]) > 0) out.push(out[out.length - 1].links.reduce((b, l) => (dist.get(l[0]) < dist.get(b[0]) ? l : b))[0]);
   return out.map(({ x, z }) => ({ x, z }));
 }
 const colorOf = (path) => TRAILS.find((t) => t.parts.includes(pathPoints[path]))?.color;

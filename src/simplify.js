@@ -33,7 +33,7 @@ export function distantTwins(scene, { cell = 0.5, swap = 160, min = 2000 } = {})
   const pairs = [];
   scene.updateMatrixWorld(true);
   scene.traverse((m) => {
-    if (!m.isMesh || m.isInstancedMesh || !m.visible || Object.hasOwn(m.material, 'onBeforeCompile') || triangles(m.geometry) < min) return;
+    if (!m.isMesh || m.isInstancedMesh || !m.visible || Object.prototype.hasOwnProperty.call(m.material, 'onBeforeCompile') || triangles(m.geometry) < min) return;
     if (Object.keys(m.geometry.attributes).some((k) => !['position', 'normal', 'color'].includes(k)) || m.matrixWorld.determinant() !== 1) return;
     pairs.push(m);
   });

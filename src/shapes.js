@@ -11,12 +11,12 @@ export const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 
 /** Zjemní řadu průřezů hladkou křivkou. */
 export function refine(rows, n) {
-  const src = rows[0][0] > rows.at(-1)[0] ? [...rows].reverse() : rows, out = [];
+  const src = rows[0][0] > rows[rows.length - 1][0] ? [...rows].reverse() : rows, out = [];
   for (let i = 0; i < src.length - 1; i++) for (let j = 0; j < n; j++) {
     const t = j / n, [a, b, c, d] = [src[Math.max(0, i - 1)], src[i], src[i + 1], src[Math.min(src.length - 1, i + 2)]];
     out.push(b.map((v, k) => k ? v + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * v + 4 * c[k] - d[k] + t * (3 * (v - c[k]) + d[k] - a[k]))) : lerp(v, c[k], t)));
   }
-  out.push(src.at(-1));
+  out.push(src[src.length - 1]);
   return out;
 }
 const geometry = (pos, idx) => {
@@ -32,7 +32,7 @@ export function loft(rows, seg = 18, n = 3) {
     const a = i * seg + j, b = i * seg + (j + 1) % seg; idx.push(a, b, a + seg, b, b + seg, a + seg);
   }
   const lo = pos.length / 3, last = (rs.length - 1) * seg;
-  pos.push(0, rs[0][0], rs[0][3], 0, rs.at(-1)[0], rs.at(-1)[3]);
+  pos.push(0, rs[0][0], rs[0][3], 0, rs[rs.length - 1][0], rs[rs.length - 1][3]);
   for (let j = 0; j < seg; j++) { const k = (j + 1) % seg; idx.push(lo, k, j, lo + 1, last + j, last + k); }
   return geometry(pos, idx);
 }

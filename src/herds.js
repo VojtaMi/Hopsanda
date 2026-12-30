@@ -41,7 +41,7 @@ export class Herd {
   /** Náhodné místo, oblíbené (love) má víc losů. */
   choose(places) {
     let k = this.rand() * places.reduce((s, p) => s + (p.love ?? 1), 0);
-    return places.find((p) => (k -= p.love ?? 1) < 0) ?? places.at(-1);
+    return places.find((p) => (k -= p.love ?? 1) < 0) ?? places[places.length - 1];
   }
   /** Zůstane na místě, na oblíbeném déle. */
   rest(place) { this.goal = null; this.wait = (50 + this.rand() * 150) * (place?.love ? 2.8 : 1); }

@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body class="loading">
-  <div id="loading"><b>Hopsanda</b><span>Modeluju krajinu…</span><div class="bar"><i></i></div></div>
+  <div id="loading"><b>Hopsanda</b><span>Spouštím hru…</span><div class="bar"><i></i></div><section id="loading-debug" aria-live="polite"><b>Průběh načítání</b><ol></ol><p hidden></p></section></div>
   <main id="menu">
     <div class="eyebrow">Jizerské hory</div>
     <h1>Hopsanda</h1>
@@ -82,6 +82,7 @@
   </div>
   <div id="turn"><svg viewBox="0 0 64 64"><rect x="8" y="20" width="48" height="26" rx="4"/><path d="M22 10a16 16 0 0 1 22 2M44 5v8h-8"/></svg><b>Otoč telefon na šířku</b></div>
   <div id="lost" hidden><b>Grafika vypadla</b><p>Zařízení nejspíš došla paměť.</p><button>Načíst znovu</button></div>
+  <script src="/diagnostics.js"></script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
