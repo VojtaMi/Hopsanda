@@ -24,14 +24,15 @@ export function installFog() {
 export function createSky(uTime) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTime, uSun: { value: SUN_DIR }, uBaked: { value: null } },
+    uniforms: { uTime, uSun: { value: SUN_DIR }, uBaked: { value: null }, uLite: { value: 0 } },
     vertexShader: `varying vec3 vDir;
       void main(){ vDir = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position,1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `varying vec3 vDir; uniform float uTime; uniform vec3 uSun;
+    fragmentShader: `varying vec3 vDir; uniform float uTime; uniform vec3 uSun; uniform float uLite;
       float h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       float fbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.3; a*=0.5; } return s; }
+      float fbmLite(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<2;i++){ s+=a*n(p); p=p*2.03+7.3; a*=0.5; } return s; }
       uniform samplerCube uBaked;
       void main(){
         vec3 d = normalize(vDir); float y = max(d.y, 0.0); float s = max(dot(d,uSun),0.0);
@@ -42,8 +43,10 @@ export function createSky(uTime) {
         col = mix(col, vec3(0.13,0.17,0.36), smoothstep(0.15,0.8,y));
         col = mix(col, vec3(1.0,0.50,0.20), pow(s,6.0)*(1.0-smoothstep(0.0,0.5,y))*0.9);
         vec2 q = d.xz/(y+0.16)*vec2(2.6,3.8) + uTime*0.004;
-        float cover = smoothstep(0.40,0.70,fbm(q))*smoothstep(0.015,0.12,y);
-        float lit = 1.0-smoothstep(0.34,0.71,fbm(q+uSun.xz*0.32));
+        float cloud, lit;
+        if(uLite > 0.5){ cloud=fbmLite(q); lit=1.0-smoothstep(0.34,0.71,cloud); }
+        else { cloud=fbm(q); lit=1.0-smoothstep(0.34,0.71,fbm(q+uSun.xz*0.32)); }
+        float cover = smoothstep(0.40,0.70,cloud)*smoothstep(0.015,0.12,y);
         vec3 cc = mix(vec3(0.22,0.18,0.27), vec3(1.35,0.64,0.38), lit*(0.35+0.65*pow(s,1.5)));
         col = mix(col, cc, cover*0.72);
         #endif

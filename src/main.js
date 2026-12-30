@@ -172,7 +172,7 @@ const player = new Player(scene, {
   smash(solid) { smash(barricades.find((b) => b.solid === solid)); },
 }, { pace: TOUCH ? 0.75 : 1 });
 if (TOUCH) for (const id of ['vcela', 'kobylka']) { player.setCharacter(id); lighten(player.model.root, 0.011, (m) => !m.frustumCulled || m.material.transparent); }
-const updateTwins = TOUCH ? distantTwins(world) : null;
+let updateTwins = TOUCH ? distantTwins(world) : null;
 const missions = new Missions(scene, hud);
 
 // --- ovládání ---
@@ -410,7 +410,8 @@ function measure(dt) {
   stats.textContent = [
     Math.round(samples.length / elapsed) + ' FPS  ·  95 % snímků do ' + Math.ceil(p95) + ' ms',
     (normal ? 'Úsporná' : 'Automatická') + '  ·  ' + canvas.width + ' × ' + canvas.height + (TOUCH ? '' : '  ·  G přepnout'),
-    TOUCH ? 'Procesor ' + Math.round(busy / samples.length) + ' ms na snímek' : adapter,
+    'CPU ' + Math.round(busy / samples.length) + ' ms  ·  ' + renderer.info.render.calls + ' volání  ·  ' + Math.round(renderer.info.render.triangles / 1000) + ' tis. trojúhelníků',
+    adapter,
   ].join('\n');
   elapsed = busy = 0;
   samples.length = 0;
@@ -418,6 +419,8 @@ function measure(dt) {
 /** Úsporný režim: bez stínů a květin, řidší tráva, hrubší dálka. */
 function setSaver(on) {
   const grass = veg.grass;
+  if (on && !updateTwins) updateTwins = distantTwins(world);
+  sky.material.uniforms.uLite.value = on ? 1 : 0;
   if (!on) {
     scale = normal.scale;
     grass.limit = normal.grass;
