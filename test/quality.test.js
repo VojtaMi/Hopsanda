@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Matrix4, MeshBasicMaterial, BoxGeometry, Scene } from 'three';
 import { MIN_SCALE, Quality, SAVER_SCALE } from '../src/quality.js';
 import { createLod } from '../src/lod.js';
+import { leafy } from '../src/vegetation.js';
 import { coarseIndex } from '../src/terrain.js';
 
 /** Pustí hru na daný počet sekund a vrátí, co automatika udělala. */
@@ -66,4 +67,11 @@ test('Hrubý dílec terénu pokryje stejnou plochu a navazuje na jemný okraj', 
   const open = [...edges].filter(([, n]) => n === 1).map(([k]) => k.split(',').map((v) => at(+v)));
   assert.equal(open.length, size * 4);
   for (const [[ax, az], [bx, bz]] of open) assert.ok(Math.abs(ax - bx) + Math.abs(az - bz) === 1 && (ax === bx ? ax % size === 0 : az % size === 0));
+});
+
+test('Střední tvar listnáče drží obrys podrobného a je výrazně lehčí', () => {
+  const [full, simple] = [leafy(), leafy(true)], count = (g) => g.attributes.position.count / 3;
+  assert.ok(count(simple) < count(full) * 0.3, `${count(simple)} z ${count(full)}`);
+  full.computeBoundingBox(); simple.computeBoundingBox();
+  for (const side of ['min', 'max']) for (const axis of ['x', 'y', 'z']) assert.ok(Math.abs(full.boundingBox[side][axis] - simple.boundingBox[side][axis]) < 0.45, side + axis);
 });
