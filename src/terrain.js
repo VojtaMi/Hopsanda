@@ -413,6 +413,18 @@ export function colorAt(x, z, h, out) {
   return out;
 }
 
+/** Dílec země z polí 2 × 2. Krajní pole drží všechny body obvodu, aby vedle jemného dílce nevznikly škvíry. */
+export function coarseIndex(row, col, size, stride) {
+  const out = [], at = (i, j) => (row + j) * stride + col + i;
+  for (let j = 0; j < size; j += 2) for (let i = 0; i < size; i += 2) {
+    const a = at(i, j), b = at(i, j + 2), c = at(i + 2, j + 2), d = at(i + 2, j);
+    if (i && j && i + 2 < size && j + 2 < size) { out.push(a, b, d, b, c, d); continue; }
+    const rim = [a, ...(i ? [] : [at(0, j + 1)]), b, ...(j + 2 < size ? [] : [at(i + 1, size)]), c, ...(i + 2 < size ? [] : [at(size, j + 1)]), d, ...(j ? [] : [at(i + 1, 0)])];
+    rim.forEach((p, k) => out.push(at(i + 1, j + 1), p, rim[(k + 1) % rim.length]));
+  }
+  return out;
+}
+
 export function createTerrain(scene) {
   const group = new THREE.Group();
   const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N).rotateX(-Math.PI / 2);
@@ -492,7 +504,7 @@ export function createTerrain(scene) {
     geo.index.array.fill(0, first, first + BED.w / CELL * 6);
   }
   // Dílce sdílejí vrcholy i normály. Vlastní indexy a meze umožní ořez mimo záběr.
-  const tile = 50;
+  const tile = 50, parts = [];
   for (let row = 0; row < N; row += tile) for (let col = 0; col < N; col += tile) {
     const part = new THREE.BufferGeometry();
     for (const attr of ['position', 'normal', 'color', 'aMask', 'aSpur']) part.setAttribute(attr, geo.attributes[attr]);
@@ -514,7 +526,19 @@ export function createTerrain(scene) {
     mesh.receiveShadow = true;
     mesh.renderOrder = 1; // až po stromech a trávě, zakryté pixely se pak nepočítají
     group.add(mesh);
+    if (indices[0] === indices[1] || indices.some((v, i) => i % 3 === 0 && v === indices[i + 1])) continue; // díra pro potok
+    const simple = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(part.attributes)) simple.setAttribute(name, attr);
+    simple.setIndex(coarseIndex(row, col, tile, W));
+    simple.boundingBox = part.boundingBox; simple.boundingSphere = part.boundingSphere;
+    const far = new THREE.Mesh(simple, mat);
+    far.receiveShadow = true; far.renderOrder = 1; far.visible = false;
+    group.add(far); parts.push({ mesh, far });
   }
+  /** Dílce dál než range se kreslí hrubě. */
+  const update = (camera, range) => {
+    for (const { mesh, far } of parts) mesh.visible = !(far.visible = mesh.geometry.boundingBox.distanceToPoint(camera.position) > range);
+  };
 
   // vzdálené kopce: hrubá síť, pod hratelnou plochou zapuštěná
   const far = new THREE.PlaneGeometry(6000, 6000, 150, 150).rotateX(-Math.PI / 2);
@@ -540,5 +564,5 @@ export function createTerrain(scene) {
   const dataTex = new THREE.DataTexture(tex, W, W, THREE.RGBAFormat, THREE.HalfFloatType);
   dataTex.minFilter = dataTex.magFilter = THREE.LinearFilter;
   dataTex.needsUpdate = true;
-  return { dataTex };
+  return { dataTex, update };
 }

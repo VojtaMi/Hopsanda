@@ -153,5 +153,7 @@ export function createPond(scene, uTime) {
   reed.receiveShadow = true; reed.computeBoundingSphere();
   scene.add(reed);
 
-  return { update(dt) { wheel.rotation.x += dt * 0.75; } };
+  // Z větší dálky jsou stébla tenčí než pixel.
+  const { center, radius } = reed.boundingSphere;
+  return { update(dt, camera) { wheel.rotation.x += dt * 0.75; reed.visible = camera.position.distanceTo(center) < radius + 220; } };
 }

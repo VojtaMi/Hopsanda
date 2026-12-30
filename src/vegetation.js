@@ -135,9 +135,9 @@ function vegetationBatches(scene, groups, detail, distant, stone, foliage) {
     };
     return { list, near: make(detail[type], true), far: make(distant[type], false) };
   });
-  const NEAR = 110, rings = Array.from({ length: 28 }, () => []);
+  const rings = Array.from({ length: 28 }, () => []);
   const frustum = new THREE.Frustum(), vp = new THREE.Matrix4(), bounds = new THREE.Sphere();
-  return (camera) => {
+  return (camera, NEAR) => {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const { list, near, far } of batches) {
@@ -626,9 +626,10 @@ export function createVegetation(scene, dataTex, uTime) {
   const grass = carpet(tuft, 54000);
 
   const flowers = createFlowers(scene, dataTex, uTime);
-  function update(camera, x, z) {
+  /** near: do jaké vzdálenosti jsou stromy podrobné. */
+  function update(camera, x, z, near = 110) {
     uCenter.value.set(x, z);
-    const frustum = updateTrees(camera);
+    const frustum = updateTrees(camera, near);
     grass.cull(frustum);
     flowers.update(camera);
     mushrooms.update(camera);

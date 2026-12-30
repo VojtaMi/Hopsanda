@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { addSolid } from './solids.js';
 import { scatter } from './vegetation.js';
+import { createLod } from './lod.js';
 import { rng } from './utils.js';
 import { SUN_DIR } from './sky.js';
 import { FARMS, FIELDS, heightAt, pathDist } from './terrain.js';
@@ -71,6 +72,13 @@ function appleTree(ripe) {
     for (let k = 0; k < 6; k++) { const a = r() * 6.28, v = r() * 1.3 - 0.75, h = Math.sqrt(1 - v * v); b.add(new THREE.IcosahedronGeometry(0.095, 0), ripe, x + Math.cos(a) * h * s, y + v * s * 0.82, z + Math.sin(a) * h * s); }
   });
   for (let k = 0; k < 7; k++) { const a = r() * 6.28, d = 0.6 + r() * 1.3; b.add(new THREE.IcosahedronGeometry(0.085, 0), ripe, Math.cos(a) * d, 0.06, Math.sin(a) * d); }
+  return b.geometry();
+}
+
+/** Jabloň do dálky: jen obrys koruny a kmen. */
+function appleFar() {
+  const b = new Builder().add(new THREE.CylinderGeometry(0.11, 0.2, 2.2, 4, 1, true), 0x5a4430, 0, 0.9, 0);
+  [[0, 3, 0, 1.35], [0.75, 2.45, -0.25, 1.15], [-0.65, 2.45, 0.45, 1.2]].forEach(([x, y, z, s], i) => b.add(new THREE.IcosahedronGeometry(s, 0).scale(1, 0.85, 1), [0x5d8232, 0x6c9139, 0x4f742c][i], x, y, z, i, i));
   return b.geometry();
 }
 
@@ -163,13 +171,14 @@ export function createFields(scene, uTime) {
   lights.castShadow = false; scene.add(lights);
 
   const trees = orchard(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, envMapIntensity: 0.5 }), up = new THREE.Vector3(0, 1, 0);
-  [0xc8301f, 0xd9b53a].forEach((ripe, k) => {
-    const list = trees.filter((_, i) => (i % 3 === 0) === (k === 1)), mesh = new THREE.InstancedMesh(appleTree(ripe), mat, list.length);
-    list.forEach(({ x, z, s, rot }, i) => {
-      mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - 0.05, z), new THREE.Quaternion().setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s)));
+  const apples = [0xc8301f, 0xd9b53a].map((ripe, k) => {
+    const list = trees.filter((_, i) => (i % 3 === 0) === (k === 1));
+    const places = list.map(({ x, z, s, rot }) => {
       addSolid({ x, z, r: 0.24 * s, top: heightAt(x, z) + 3 * s, noStand: true, tree: true });
+      return new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - 0.05, z), new THREE.Quaternion().setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s));
     });
-    mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); scene.add(mesh);
+    return createLod(scene, appleTree(ripe), appleFar(), mat, places, 70);
   });
-  return scatter(scene, cropModels(), crops(), uTime, { swap: 19, fade: [130, 180], sway: true });
+  const plants = scatter(scene, cropModels(), crops(), uTime, { swap: 19, fade: [130, 180], sway: true });
+  return { update(camera) { plants.update(camera); for (const a of apples) a.update(camera); } };
 }

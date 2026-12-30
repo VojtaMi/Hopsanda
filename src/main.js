@@ -21,6 +21,7 @@ import { Boom } from './boom.js';
 import { Litter } from './litter.js';
 import { Eyes } from './eyes.js';
 import { Hud } from './hud.js';
+import { MIN_SAVER, MIN_SCALE, Quality, SAVER_SCALE } from './quality.js';
 import { Missions } from './missions.js';
 import { startAudio, suspendAudio, toggleMute, ambience, sfx } from './audio.js';
 
@@ -65,7 +66,7 @@ sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shado
 Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 420 });
 scene.add(sun, sun.target, new THREE.HemisphereLight(0xb6bfe5, 0x967559, 1.8));
 
-const { dataTex } = createTerrain(scene);
+const terrain = createTerrain(scene), { dataTex } = terrain;
 const veg = createVegetation(scene, dataTex, uTime);
 const barricades = createBuildings(scene);
 createTrails(scene, veg);
@@ -299,7 +300,9 @@ function readInput() {
 // --- rozlišení se přizpůsobí výkonu ---
 const maxScale = () => Math.min(devicePixelRatio, 1.25);
 const initialScale = () => integrated ? Math.min(maxScale(), Math.max(0.6, 1280 / innerWidth)) : maxScale();
-let scale = initialScale(), slow = 0, fast = 0;
+const saverScale = () => Math.min(maxScale(), SAVER_SCALE, 1280 / innerWidth);
+const quality = new Quality();
+let scale = initialScale(), manualGraphics = false;
 function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { if (!normal) scale = initialScale(); resize(); }); resize();
 const stats = $('#performance');
@@ -332,29 +335,42 @@ function measure(dt) {
   elapsed = 0;
   samples.length = 0;
 }
-function toggleGraphics() {
+/** Úsporný režim: bez stínů a květin, řidší tráva, hrubší dálka. */
+function setSaver(on) {
   const grass = veg.grass;
-  if (normal) {
+  if (!on) {
     scale = normal.scale;
     grass.limit = normal.grass;
     normal = null;
   } else {
     normal = { scale, grass: grass.limit };
-    scale = Math.min(scale, 0.65, 1280 / innerWidth);
+    scale = Math.min(scale, saverScale());
     grass.limit = 9500;
   }
   sun.castShadow = !normal;
   veg.flowers.visible = !normal;
-  slow = fast = 0;
+  quality.reset();
   resize();
+}
+function toggleGraphics() {
+  manualGraphics = true;
+  setSaver(!normal);
   showStats(true);
 }
 function adapt(dt) {
-  if (normal) return;
-  if (dt > 1 / 42) { slow += dt; fast = 0; } else { fast += dt; slow = Math.max(0, slow - dt * 2); }
-  if (slow > 1.5 && scale > 0.6) { scale = Math.max(0.6, scale - 0.12); slow = 0; resize(); }
-  else if (slow > 1.5 && veg.grass.limit > 19000) { veg.grass.limit -= 8500; slow = 0; }
-  if (fast > 15 && scale < maxScale()) { scale = Math.min(maxScale(), scale + 0.08); fast = 0; resize(); }
+  const max = normal ? saverScale() : maxScale();
+  const act = quality.next(dt, { scale, max, saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
+  if (act === 'saver') { setSaver(true); hud.toast('Úsporná grafika', 'Klávesou G ji vypneš', 3); }
+  else if (act === 'grass') veg.grass.limit -= 8500;
+  else if (act) {
+    scale = act === 'lower' ? Math.max(normal ? MIN_SAVER : MIN_SCALE, scale - 0.12) : Math.min(max, scale + 0.08);
+    resize();
+  }
+}
+/** Přeloží shadery předem, aby se nepřekládaly až za jízdy. Nic nekreslí: celý svět naráz slabá grafika nezvládne. */
+function warmUp() {
+  // Slabá grafika nejspíš přejde do úsporného režimu, ať je připravený i ten.
+  for (const shadows of integrated ? [false, true] : [true]) { sun.castShadow = shadows; renderer.compile(scene, camera); }
 }
 
 const snap = new THREE.Vector3();
@@ -384,8 +400,9 @@ function step(dt) {
   }
   litter.update(dt);
   updateCamera(dt, uTime.value);
-  pond.update(dt); windmill.update(dt);
-  veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20);
+  pond.update(dt, camera); windmill.update(dt);
+  veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20, normal ? 65 : 110);
+  terrain.update(camera, normal ? 150 : Infinity);
   scree.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null;
   lizards.update(dt, player.pos, view); birds.update(dt, player.pos, view); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
@@ -397,12 +414,13 @@ function step(dt) {
 }
 const timer = new THREE.Timer();
 choose('kobylka');
+warmUp();
 let manual = false;
 renderer.setAnimationLoop((t) => {
   timer.update(t); const raw = timer.getDelta();
   if (paused || manual) return;
   measure(raw);
-  adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.05));
+  adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.1));
 });
 $('#loading').remove();
 if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
