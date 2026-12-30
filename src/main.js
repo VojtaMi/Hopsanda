@@ -21,7 +21,7 @@ import { Litter } from './litter.js';
 import { Eyes } from './eyes.js';
 import { Hud } from './hud.js';
 import { uPixel } from './lod.js';
-import { MIN_SCALE, Quality, SAVER_SCALE } from './quality.js';
+import { MIN_SCALE, Quality, SAVER_SCALE, TOUCH_SCALE } from './quality.js';
 import { Missions } from './missions.js';
 import { TOUCH, Touch } from './touch.js';
 import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx } from './audio.js';
@@ -364,16 +364,17 @@ function readInput() {
 const maxScale = () => TOUCH ? Math.min(devicePixelRatio, 1.5, Math.sqrt(9e5 / (innerWidth * innerHeight))) : Math.min(devicePixelRatio, 1.25);
 const initialScale = () => integrated ? Math.min(maxScale(), Math.max(0.6, 1280 / innerWidth)) : maxScale();
 const saverScale = () => TOUCH ? maxScale() : Math.min(maxScale(), SAVER_SCALE, 1280 / innerWidth);
+const minScale = () => TOUCH ? Math.min(TOUCH_SCALE, maxScale()) : MIN_SCALE;
 const quality = new Quality();
 let scale = initialScale(), manualGraphics = false;
 function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { scale = TOUCH ? Math.min(scale, maxScale()) : normal ? saverScale() : initialScale(); resize(); }); resize();
 const stats = $('#performance');
 const samples = [];
-let elapsed = 0, warmup = 0, normal = null;
+let elapsed = 0, warmup = 0, normal = null, busy = 0, hudWait = 0;
 function resetStats() {
   samples.length = 0;
-  elapsed = 0;
+  elapsed = busy = 0;
   warmup = 0.6;
   stats.textContent = 'Měřím výkon…';
 }
@@ -393,9 +394,9 @@ function measure(dt) {
   stats.textContent = [
     Math.round(samples.length / elapsed) + ' FPS  ·  95 % snímků do ' + Math.ceil(p95) + ' ms',
     (normal ? 'Úsporná' : 'Automatická') + '  ·  ' + canvas.width + ' × ' + canvas.height + (TOUCH ? '' : '  ·  G přepnout'),
-    TOUCH ? '' : adapter,
-  ].join('\n').trim();
-  elapsed = 0;
+    TOUCH ? 'Procesor ' + Math.round(busy / samples.length) + ' ms na snímek' : adapter,
+  ].join('\n');
+  elapsed = busy = 0;
   samples.length = 0;
 }
 /** Úsporný režim: bez stínů a květin, řidší tráva, hrubší dálka. */
@@ -422,11 +423,11 @@ function toggleGraphics() {
 }
 function adapt(dt) {
   // Na telefonu se i v úsporném režimu ladí rozlišení, režim si hráč volí v menu.
-  const act = quality.next(dt, TOUCH ? { scale, max: maxScale(), saver: false, manual: true, grass: false } : { scale, max: maxScale(), saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
+  const act = quality.next(dt, TOUCH ? { scale, max: maxScale(), saver: false, manual: true, grass: false, floor: minScale(), probe: true } : { scale, max: maxScale(), saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
   if (act === 'saver') { setSaver(true); hud.toast('Úsporná grafika', 'Klávesou G ji vypneš', 3); }
   else if (act === 'grass') veg.grass.limit -= 8500;
   else if (act) {
-    scale = act === 'lower' ? Math.max(MIN_SCALE, scale - 0.12) : Math.min(maxScale(), scale + 0.08);
+    scale = act === 'lower' ? Math.max(minScale(), scale - 0.12) : Math.min(maxScale(), scale + (act === 'undo' ? 0.12 : 0.08));
     resize();
   }
 }
@@ -473,7 +474,10 @@ function step(dt) {
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   snap.set(Math.round((player.pos.x + Math.sin(cam.yaw) * 28) / q) * q, player.pos.y, Math.round((player.pos.z + Math.cos(cam.yaw) * 28) / q) * q);
   sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN_DIR, 220);
-  if (playing) hud.draw(player, cam.yaw, missions.markers(), dt);
+  // Na telefonu stačí mapu a kompas překreslit asi dvacetkrát za sekundu.
+  hudWait += dt;
+  if (playing && (!TOUCH || hudWait > 0.045)) { hud.draw(player, cam.yaw, missions.markers(), hudWait); hudWait = 0; }
+  if (!playing) hudWait = 0;
   renderer.render(scene, camera);
 }
 const timer = new THREE.Timer();
@@ -487,7 +491,7 @@ renderer.setAnimationLoop((t) => {
   timer.update(t); const raw = timer.getDelta();
   if (paused || turned || manual) return;
   measure(raw);
-  adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.1));
+  adapt(Math.min(raw, 0.1)); const from = performance.now(); step(Math.min(raw, 0.1)); if (warmup <= 0) busy += performance.now() - from;
 });
 $('#loading').remove(); document.body.classList.remove('loading'); performance.mark('hotovo');
 if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };

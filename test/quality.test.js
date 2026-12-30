@@ -75,3 +75,28 @@ test('Střední tvar listnáče drží obrys podrobného a je výrazně lehčí'
   full.computeBoundingBox(); simple.computeBoundingBox();
   for (const side of ['min', 'max']) for (const axis of ['x', 'y', 'z']) assert.ok(Math.abs(full.boundingBox[side][axis] - simple.boundingBox[side][axis]) < 0.45, side + axis);
 });
+
+/** Telefon: pace(scale) je délka snímku při daném rozlišení. */
+function phone(pace, seconds) {
+  const q = new Quality(), state = { scale: 1.5, max: 1.5, saver: false, manual: true, grass: false, floor: 1, probe: true }, acts = [];
+  for (let t = 0; t < seconds;) {
+    const dt = pace(state.scale), act = q.next(dt, state);
+    t += dt;
+    if (act) acts.push(act);
+    if (act === 'lower') state.scale = Math.max(1, state.scale - 0.12);
+    if (act === 'undo') state.scale = Math.min(1.5, state.scale + 0.12);
+  }
+  return { acts, scale: state.scale };
+}
+
+test('Když telefon nebrzdí rozlišení, obraz zůstane ostrý', () => {
+  const { acts, scale } = phone(() => 1 / 35, 25);
+  assert.deepEqual(acts, ['lower', 'undo']);
+  assert.equal(scale, 1.5);
+});
+
+test('Když rozlišení pomáhá, telefon ho sníží, ale jen k dolní mezi', () => {
+  const { acts, scale } = phone((s) => 0.05 * (s / 1.5) ** 2, 30);
+  assert.ok(acts.filter((a) => a === 'lower').length >= 3);
+  assert.ok(scale >= 1 && scale < 1.2, `rozlišení ${scale}`);
+});
