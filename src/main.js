@@ -158,12 +158,14 @@ const player = new Player(scene, {
   },
   splash(force, at) { const big = force > 7; puff(at, big ? 34 : 14, big ? 4 : 2); if (force > 0) sfx.splash(force); },
   smash(solid) { smash(barricades.find((b) => b.solid === solid)); },
-});
+}, { pace: TOUCH ? 0.75 : 1 });
 const missions = new Missions(scene, hud);
 
 // --- ovládání ---
+/** Kamera za zády: odstup, o kolik couvne na 1 m/s a o kolik stupňů se při rychlosti rozšíří záběr. Na malém displeji zůstává blíž. */
+const CHASE = TOUCH ? { dist: 4, back: 0.02, widen: 7 } : { dist: 4.35, back: 0.07, widen: 17 };
 const keys = new Set(); let mouseJump = false, playing = false, paused = false;
-const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: 4.35, idle: 9, target: player.pos.clone(), eyes: false }, boom = new Boom(), eyes = new Eyes();
+const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: CHASE.dist, idle: 9, target: player.pos.clone(), eyes: false }, boom = new Boom(), eyes = new Eyes();
 const head = new THREE.Vector3(), soon = new THREE.Vector3();
 /** Pohled z očí postavy a zpět za záda. */
 function toggleEyes() { cam.eyes = !cam.eyes; eyes.id = null; cam.pitch = cam.eyes ? 0 : 0.14; boom.arm.v = 0.3; boom.arm.vel = 0; }
@@ -326,7 +328,7 @@ function updateCamera(dt, t) {
     return;
   }
   look.copy(cam.target); look.y += 1.65; head.copy(look);
-  const back = cam.dist + player.speed * 0.07;
+  const back = cam.dist + player.speed * CHASE.back;
   cam.yaw += boom.follow({ head, yaw: cam.yaw, heading: player.yaw, pitch: cam.pitch, dist: back, speed: player.speed, idle: cam.idle }, dt);
   // Před zdí kamera uhne na volnou stranu, řízení i myš zůstanou podle cam.yaw.
   const view = cam.yaw + boom.swing({ head, soon: soon.copy(head).addScaledVector(player.vel, 0.25), yaw: cam.yaw, pitch: cam.pitch, dist: back }, dt);
@@ -344,7 +346,7 @@ function updateCamera(dt, t) {
   shake = Math.max(0, shake - dt);
   camera.position.copy(want).add({ x: (Math.random() - 0.5) * shake * 0.5, y: (Math.random() - 0.5) * shake * 0.5, z: 0 });
   camera.lookAt(look);
-  camera.fov = damp(camera.fov, 54 + clamp(player.speed / 22) * 17, 4, dt); camera.updateProjectionMatrix();
+  camera.fov = damp(camera.fov, 54 + clamp(player.speed / 22) * CHASE.widen, 4, dt); camera.updateProjectionMatrix();
 }
 
 const input = { x: 0, z: 0, sprint: false, jump: false };

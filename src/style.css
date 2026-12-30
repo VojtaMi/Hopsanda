@@ -79,7 +79,9 @@ kbd { font: inherit; min-width: 74px; text-align: center; border: 1px solid rgb(
 #jump { position: absolute; right: calc(var(--r) + 14px); bottom: calc(var(--b) + 10px); width: 104px; height: 104px; border-radius: 50%; display: grid; place-content: center; justify-items: center; background: rgb(18 20 16 / .5); border: 2px solid var(--accent); }
 #jump svg { width: 38px; pointer-events: none; } #jump span { font-size: 12px; line-height: 1.1; max-width: 80px; text-align: center; pointer-events: none; }
 #jump.on { background: var(--accent); color: #15160f; text-shadow: none; }
-#tools { position: absolute; top: 12px; right: calc(var(--r) + 100px); display: grid; grid-template-columns: 44px 44px; gap: 6px; }
+#tools { position: absolute; top: 12px; right: calc(var(--r) + 100px); display: grid; grid-template-columns: 44px; gap: 6px; }
+#openmap { position: absolute; top: 8px; right: calc(var(--r) - 6px); width: 100px; height: 100px; border-radius: 50%; background: none; }
+#openmap:active { background: rgb(255 255 255 / .25); }
 #tools button { height: 44px; display: grid; place-content: center; background: rgb(18 20 16 / .62); }
 #tools button:active { background: var(--accent); color: #15160f; } #tools svg { width: 24px; pointer-events: none; }
 .touch #mini { top: 14px; right: var(--r); width: 88px; }
