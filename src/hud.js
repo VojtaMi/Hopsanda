@@ -59,10 +59,11 @@ export class Hud {
     document.documentElement.style.setProperty('--accent', c.color);
     $('#who').textContent = c.name;
     document.querySelectorAll('[data-badge]').forEach((e) => e.toggleAttribute('hidden', e.dataset.badge !== id));
-    $('#jumphint').textContent = c.vehicle === 'boty' ? 'Drž a pusť' : 'Přeskok';
+    this.jumpHint(c.vehicle === 'boty' ? 'Drž a pusť' : 'Přeskok');
     $('#spring').style.visibility = c.vehicle === 'boty' ? 'visible' : 'hidden';
     document.querySelectorAll('[data-char]').forEach((e) => e.classList.toggle('on', e.dataset.char === id));
   }
+  jumpHint(text) { for (const e of document.querySelectorAll('.jumphint')) if (e.textContent !== text) e.textContent = text; }
   toast(t, sub = '', dur = 2.6) { $('#toast').innerHTML = ''; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = t; s.textContent = sub; $('#toast').append(b, s); $('#toast').className = 'show'; this.toastT = dur; }
   combo(n) { const e = $('#combo'); e.textContent = n > 1 ? `Přesný odraz ×${n}` : 'Přesný odraz'; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
   missions(list) {
@@ -75,8 +76,7 @@ export class Hud {
       const action = player.grounded
         ? (player.held ? 'Pusť pro odraz' : 'Drž pro odraz')
         : 'Drž pro plachtění';
-      const hint = $('#jumphint');
-      if (hint.textContent !== action) hint.textContent = action;
+      this.jumpHint(action);
     }
     $('#speed').textContent = Math.round(player.speed * 3.6);
     this.drawMap(this.mini, 190, 0.85, player, markers, true);

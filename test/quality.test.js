@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, MeshBasicMaterial, BoxGeometry, Scene } from 'three';
-import { MIN_SCALE, Quality, SAVER_SCALE } from '../src/quality.js';
+import { MIN_SCALE, Quality, SAVER_SCALE, TOUCH_SCALE } from '../src/quality.js';
 import { createLod } from '../src/lod.js';
 import { leafy } from '../src/vegetation.js';
 import { coarseIndex } from '../src/terrain.js';
@@ -74,4 +74,14 @@ test('Střední tvar listnáče drží obrys podrobného a je výrazně lehčí'
   assert.ok(count(simple) < count(full) * 0.3, `${count(simple)} z ${count(full)}`);
   full.computeBoundingBox(); simple.computeBoundingBox();
   for (const side of ['min', 'max']) for (const axis of ['x', 'y', 'z']) assert.ok(Math.abs(full.boundingBox[side][axis] - simple.boundingBox[side][axis]) < 0.45, side + axis);
+});
+
+test('Na telefonu rozlišení neklesne pod vlastní mez a grafiku hra nepřepne', () => {
+  const q = new Quality(), state = { scale: 1.5, max: 1.5, saver: false, manual: true, grass: false, floor: TOUCH_SCALE };
+  for (let t = 0; t < 30; t += 1 / 18) {
+    const act = q.next(1 / 18, state);
+    assert.ok(act === null || act === 'lower', act);
+    if (act) state.scale = Math.max(TOUCH_SCALE, state.scale - 0.12);
+  }
+  assert.equal(state.scale, TOUCH_SCALE);
 });

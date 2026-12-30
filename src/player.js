@@ -13,8 +13,9 @@ const SCREE_DRAG = { jednokolka: 0.5, boty: 0.22 };
 const SPRING_DELAY = 0.09, MIN_IMPACT = 12, MAX_BOUNCE_HEIGHT = 1.5;
 
 export class Player {
-  constructor(scene, events, { advancedJumps = false } = {}) {
+  constructor(scene, events, { advancedJumps = false, pace = 1 } = {}) {
     this.advancedJumps = advancedJumps;
+    this.pace = pace; // násobek rychlosti obou postav
     this.scene = scene; this.events = events;
     this.pos = new THREE.Vector3(START.x, heightAt(START.x, START.z), START.z);
     this.vel = new THREE.Vector3();
@@ -124,7 +125,7 @@ export class Player {
     if (sprint && this.grounded) this.energy -= (wheel ? 17 : 10) * dt;
     else if (this.grounded) this.energy += (wheel && onPath && this.speed > 5 ? 26 : 13) * dt;
     let slope = 0;
-    let top = (sprint ? d.sprint : d.speed) + this.boost;
+    let top = (sprint ? d.sprint : d.speed) * this.pace + this.boost;
     if (this.grounded) {
       this.boost = Math.max(0, this.boost - dt * (this.sinceLand > 0.4 ? 9 : 1));
       if (wheel && !onPath) top *= 0.72;
