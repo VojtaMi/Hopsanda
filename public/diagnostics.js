@@ -14,11 +14,12 @@
     current = null;
   }
   function showError(message) {
+    var lastStage = current ? current.label : 'před spuštěním inicializace';
     closeCurrent('CHYBA');
     if (!loading.parentNode) document.body.appendChild(loading);
     document.body.classList.add('loading');
     errorBox.hidden = false;
-    errorBox.textContent = 'Inicializace se zastavila po ' + elapsed(performance.now() - started) + '.\n' + message;
+    errorBox.textContent = 'Inicializace se zastavila po ' + elapsed(performance.now() - started) + '.\nPoslední krok: ' + lastStage + '.\n' + message;
   }
 
   window.__hopsandaDiagnostics = {
@@ -29,7 +30,7 @@
       var time = document.createElement('span');
       item.appendChild(time);
       list.appendChild(item);
-      current = { item: item, started: performance.now() };
+      current = { item: item, label: label, started: performance.now() };
       document.querySelector('#loading span').textContent = label;
       document.querySelector('#loading .bar i').style.transform = 'scaleX(' + progress + ')';
     },
@@ -52,6 +53,8 @@
     var error = event.error;
     var message = error && error.message ? error.message : event.message || 'Nepodařilo se načíst skript nebo modul.';
     if (event.filename) message += '\n' + event.filename + (event.lineno ? ':' + event.lineno : '');
+    if (event.target && event.target.tagName === 'SCRIPT' && event.target.src) message += '\nSkript: ' + event.target.src;
+    if (!error && (!event.filename || event.message === 'Script error.')) message += '\nChromium skryl detail výjimky; uvedený krok a skript pomohou určit, kde vznikla.';
     if (error && error.stack) message += '\n' + error.stack;
     showError(message);
   }, true);
