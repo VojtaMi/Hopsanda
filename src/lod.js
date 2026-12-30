@@ -1,8 +1,19 @@
 // Pevně rozmístěné modely: zblízka plný tvar, dál zjednodušený. Celek se ořezává naráz.
 import * as THREE from 'three';
 
+/** Kolik metrů zabere jeden pixel na metr vzdálenosti. Nastavuje se každý snímek. */
+export const uPixel = { value: 0.002 };
+/**
+ * Pro shadery rostlin. thicken: o kolik rozšířit stéblo s poloměrem r, aby mělo v dálce d aspoň pixel a nezrnilo.
+ * calm: kývání se do dálky uklidní, pohyb menší než pixel by jen blikal.
+ */
+export const THIN = `uniform float uPixel;
+float thicken(float d, float r) { return clamp(0.5*uPixel*d - r, 0.0, 0.1); }
+float calm(float d) { return 1.0 - smoothstep(40.0, 80.0, d); }
+`;
+
 /** detail, distant: geometrie, matrices: místa, swap: vzdálenost výměny. */
-export function createLod(scene, detail, distant, mat, matrices, swap) {
+export function createLod(scene, detail, distant, mat, matrices, swap, shadow = true) {
   const [near, far] = [detail, distant].map((geo) => {
     const mesh = new THREE.InstancedMesh(geo, mat, matrices.length);
     matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
@@ -12,7 +23,7 @@ export function createLod(scene, detail, distant, mat, matrices, swap) {
     scene.add(mesh);
     return mesh;
   });
-  near.castShadow = true;
+  near.castShadow = shadow;
   const close = new Array(matrices.length).fill(null);
   return {
     near, far,

@@ -1,12 +1,14 @@
 // Rybník s rákosím a molem, na západním břehu mlýn s otáčivým kolem.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
+import { THIN, createLod, uPixel } from './lod.js';
 import { addSolid } from './solids.js';
 import { rng } from './utils.js';
 import { CELL, HALF, POND, heightAt, pathDist, shore, waterDepth } from './terrain.js';
 
 export const MILL = { x: -265.5, z: 297 };
 const WHEEL = { x: -260.1, z: 294.5, y: POND.level + 1.5, r: 2.7 };
+const REED_END = 260; // dál už rákos není vidět, 60 m předtím se plynule ztrácí
 const PIER = { x: -206, z0: 313.5, z1: 301, y: POND.level + 0.55 };
 
 function water(scene, uTime) {
@@ -137,23 +139,28 @@ export function createPond(scene, uTime) {
   lights.castShadow = false; scene.add(lights);
 
   // --- rákosí ---
-  const clump = new Builder();
-  for (let i = 0; i < 6; i++) {
-    const a = i * 2.4, r = 0.12 + (i % 3) * 0.12, h = 1.5 + (i % 4) * 0.28, t = 0.1 + (i % 3) * 0.05;
-    clump.at(Math.cos(a) * r, 0, Math.sin(a) * r, a).add(new THREE.ConeGeometry(0.045, h, 3), i % 2 ? 0x6d7a34 : 0x8a8a42, 0, h / 2, 0, 0, 0, t);
-    if (i % 2 === 0) clump.add(new THREE.CylinderGeometry(0.045, 0.045, 0.26, 5), 0x4a2d18, -Math.sin(t) * h * 0.36, h * 0.86, 0, 0, 0, t);
-  }
+  /** Trs ze stébel stems. V dálce jich stačí méně a silnějších, na stejných místech. */
+  const clump = (stems, r0, sides) => {
+    const c = new Builder();
+    for (const i of stems) {
+      const a = i * 2.4, r = 0.12 + (i % 3) * 0.12, h = 1.5 + (i % 4) * 0.28, t = 0.1 + (i % 3) * 0.05;
+      c.at(Math.cos(a) * r, 0, Math.sin(a) * r, a).add(new THREE.ConeGeometry(r0, h, 3, 1, true), i % 2 ? 0x6d7a34 : 0x8a8a42, 0, h / 2, 0, 0, 0, t);
+      if (i % 2 === 0) c.add(new THREE.CylinderGeometry(r0, r0, 0.26, sides), 0x4a2d18, -Math.sin(t) * h * 0.36, h * 0.86, 0, 0, 0, t);
+    }
+    return c.geometry();
+  };
   const list = reeds(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   mat.onBeforeCompile = (s) => {
-    s.uniforms.uTime = uTime;
-    s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += sin(uTime*1.5 + instanceMatrix[3].x*0.4 + instanceMatrix[3].z*0.3)*position.y*position.y*0.035;');
+    Object.assign(s.uniforms, { uTime, uPixel });
+    s.vertexShader = 'uniform float uTime;\n' + THIN + s.vertexShader.replace('#include <begin_vertex>', `
+      float rd = distance(instanceMatrix[3].xyz, cameraPosition), rs = 1.0 - smoothstep(${(REED_END - 60).toFixed(1)}, ${REED_END.toFixed(1)}, rd);
+      vec3 transformed = position*rs;
+      transformed.xz += normal.xz*thicken(rd, 0.02)*rs;
+      transformed.x += sin(uTime*1.5 + instanceMatrix[3].x*0.4 + instanceMatrix[3].z*0.3)*position.y*position.y*0.035*rs*calm(rd);`);
   };
-  const reed = new THREE.InstancedMesh(clump.geometry(), mat, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  list.forEach(({ x, z, s, rot }, i) => reed.setMatrixAt(i, m.compose(new THREE.Vector3(x, heightAt(x, z) - 0.05, z), q.setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s))));
-  reed.receiveShadow = true; reed.computeBoundingSphere();
-  scene.add(reed);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const places = list.map(({ x, z, s, rot }) => m.clone().compose(new THREE.Vector3(x, heightAt(x, z) - 0.05, z), q.setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s)));
+  const reed = createLod(scene, clump([0, 1, 2, 3, 4, 5], 0.045, 5), clump([1, 2, 3], 0.055, 3), mat, places, 40, false), { center, radius } = reed.far.boundingSphere;
 
-  // Z větší dálky jsou stébla tenčí než pixel.
-  const { center, radius } = reed.boundingSphere;
-  return { update(dt, camera) { wheel.rotation.x += dt * 0.75; reed.visible = camera.position.distanceTo(center) < radius + 220; } };
+  return { update(dt, camera) { wheel.rotation.x += dt * 0.75; reed.update(camera); reed.far.visible = reed.far.count > 0 && camera.position.distanceTo(center) < radius + REED_END; } };
 }

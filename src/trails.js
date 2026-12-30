@@ -28,10 +28,11 @@ export const POSTS = [
 // --- síť cest: body cest jsou uzly, křižovatka spojí blízké body různých cest ---
 const nodes = pathPoints.flatMap((pts, path) => pts.map((p, i) => ({ x: p.x, z: p.z, path, links: [], last: i === pts.length - 1 })));
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const within = (a, b, d) => Math.abs(a.x - b.x) < d && Math.abs(a.z - b.z) < d && gap(a, b) < d;
 nodes.forEach((a, i) => {
   const link = (b) => { const d = gap(a, b); a.links.push([b, d]); b.links.push([a, d]); };
   if (!a.last) link(nodes[i + 1]);
-  for (let j = i + 1; j < nodes.length; j++) if (nodes[j].path !== a.path && gap(a, nodes[j]) < 4.5) link(nodes[j]);
+  for (let j = i + 1; j < nodes.length; j++) if (nodes[j].path !== a.path && within(a, nodes[j], 4.5)) link(nodes[j]);
 });
 const nearest = (x, z) => nodes.reduce((b, n) => (gap(n, { x, z }) < gap(b, { x, z }) ? n : b));
 const cache = new Map();
@@ -116,7 +117,7 @@ export function turns(trees) {
     let last = -99;
     for (let i = REACH + 2; i < way.length - REACH; i++) {
       const a = way[i - REACH], p = way[i], c = way[i + REACH], bend = Math.atan2((p.x - a.x) * (c.z - p.z) - (p.z - a.z) * (c.x - p.x), (p.x - a.x) * (c.x - p.x) + (p.z - a.z) * (c.z - p.z));
-      const crossing = pathPoints.some((o) => !parts.includes(o) && o.some((q) => gap(q, p) < 5));
+      const crossing = pathPoints.some((o) => !parts.includes(o) && o.some((q) => within(q, p, 5)));
       if (i - last < 12 || Math.abs(bend) < (crossing ? 0.35 : 0.95) || Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 48 || Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 36) continue;
       const q = way[i - 1], l = gap(q, p), dx = (p.x - q.x) / l, dz = (p.z - q.z) / l;
       const tree = trees.find((t) => gap(t, q) < 5.5), outer = bend > 0 ? 1 : -1;

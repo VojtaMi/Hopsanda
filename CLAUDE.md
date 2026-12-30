@@ -7,3 +7,13 @@
 - Když všechno projde, slouči větev do `main` a worktree i větev smaž.
 - Když jsou v hlavní složce necommitnuté změny, které slučování brání, nesahej na ně a zeptej se.
 - Do `main` slučuje vždy jen jedna instance. Na GitHub pushuj, jen když o to uživatel požádá.
+
+# Výkon
+
+Hra má běžet i na staré integrované grafice (Intel HD 3000), tam v úsporném režimu (klávesa G) aspoň na 25–30 FPS. FPS ukazuje klávesa P.
+
+- Co se opakuje nebo je vidět zdálky, má mít jednoduchý tvar do dálky: `createLod` (`src/lod.js`) nebo `scatter` (`src/vegetation.js`).
+- Velké celky děl na dílce (`Builder.tiles`), ať se mimo záběr nekreslí.
+- Tenká stébla v dálce rozšiř a kývání uklidni přes `THIN` z `src/lod.js`, jinak zrní.
+- Nikdy nevykresluj celý svět naráz, slabá grafika to nevydrží a ztratí se kontext WebGL. Shadery připravuje `warmUp` v `src/main.js`.
+- U větších přírůstků změř FPS před změnou a po ní, i v úsporném režimu. Hra otevřená v jiném okně měření zkreslí.

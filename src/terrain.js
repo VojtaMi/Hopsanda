@@ -63,7 +63,7 @@ export function fieldAt(x, z) {
   }
   return { field: best, inside };
 }
-const farmDist = (x, z) => Math.min(...FARMS.map((f) => Math.hypot(x - f.x, z - f.z)));
+const farmDist = (x, z) => { let d = Infinity; for (const f of FARMS) d = Math.min(d, Math.hypot(x - f.x, z - f.z)); return d; };
 export const VIADUCT = { x: -30, z0: -272, z1: 160, y: 30 };
 
 const TOWN_Y = 9, CASTLE_Y = 66;
@@ -317,7 +317,9 @@ export function gladeAt(x, z) {
 }
 export function forestAt(x, z) {
   let f = smooth(165, 225, x + (noise(x / 40, z / 40) - 0.5) * 70);
-  f = Math.max(f, smooth(0.54, 0.62, fbm(x / 95 + 3, z / 95 + 71, 3)));
+  if (f < 1) f = Math.max(f, smooth(0.54, 0.62, fbm(x / 95 + 3, z / 95 + 71, 3)));
+  // na volné louce už dál není co ubírat, jen kopec s hradem má vlastní les
+  if (f === 0 && Math.max(Math.abs(x - CASTLE.x), Math.abs(z - CASTLE.z)) > 100) return 0;
   f *= smooth(100, 135, townDist(x, z)) * smooth(48, 75, Math.hypot(x - CASTLE.x, z - CASTLE.z));
   f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
   f *= smooth(1.25, 1.7, shore(x, z)) * smooth(-3, -9, fieldAt(x, z).inside) * smooth(24, 36, farmDist(x, z));
@@ -342,7 +344,10 @@ export function litterAt(x, z) {
   const s = screeAt(x, z);
   return { leaf: f * (1 - n) * (1 - s), needle: f * n * (1 - s) };
 }
-export const flowersAt = (x, z) => smooth(0.52, 0.66, fbm(x / 28 + 5, z / 28 + 90, 2)) * (1 - forestAt(x, z) * 0.6) * (1 - gladeAt(x, z) * 0.75);
+export const flowersAt = (x, z) => {
+  const f = smooth(0.52, 0.66, fbm(x / 28 + 5, z / 28 + 90, 2));
+  return f && f * (1 - forestAt(x, z) * 0.6) * (1 - gladeAt(x, z) * 0.75);
+};
 
 const CROP_SOIL = { obili: [0.42, 0.29, 0.075], zeli: [0.15, 0.10, 0.055], slunecnice: [0.20, 0.17, 0.05], oranice: [0.17, 0.105, 0.06] };
 /** Kolik trávy zbude: na oraných polích a na dvoře statku žádná. */
@@ -397,19 +402,22 @@ function brookGround(col, mask, normal, mat) {
   const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.renderOrder = 1;
   return mesh;
 }
+const shade = new THREE.Color(), SHADES = [
+  new THREE.Color(0.42, 0.33, 0.10), new THREE.Color(0.23, 0.16, 0.085), new THREE.Color(0.2, 0.14, 0.075), new THREE.Color(0.095, 0.115, 0.036), new THREE.Color(0.085, 0.085, 0.032), new THREE.Color(0.105, 0.112, 0.108), new THREE.Color(0.075, 0.06, 0.032), new THREE.Color(0.10, 0.12, 0.09),
+];
 export function colorAt(x, z, h, out) {
   const n = fbm(x / 34, z / 34, 3), field = noise(x / 75 + 20, z / 75);
   out.setRGB(lerp(0.11, 0.24, n), lerp(0.17, 0.27, n), 0.045);
-  if (field > 0.62) out.lerp(new THREE.Color(0.42, 0.33, 0.10), smooth(0.62, 0.68, field) * 0.55);
+  if (field > 0.62) out.lerp(SHADES[0], smooth(0.62, 0.68, field) * 0.55);
   const { field: crop, inside } = fieldAt(x, z), soil = CROP_SOIL[crop.kind];
-  if (soil && inside > -1) out.lerp(new THREE.Color(...soil), smooth(-1, 1.5, inside) * 0.92);
-  out.lerp(new THREE.Color(0.23, 0.16, 0.085), smooth(17, 9, farmDist(x, z)) * 0.8); // udusaný dvůr
-  out.lerp(new THREE.Color(0.2, 0.14, 0.075), smooth(5, 2.5, Math.hypot(x - SHELTER.x, z - SHELTER.z)) * 0.8); // ušlapáno u altánku
-  out.lerp(new THREE.Color(0.095, 0.115, 0.036), gladeAt(x, z) * 0.75); // na pasece mech
-  out.lerp(new THREE.Color(0.085, 0.085, 0.032), forestAt(x, z) * 0.8);
-  out.lerp(new THREE.Color(0.105, 0.112, 0.108), screeAt(x, z) * 0.95);
-  out.lerp(new THREE.Color(0.075, 0.06, 0.032), smooth(1.06, 0.94, shore(x, z))); // bahno u vody
-  out.lerp(new THREE.Color(0.10, 0.12, 0.09), smooth(120, 330, h) * 0.6);
+  if (soil && inside > -1) out.lerp(shade.setRGB(...soil), smooth(-1, 1.5, inside) * 0.92);
+  out.lerp(SHADES[1], smooth(17, 9, farmDist(x, z)) * 0.8); // udusaný dvůr
+  out.lerp(SHADES[2], smooth(5, 2.5, Math.hypot(x - SHELTER.x, z - SHELTER.z)) * 0.8); // ušlapáno u altánku
+  out.lerp(SHADES[3], gladeAt(x, z) * 0.75); // na pasece mech
+  out.lerp(SHADES[4], forestAt(x, z) * 0.8);
+  out.lerp(SHADES[5], screeAt(x, z) * 0.95);
+  out.lerp(SHADES[6], smooth(1.06, 0.94, shore(x, z))); // bahno u vody
+  out.lerp(SHADES[7], smooth(120, 330, h) * 0.6);
   return out;
 }
 
@@ -440,7 +448,7 @@ export function createTerrain(scene) {
     tex[k * 4] = half(h);
     tex[k * 4 + 1] = half(turf(x, z, PD[k], paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
     tex[k * 4 + 2] = half(flowersAt(x, z));
-    spur.set(springAxis(x, z), k * 2);
+    spur.set(x < -385 || x > -316 || z < 202 || z > 269 ? [99, 99] : springAxis(x, z), k * 2); // jinde pěšina ke studánce není
     tex[k * 4 + 3] = half(1);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));

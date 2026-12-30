@@ -6,6 +6,7 @@ import { BED, bankDist, bedSize, inBed } from './brookbed.js';
 import { addSolid } from './solids.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
+import { THIN, uPixel } from './lod.js';
 
 const rand = rng(77);
 
@@ -178,14 +179,14 @@ export function scatter(scene, models, items, uTime, { swap, fade, sway, patch =
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side });
     mat.customProgramCacheKey = () => `drobnosti-${sway}`;
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uTime, uRange: { value: new THREE.Vector3(from, to0, to1) } });
-      s.vertexShader = 'uniform float uTime; uniform vec3 uRange;\n' + s.vertexShader
+      Object.assign(s.uniforms, { uTime, uPixel, uRange: { value: new THREE.Vector3(from, to0, to1) } });
+      s.vertexShader = 'uniform float uTime; uniform vec3 uRange;\n' + THIN + s.vertexShader
         .replace('#include <begin_vertex>', `
           vec3 fp = instanceMatrix[3].xyz; float fd = distance(fp, cameraPosition);
           float fs = step(uRange.x, fd) * (1.0 - smoothstep(uRange.y, uRange.z, fd)) * smoothstep(0.7, 2.2, fd);
           vec3 transformed = position*fs;
           ${sway ? `float fw = sin(uTime*1.7 + fp.x*0.22 + fp.z*0.17) + 0.5*sin(uTime*3.9 + fp.x*0.9);
-          transformed.xz += vec2(0.13,0.05)*fw*position.y*position.y*fs;
+          transformed.xz += normal.xz*thicken(fd, 0.012)*fs + vec2(0.13,0.05)*fw*position.y*position.y*fs*calm(fd);
           vColor.rgb *= mix(vec3(0.75,0.85,0.7), vec3(1.35,1.15,0.8), fract(fp.x*7.3));` : 'vColor.rgb *= 0.8 + 0.35*fract(fp.x*7.3);'}`);
       if (!sway) return;
       s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0,1.0,0.0);');
@@ -402,7 +403,7 @@ function placeCones(trees) {
 function deadWood(groups, free) {
   const rand = rng(911), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
   const taken = [...groups.spruce, ...groups.leafy, ...groups.rock].map(({ elements: m }) => ({ x: m[12], z: m[14] }));
-  const clear = (x, z, d) => taken.every((t) => Math.hypot(t.x - x, t.z - z) > d);
+  const clear = (x, z, d) => taken.every((t) => Math.abs(t.x - x) > d || Math.abs(t.z - z) > d || Math.hypot(t.x - x, t.z - z) > d);
   const put = (type, x, y, z, rot, tilt, s) => {
     groups[type].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q.setFromEuler(e.set(tilt, rot, 0)), new THREE.Vector3(s, s, s)));
     taken.push({ x, z });
@@ -546,7 +547,7 @@ export function createVegetation(scene, dataTex, uTime) {
     geo = mergeVertices(geo);
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal);
-    g.setAttribute('color', geo.attributes.color);
+    g.setAttribute('color', geo.attributes.color); g.setAttribute('aSide', geo.attributes.aSide);
     if (geo.index) g.setIndex(geo.index);
     const off = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) { off[i * 4] = rand() * tile; off[i * 4 + 1] = rand() * tile; off[i * 4 + 2] = rand(); off[i * 4 + 3] = rand() * 6.28; }
@@ -555,8 +556,8 @@ export function createVegetation(scene, dataTex, uTime) {
     g.setAttribute('aOff', visible);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uTime, uCenter, uData: { value: dataTex }, uBank: { value: bankTex } });
-      s.vertexShader = 'uniform float uTime; uniform vec2 uCenter; uniform highp sampler2D uData; uniform highp sampler2D uBank; attribute vec4 aOff;\n' + s.vertexShader
+      Object.assign(s.uniforms, { uTime, uPixel, uCenter, uData: { value: dataTex }, uBank: { value: bankTex } });
+      s.vertexShader = 'uniform float uTime; uniform vec2 uCenter; uniform highp sampler2D uData; uniform highp sampler2D uBank; attribute vec4 aOff; attribute vec2 aSide;\n' + THIN + s.vertexShader
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0,1.0,0.0);')
         .replace('#include <begin_vertex>', `
           vec2 gp = aOff.xy;
@@ -566,7 +567,7 @@ export function createVegetation(scene, dataTex, uTime) {
           float gs = (0.65 + 0.7*aOff.z) * (1.0 - smoothstep(0.65, 1.0, distance(gp, uCenter)/mix(17.0, ${(tile * 0.49).toFixed(1)}, aOff.w/6.28))) * smoothstep(0.7, 2.2, distance(vec3(gp.x, gd.x + 0.4, gp.y), cameraPosition));
           gs *= smoothstep(0.1, 0.75, gd.y);
           float gc = cos(aOff.w), gn = sin(aOff.w);
-          vec3 transformed = position*gs; transformed.xz = mat2(gc,gn,-gn,gc)*transformed.xz;
+          vec3 transformed = position*gs; transformed.xz += aSide*thicken(distance(vec3(gp.x, gd.x, gp.y), cameraPosition), 0.017)*min(gs, 1.0); transformed.xz = mat2(gc,gn,-gn,gc)*transformed.xz;
           float gw = sin(uTime*1.7 + gp.x*0.22 + gp.y*0.17) + 0.5*sin(uTime*3.9 + gp.x*0.9);
           transformed.xz += vec2(0.13,0.05)*gw*position.y*position.y*gs;
           transformed += vec3(gp.x, gd.x - 0.04, gp.y);
@@ -610,18 +611,21 @@ export function createVegetation(scene, dataTex, uTime) {
     return layer;
   };
 
-  const pos = [], col = [];
+  const pos = [], col = [], side = []; // side: kam se stéblo rozšiřuje, špička zůstává
   for (let i = 0; i < 5; i++) {
     const a = i * 2.4, r = 0.05 + (i % 3) * 0.09, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.38 + ((i * 37) % 10) * 0.035;
     const dx = Math.cos(a + 1.2) * 0.019, dz = Math.sin(a + 1.2) * 0.019, bx = Math.cos(a) * 0.16, bz = Math.sin(a) * 0.16;
     const A = [x - dx, 0, z - dz], B = [x + dx, 0, z + dz], C = [x - dx * 0.7 + bx * 0.35, h * 0.6, z - dz * 0.7 + bz * 0.35], D = [x + dx * 0.7 + bx * 0.35, h * 0.6, z + dz * 0.7 + bz * 0.35], E = [x + bx, h, z + bz];
     pos.push(...A, ...B, ...C, ...B, ...D, ...C, ...C, ...D, ...E);
+    const right = [dx / 0.019, dz / 0.019], left = right.map((v) => -v);
+    side.push(...left, ...right, ...left, ...right, ...right, ...left, ...left, ...right, 0, 0);
     const lo = [0.055, 0.085, 0.02], mi = [0.17, 0.25, 0.055], hi = [0.53, 0.54, 0.14];
     col.push(...lo, ...lo, ...mi, ...lo, ...mi, ...mi, ...mi, ...mi, ...hi);
   }
   const tuft = new THREE.BufferGeometry();
   tuft.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   tuft.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  tuft.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 2));
   tuft.computeVertexNormals();
   const grass = carpet(tuft, 54000);
 

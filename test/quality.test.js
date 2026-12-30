@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, MeshBasicMaterial, BoxGeometry, Scene } from 'three';
-import { MIN_SAVER, MIN_SCALE, Quality, SAVER_SCALE } from '../src/quality.js';
+import { MIN_SCALE, Quality, SAVER_SCALE } from '../src/quality.js';
 import { createLod } from '../src/lod.js';
 import { coarseIndex } from '../src/terrain.js';
 
@@ -11,7 +11,7 @@ function run(fps, seconds, state) {
   for (let t = 0; t < seconds; t += 1 / fps) {
     const act = q.next(1 / fps, state);
     if (act) acts.push(act);
-    if (act === 'lower') state.scale = Math.max(state.saver ? MIN_SAVER : MIN_SCALE, state.scale - 0.12);
+    if (act === 'lower') state.scale = Math.max(MIN_SCALE, state.scale - 0.12);
     if (act === 'saver') { state.saver = true; state.scale = state.max = SAVER_SCALE; }
   }
   return acts;
@@ -21,6 +21,7 @@ test('Pomalý počítač přejde do úsporného režimu, až když nestačí roz
   const state = { scale: 0.8, max: 1, saver: false, manual: false, grass: true }, acts = run(18, 8, state);
   assert.deepEqual(acts.slice(0, 3), ['lower', 'lower', 'saver']);
   assert.ok(state.saver);
+  assert.deepEqual(run(12, 20, state), [], 'v úsporném režimu se rozlišení dál nesnižuje');
 });
 
 test('Kolísavé snímky přepnutí nezdrží', () => {

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import './style.css';
 import { clamp, damp, angleDiff } from './utils.js';
 import { installFog, createSky, SUN_DIR, FOG_DENSITY } from './sky.js';
 import { createTerrain, heightAt, pathPoints, forestAt, waterDepth, POND, TOWN } from './terrain.js';
@@ -21,11 +20,18 @@ import { Boom } from './boom.js';
 import { Litter } from './litter.js';
 import { Eyes } from './eyes.js';
 import { Hud } from './hud.js';
-import { MIN_SAVER, MIN_SCALE, Quality, SAVER_SCALE } from './quality.js';
+import { uPixel } from './lod.js';
+import { MIN_SCALE, Quality, SAVER_SCALE } from './quality.js';
 import { Missions } from './missions.js';
 import { startAudio, suspendAudio, toggleMute, ambience, sfx } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
+/** Ukáže, co se právě připravuje, a nechá prohlížeč překreslit. Karta na pozadí nekreslí, proto časovač. */
+async function stage(text, done) {
+  performance.mark(text);
+  $('#loading span').textContent = text; $('#loading i').style.transform = `scaleX(${done})`;
+  await new Promise((resolve) => { const t = setTimeout(resolve, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); resolve(); })); });
+}
 installFog();
 function adapterName(gl) {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -66,8 +72,11 @@ sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shado
 Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 420 });
 scene.add(sun, sun.target, new THREE.HemisphereLight(0xb6bfe5, 0x967559, 1.8));
 
+await stage('Barvím louky a cesty…', 0.2);
 const terrain = createTerrain(scene), { dataTex } = terrain;
+await stage('Sázím lesy…', 0.35);
 const veg = createVegetation(scene, dataTex, uTime);
+await stage('Stavím město a hrad…', 0.6);
 const barricades = createBuildings(scene);
 createTrails(scene, veg);
 createRuin(scene);
@@ -76,7 +85,9 @@ const lizards = createLizards(scene);
 const pond = createPond(scene, uTime);
 createBrook(scene, uTime);
 const windmill = createWindmill(scene);
+await stage('Osévám pole…', 0.75);
 const fields = createFields(scene, uTime);
+await stage('Budím zvířata a lidi…', 0.85);
 const fauna = createAnimals(scene, veg);
 const people = createPeople(scene, { barricades });
 /** Odkud je pták slyšet: strana podle pohledu a síla podle vzdálenosti. */
@@ -304,7 +315,7 @@ const saverScale = () => Math.min(maxScale(), SAVER_SCALE, 1280 / innerWidth);
 const quality = new Quality();
 let scale = initialScale(), manualGraphics = false;
 function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', () => { if (!normal) scale = initialScale(); resize(); }); resize();
+addEventListener('resize', () => { scale = normal ? saverScale() : initialScale(); resize(); }); resize();
 const stats = $('#performance');
 const samples = [];
 let elapsed = 0, warmup = 0, normal = null;
@@ -344,7 +355,7 @@ function setSaver(on) {
     normal = null;
   } else {
     normal = { scale, grass: grass.limit };
-    scale = Math.min(scale, saverScale());
+    scale = saverScale();
     grass.limit = 9500;
   }
   sun.castShadow = !normal;
@@ -358,12 +369,11 @@ function toggleGraphics() {
   showStats(true);
 }
 function adapt(dt) {
-  const max = normal ? saverScale() : maxScale();
-  const act = quality.next(dt, { scale, max, saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
+  const act = quality.next(dt, { scale, max: maxScale(), saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
   if (act === 'saver') { setSaver(true); hud.toast('Úsporná grafika', 'Klávesou G ji vypneš', 3); }
   else if (act === 'grass') veg.grass.limit -= 8500;
   else if (act) {
-    scale = act === 'lower' ? Math.max(normal ? MIN_SAVER : MIN_SCALE, scale - 0.12) : Math.min(max, scale + 0.08);
+    scale = act === 'lower' ? Math.max(MIN_SCALE, scale - 0.12) : Math.min(maxScale(), scale + 0.08);
     resize();
   }
 }
@@ -400,6 +410,7 @@ function step(dt) {
   }
   litter.update(dt);
   updateCamera(dt, uTime.value);
+  uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / canvas.height;
   pond.update(dt, camera); windmill.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20, normal ? 65 : 110);
   terrain.update(camera, normal ? 150 : Infinity);
@@ -414,6 +425,7 @@ function step(dt) {
 }
 const timer = new THREE.Timer();
 choose('kobylka');
+await stage('Ladím světla…', 0.93);
 warmUp();
 let manual = false;
 renderer.setAnimationLoop((t) => {
@@ -422,5 +434,5 @@ renderer.setAnimationLoop((t) => {
   measure(raw);
   adapt(Math.min(raw, 0.1)); step(Math.min(raw, 0.1));
 });
-$('#loading').remove();
+$('#loading').remove(); document.body.classList.remove('loading'); performance.mark('hotovo');
 if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
