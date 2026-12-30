@@ -387,7 +387,7 @@ function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, 
 addEventListener('resize', () => { scale = TOUCH ? Math.min(scale, maxScale()) : normal ? saverScale() : initialScale(); resize(); }); resize();
 const stats = $('#performance');
 const samples = [];
-let elapsed = 0, warmup = 0, normal = null, busy = 0, hudWait = 0;
+let elapsed = 0, warmup = 0, normal = null, busy = 0, hudWait = 0, saverSlow = 0;
 function resetStats() {
   samples.length = 0;
   elapsed = busy = 0;
@@ -419,6 +419,7 @@ function measure(dt) {
 /** Úsporný režim: bez stínů a květin, řidší tráva, hrubší dálka. */
 function setSaver(on) {
   const grass = veg.grass;
+  saverSlow = 0;
   if (on && !updateTwins) updateTwins = distantTwins(world);
   sky.material.uniforms.uLite.value = on ? 1 : 0;
   if (!on) {
@@ -441,6 +442,21 @@ function toggleGraphics() {
   showStats(true);
 }
 function adapt(dt) {
+  // Úsporný režim může na slabém GPU potřebovat ještě menší obraz a méně trávy.
+  if (normal && !TOUCH) {
+    saverSlow = dt > 1 / 24 ? saverSlow + dt : Math.max(0, saverSlow - dt * 2);
+    if (saverSlow > 0.9) {
+      const nextScale = Math.max(0.36, scale - 0.1);
+      const nextGrass = Math.max(2500, veg.grass.limit - 1700);
+      if (nextScale !== scale || nextGrass !== veg.grass.limit) {
+        scale = nextScale;
+        veg.grass.limit = nextGrass;
+        resize();
+      }
+      saverSlow = 0;
+    }
+    return;
+  }
   // Na telefonu se i v úsporném režimu ladí rozlišení, režim si hráč volí v menu.
   const act = quality.next(dt, TOUCH ? { scale, max: maxScale(), saver: false, manual: true, grass: false, floor: minScale() } : { scale, max: maxScale(), saver: !!normal, manual: manualGraphics, grass: veg.grass.limit > 19000 });
   if (act === 'saver') { setSaver(true); hud.toast('Úsporná grafika', 'Klávesou G ji vypneš', 3); }
