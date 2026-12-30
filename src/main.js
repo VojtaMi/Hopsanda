@@ -72,7 +72,7 @@ const sky = createSky(uTime);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(s, 0.02).texture; scene.environmentIntensity = 0.55; pm.dispose();
 }
 scene.add(sky);
-if (TOUCH && !location.search.includes('obloha')) bakeSky(renderer, sky);
+if (TOUCH) bakeSky(renderer, sky);
 const sun = new THREE.DirectionalLight(0xffb16a, 5.2);
 sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.12;
 Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 1, far: 420 });
