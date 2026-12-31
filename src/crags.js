@@ -1,11 +1,12 @@
 // Skály v severovýchodním lese: hranaté bloky ze šikmých vrstev, na všechny římsy jde doskočit.
 import * as THREE from 'three';
-import { BLOCKS, CRAGS, CRAG_STONES, DIP } from './cragplan.js';
+import { BLOCKS, CRAGS, CRAG_FERNS, CRAG_STONES, DIP } from './cragplan.js';
 import { createLod } from './lod.js';
 import { block } from './scree.js';
 import { addSolid } from './solids.js';
 import { heightAt } from './terrain.js';
 import { rng } from './utils.js';
+import { scatter } from './vegetation.js';
 
 const GREY = [0x838b85, 0x747d79, 0x8f958d, 0x7b837d].map((c) => new THREE.Color(c)), BEIGE = new THREE.Color(0xa1988a), MOSS = new THREE.Color(0x5f6f33);
 
@@ -44,7 +45,22 @@ function beds(rand) {
   return out;
 }
 
-export function createCrags(scene) {
+/** Trs kapradí: listy do oblouku, do dálky jen obrys. */
+function fern(fronds, detail) {
+  const m = new Mesher(0, 0, 0), dark = new THREE.Color(0x3f5a22), light = new THREE.Color(0x6f8f36);
+  for (let i = 0; i < fronds; i++) {
+    const a = i / fronds * 6.28 + (i % 2) * 0.3, s = Math.sin(a), c = Math.cos(a), l = 0.62 + (i % 3) * 0.1;
+    const at = (r, y, w) => [s * r * l + c * w, y, c * r * l - s * w];
+    const base = at(0, 0, 0), tip = at(1.25, 0.2, 0), D = [dark, 0.7], L = [light, 1], M = [light, 0.8];
+    if (!detail) { m.tri(base, at(0.7, 0.5, 0.15), tip, D, L, M); m.tri(base, tip, at(0.7, 0.5, -0.15), D, M, L); continue; }
+    const mid = at(0.6, 0.48, 0), l1 = at(0.45, 0.4, 0.15), r1 = at(0.45, 0.4, -0.15), l2 = at(0.85, 0.42, 0.11), r2 = at(0.85, 0.42, -0.11);
+    m.tri(base, l1, mid, D, M, L); m.tri(base, mid, r1, D, L, M);
+    m.tri(mid, l2, tip, L, M, M); m.tri(mid, tip, r2, L, M, M);
+  }
+  return m.geometry();
+}
+
+export function createCrags(scene, uTime) {
   const rand = rng(1908), levels = beds(rand), count = Math.max(...BLOCKS.map((b) => b.crag)) + 1;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const parts = Array.from({ length: count }, (_, k) => {
@@ -87,5 +103,7 @@ export function createCrags(scene) {
     addSolid({ x, z, r, top: (d) => y + r * (d < 0.76 ? 0.95 : 0.95 - (d - 0.76) * 2) });
   });
   const lods = parts.map(({ x, z, near, far }) => createLod(scene, near.geometry(), far.geometry(), mat, [new THREE.Matrix4().makeTranslation(x, CRAGS.y, z)], 95));
-  return { lods, update(camera) { for (const lod of lods) lod.update(camera); } };
+  const up = new THREE.Vector3(0, 1, 0);
+  const ferns = scatter(scene, [[fern(8, true), fern(5, false)]], CRAG_FERNS.map(({ x, y, z, s, rot }) => [0, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s))]), uTime, { swap: 22, fade: [55, 80], sway: false });
+  return { lods, update(camera) { for (const lod of lods) lod.update(camera); ferns.update(camera); } };
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cragDist } from './cragplan.js';
+import { CRAG_TREES, cragDist } from './cragplan.js';
 import { rng, noise, lerp, smooth } from './utils.js';
 import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
 import { lowerDist } from './bezdez.js';
@@ -463,6 +463,14 @@ function screeEdge(groups) {
   }
 }
 
+/** Zakrslé stromky na římsách a u paty skal. */
+function cragTrees(groups) {
+  for (const { leafy, x, y, z, s, rot, ledge } of CRAG_TREES) {
+    groups[leafy ? 'leafy' : 'spruce'].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(s, s, s)));
+    if (!ledge && s > 0.4) addSolid({ x, z, r: 0.38 * s, top: y + 5 * s, noStand: true, tree: true });
+  }
+}
+
 export function createVegetation(scene, dataTex, uTime) {
   const sway = (mat, k) => {
     mat.onBeforeCompile = (s) => {
@@ -539,6 +547,7 @@ export function createVegetation(scene, dataTex, uTime) {
   const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
   const twigItems = placeTwigs(groups);
   screeEdge(groups);
+  cragTrees(groups);
   const twigs = scatter(scene, twigModels(), twigItems, uTime, { swap: 24, fade: [45, 70], sway: false });
   // Šišky nese jen část smrků.
   const pick = rng(271), coned = [], plain = [];

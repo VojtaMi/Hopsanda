@@ -55,3 +55,41 @@ function placeStones() {
   return out;
 }
 export const CRAG_STONES = placeStones();
+
+/** Vrchol pro hlášku o nalezení. */
+export const CRAG_TOP = { x: BLOCKS[12].x, z: BLOCKS[12].z, up: CRAGS.y + 15.4 };
+/** Bloky, po kterých se skáče nahoru. Na nich nic nepřekáží. */
+export const CLIMBS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 16, 17];
+/** Bod u paty skal: mimo balvany, průrvu a místa, kde začíná výstup. */
+const footFree = (x, z, gap) => {
+  const { u, v } = toLocal(x, z);
+  return Math.abs(u + 8.2) > 2.2 + gap && !(v < -6 && u > 4 && u < 14) && !(v > 5 && u > -7 && u < 1) && CRAG_STONES.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + gap);
+};
+
+function placeGreen() {
+  const rand = rng(1909), trees = [], ferns = [];
+  // zakrslé stromky v rozích říms
+  for (const [i, b] of BLOCKS.entries()) {
+    if (CLIMBS.includes(i) || rand() < 0.35) continue;
+    const lx = (rand() < 0.5 ? -1 : 1) * (b.hw - 0.4), lz = (rand() < 0.5 ? -1 : 1) * (b.hd - 0.4), c = Math.cos(b.rot), s = Math.sin(b.rot);
+    trees.push({ leafy: rand() < 0.35, x: b.x + lx * c + lz * s, y: b.height(lx, lz) - 0.12, z: b.z - lx * s + lz * c, s: lerp(0.14, 0.3, rand()), rot: rand() * 6.28, ledge: true });
+  }
+  const around = () => toWorld((rand() - 0.5) * 72, (rand() - 0.5) * 32);
+  for (let i = 0, n = 0; i < 900 && n < 14; i++) {
+    const { x, z } = around(), d = cragDist(x, z);
+    if (d < 1.2 || d > 5 || !footFree(x, z, 0.8) || trees.some((t) => !t.ledge && Math.hypot(t.x - x, t.z - z) < 3.5)) continue;
+    n++;
+    trees.push({ leafy: n % 3 === 0, x, y: heightAt(x, z) - 0.15, z, s: lerp(0.22, 0.55, rand()), rot: rand() * 6.28 });
+  }
+  // kapradí v trsech, nejvíc těsně u stěn
+  for (let i = 0; i < 4000 && ferns.length < 130; i++) {
+    const { x, z } = around(), d = cragDist(x, z);
+    if (d < 0.3 || d > 4 || rand() < d / 5 || !footFree(x, z, 0.15)) continue;
+    for (let k = 0; k < 3; k++) {
+      const px = x + (rand() - 0.5) * 1.6 * (k > 0), pz = z + (rand() - 0.5) * 1.6 * (k > 0);
+      if (cragDist(px, pz) > 0.25) ferns.push({ x: px, y: heightAt(px, pz) - 0.03, z: pz, s: lerp(0.65, 1.25, rand()), rot: rand() * 6.28 });
+    }
+  }
+  return { trees, ferns };
+}
+export const { trees: CRAG_TREES, ferns: CRAG_FERNS } = placeGreen();
