@@ -1,6 +1,6 @@
 // Půdorys městečka: domy stojí v řadách podél ulic, průčelím k nim, zahrady mají vzadu.
 import { rng } from './utils.js';
-import { CHAPEL, COURT, FIELDS, HOMES, LANES, PLAZA, TOWN, heightAt, pathDist, pathPoints, pavedStreet, STREETS } from './terrain.js';
+import { CHAPEL, CHURCHYARD, COURT, FIELDS, HOMES, LANES, PLAZA, TOWN, heightAt, pathDist, pathPoints, pavedStreet, STREETS } from './terrain.js';
 
 const CHURCH = { x: TOWN.x + 4, z: TOWN.z - 37, hw: 7, hd: 13, rot: 0 }, HALL = { x: TOWN.x + 2, z: TOWN.z + 33, hw: 9.5, hd: 6.5, rot: 0 };
 /** Kde na hranách náměstí stojí průčelí, měřeno od středu. */
@@ -175,7 +175,10 @@ export function townPlan() {
   houses.filter((h) => Math.abs(h.rot + Math.PI / 2) < 0.1 && h.x - TOWN.x < 44).reduce((b, h) => (Math.abs(h.z - TOWN.z - 14) < Math.abs(b.z - TOWN.z - 14) ? h : b)).kind = 'hospoda';
   const yards = yardsBehind(houses, [...taken, ...HOMES, CHAPEL, ...FIELDS, { x: TOWN.x - 42, z: TOWN.z - 57, rot: 0, hw: 11, hd: 9.5 }]); // společný dvorek se nedělí na zahrady
   lamps.unshift(...SQUARE_LAMPS.map(([x, z]) => ({ x: TOWN.x + x, z: TOWN.z + z })), { x: PLAZA.x + 6.2, z: PLAZA.z + 2.6 });
-  return { houses, lamps, yards, passages: [pass], ...furnish(yards, court) };
+  // dvorek, který by zasahoval na hřbitůvek, zmizí i s vybavením
+  const clear = (p) => apart({ ...p, rot: 0, hw: 0.1, hd: 0.1 }, CHURCHYARD.area, 0), stuff = furnish(yards, court);
+  for (const k of ['fences', 'sheds', 'beds', 'trees', 'piles', 'lines']) stuff[k] = stuff[k].filter(clear);
+  return { houses, lamps, yards: yards.filter(clear), passages: [pass], ...stuff };
 }
 export const TOWN_PLAN = townPlan();
 /** Kam se ve městě dají namalovat turistické značky: lampy a přední nároží domů. Nároží má normálu rot a stranu u. */

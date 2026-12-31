@@ -7,6 +7,7 @@ import { createNearby } from './lod.js';
 import { addSolid } from './solids.js';
 import { Builder } from './builder.js';
 import { finish, palace } from './castle.js';
+import { createChurch } from './church.js';
 import { createLookout } from './lookout.js';
 import { townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
 
@@ -62,21 +63,7 @@ export function createBuildings(scene, near = scene) {
   for (const { x, z, rot, w, d, h } of TOWN_PLAN.houses) house(x, z, rot, w, d, h);
   townHall(b, glow); square(b, glow);
 
-  // --- kostel ---
-  {
-    const x = tx + 4, z = tz - 34, y = heightAt(x, z);
-    b.at(x, y, z); glow.at(x, y, z);
-    b.box(9, 28, 9, 0xd8c7a4, 0, 12, 5).box(9.8, 0.7, 9.8, 0xb7a27c, 0, 18, 5).box(10, 0.8, 10, 0xb7a27c, 0, 26, 5);
-    b.add(cone(6.4, 15, 4), 0x45504f, 0, 33.8, 5, 0, Math.PI / 4).add(new THREE.SphereGeometry(0.5, 8, 6), 0xe0b04a, 0, 41.6, 5);
-    for (const [cx, cz] of [[-4, 1], [4, 1], [-4, 9], [4, 9]]) b.add(cone(1, 5, 6), 0x45504f, cx, 28.6, cz);
-    b.box(11, 12, 17, 0xd8c7a4, 0, 4, -7);
-    b.add(cyl(0.01, 6.6, 5.5, 4), 0x8a3f2c, 0, 12.6, -7, 0, Math.PI / 4);
-    for (const s of [0, 1]) glow.box(s ? 0.1 : 1.6, 3.4, s ? 1.6 : 0.1, 0xffc070, s ? 4.52 : 0, 21.8, s ? 5 : 9.52);
-    glow.box(2, 4.5, 0.1, 0xffa850, 0, 9, 9.52);
-    b.box(2.6, 4, 0.2, 0x3e281c, 0, 2, 9.5);
-    addSolid({ x, z: z + 5, hw: 4.7, hd: 4.7, top: y + 26.4 });
-    addSolid({ x, z: z - 7, hw: 5.5, hd: 8.5, top: y + 10 });
-  }
+  createChurch(b, glow, fine);
   // --- lampy na náměstí a v ulicích ---
   {
     for (const p of TOWN_PLAN.lamps) {

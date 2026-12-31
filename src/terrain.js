@@ -48,6 +48,15 @@ export const HOMES = [
 export const CHAPEL = { x: TOWN.x - 101, z: TOWN.z + 61, rot: 1.4, hw: 1.9, hd: 2.3 };
 /** Společný dvorek za domy na konci Hradní ulice: stůl a velký strom. */
 export const COURT = { table: { x: TOWN.x - 38.2, z: TOWN.z - 59, rot: 1.66 }, tree: { x: TOWN.x - 41.8, z: TOWN.z - 55.6, s: 1.35, sy: 1.5 } };
+/** Hřbitůvek za kostelem, od středu města: zídky [odkud, kam], kříž a náhrobky [x, z, natočení]. area je celý prostor. */
+export const CHURCHYARD = {
+  area: { x: TOWN.x - 9, z: TOWN.z - 45.5, rot: 0, hw: 8.2, hd: 7.6 },
+  walls: [[[-17, -46.4], [-17, -52.9]], [[-17, -52.9], [-5.2, -52.9]], [[-2.8, -52.9], [-1.4, -52.9]], [[-1.4, -52.9], [-1.4, -50.2]]],
+  cross: [-9.2, -46.9], graves: [[-7.4, -51.9, 0], [-9.2, -51.9, 0.06], [-11, -51.9, -0.05], [-7, -48.9, 0.04], [-15.8, -49.2, 1.55], [-15.8, -47.4, 1.6]],
+  tree: { x: TOWN.x - 12.6, z: TOWN.z - 49.2, s: 0.95, sy: 1.1 },
+};
+/** Kout u Rybniční: dlážděný plácek se sochou u zdi, lavičkou a stromem. */
+export const NOOK = { x: TOWN.x - 51.6, z: TOWN.z + 37.4, half: 3.7, statue: { x: TOWN.x - 50.7, z: TOWN.z + 34.6, rot: -0.96 }, tree: { x: TOWN.x - 50.1, z: TOWN.z + 40.2, s: 0.7, sy: 0.75 } };
 /** Jak moc je tráva u stolu vyšlapaná (0–1), okraj je nepravidelný. */
 const worn = (x, z) => { const d = Math.hypot(x - COURT.table.x, z - COURT.table.z); return d > 8 ? 0 : smooth(5.4, 2.2, d + (noise(x / 2.4 + 5, z / 2.4 + 9) - 0.5) * 4); };
 const PADS = [...HOMES, CHAPEL];
@@ -143,10 +152,10 @@ export function evenly(p, step) {
 /** Náměstíčko za severovýchodním rohem náměstí: střed a poloměr dlažby. */
 export const PLAZA = { x: TOWN.x + 49, z: TOWN.z - 49, half: 7.5 };
 /** Boční ulice jsou dlážděné jen u domů, dál je z nich hlína. */
-export const pavedStreet = (street, p) => !street.side || Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 59;
-/** main: hlavní ulice se souvislými řadami domů, side: vede ven z města, end: na konci ji uzavírá dům. */
+export const pavedStreet = (street, p) => street.until ? townDist(p.x, p.z) < street.until : !street.side || Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 59;
+/** main: hlavní ulice se souvislými řadami domů, until: jak daleko od středu je dlážděná, side: vede ven z města, end: na konci ji uzavírá dům. */
 export const STREETS = [
-  ...[oldPaths[1], added.zelena, oldPaths[0]].map((pts) => ({ pts: out(pts), half: 2.6, main: true })),
+  ...[oldPaths[1], added.zelena, oldPaths[0]].map((pts) => ({ pts: out(pts), half: 2.6, main: true, ...(pts === added.zelena && { until: 84 }) })),
   { pts: evenly(town([[34, -27], [49, -49]]), 2), half: 2.2, main: true },
   { pts: [{ x: PLAZA.x, z: PLAZA.z }], half: PLAZA.half, plaza: true },
   ...[
@@ -284,14 +293,21 @@ for (const pts of FOOTPATHS) for (let k = 1; k < pts.length; k++) {
 // SD sahá na hlavních ulicích a nárožích až ke zdem, GD je ušlapaná hlína podél domů v zadních uličkách
 const SD = new Float32Array(W * W).fill(99), GD = PD.slice(), mainPts = STREETS.filter((s) => s.main).flatMap((s) => s.pts);
 for (const street of STREETS) for (const p of street.pts) {
+  // u posledních domů se dlažba zúží a rozpadne do cesty
+  const end = street.until ? smooth(street.until - 9, street.until, townDist(p.x, p.z)) : 0;
   const half = street.half, paved = pavedStreet(street, p), ci = Math.round((p.x + HALF) / CELL), cj = Math.round((p.z + HALF) / CELL);
   const corner = smooth(12, 7, Math.min(...mainPts.map((q) => Math.hypot(q.x - p.x, q.z - p.z)))) * 3.4;
-  const wide = (street.main || street.plaza || street.end ? Math.max(1.8, street.main ? 0 : corner) : corner) * smooth(92, 80, townDist(p.x, p.z));
+  const wide = (street.main || street.plaza || street.end ? Math.max(1.8, street.main ? 0 : corner) : corner) * smooth(92, 80, townDist(p.x, p.z)) * (1 - end) - end * 1.6;
   for (let j = cj - 5; j <= cj + 5; j++) for (let i = ci - 5; i <= ci + 5; i++) {
     const o = j * W + i, d = Math.hypot(i * CELL - HALF - p.x, j * CELL - HALF - p.z);
     if (paved) { SD[o] = Math.min(SD[o], d - half - wide); GD[o] = Math.min(GD[o], Math.max(0, d - half + 0.3)); }
     PD[o] = Math.min(PD[o], Math.max(0, d - half + 1.9));
   }
+}
+
+for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { // plácek se sochou
+  const ci = Math.round((NOOK.x + HALF) / CELL) + i, cj = Math.round((NOOK.z + HALF) / CELL) + j, o = cj * W + ci;
+  SD[o] = Math.min(SD[o], Math.hypot(ci * CELL - HALF - NOOK.x, cj * CELL - HALF - NOOK.z) - NOOK.half);
 }
 
 /**

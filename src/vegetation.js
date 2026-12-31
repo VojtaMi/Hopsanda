@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, COURT, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
 import { lowerDist } from './bezdez.js';
 import { BED, bankDist, bedSize, inBed } from './brookbed.js';
 import { addSolid } from './solids.js';
@@ -514,8 +514,7 @@ export function createVegetation(scene, dataTex, uTime) {
     addSolid({ x, z, r: 0.36 * scale, top: heightAt(x, z) + 5 * scale, noStand: true, tree: true });
     put('bush', x - 1, z - 1, scale);
   }
-  { // starý strom na společném dvorku v městečku, stejný jako v lese
-    const { x, z, s, sy } = COURT.tree;
+  for (const { x, z, s, sy } of [COURT.tree, CHURCHYARD.tree, NOOK.tree]) { // stromy v městečku, stejné jako v lese
     groups.leafy.push(new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - 0.15, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2.2), new THREE.Vector3(s, sy, s)));
     addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * sy, noStand: true, tree: true });
   }

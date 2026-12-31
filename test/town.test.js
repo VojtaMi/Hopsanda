@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { COURT, HOMES, PLAZA, LANES, STREETS, TOWN, heightAt, pathDist, pathPoints } from '../src/terrain.js';
+import { CHURCHYARD, COURT, HOMES, NOOK, PLAZA, LANES, STREETS, TOWN, heightAt, pathDist, pathPoints, pavedStreet } from '../src/terrain.js';
 import { TOWN_PLAN, apart } from '../src/town.js';
 import { createYards } from '../src/yards.js';
 import { Builder } from '../src/builder.js';
 import { blazes } from '../src/trails.js';
+import { createChurch } from '../src/church.js';
+import { collide } from '../src/solids.js';
 import { Player } from '../src/player.js';
 
 const { houses, lamps } = TOWN_PLAN;
@@ -62,6 +64,17 @@ test('Průjezd stojí mezi domy a ulička jím prochází volně', () => {
     for (const s of [-1, 1]) assert.ok(houses.some((h) => !apart({ ...at(s * (p.w / 2 + 0.2)), rot: p.rot, hw: 0.2, hd: 0.2 }, h, 0.1)), 'nedoléhá k domu');
     assert.ok(Math.abs(p.open) + 2.6 <= p.w / 2 + 0.1 && Math.min(...STREETS.filter((s) => !s.main).map((s) => near(at(p.open), s.pts))) < 1.2, 'oblouk není nad uličkou');
   }
+});
+test('Hřbitůvkem se od uličky projde na náměstí a v koutě u Rybniční nic nestojí v cestě', () => {
+  createChurch(new Builder(), new Builder(), new Builder());
+  for (let z = -56; z < -30; z += 0.5) { const p = { x: TOWN.x - 4, z: TOWN.z + z }; p.y = heightAt(p.x, p.z); assert.ok(!collide(p, 0.5), `překážka na ${z}`); }
+  for (const o of [CHURCHYARD.tree, NOOK.tree]) for (const h of houses) assert.ok(apart({ ...o, rot: 0, hw: 2, hd: 2 }, h, 0));
+  for (const [[x0, z0], [x1, z1]] of CHURCHYARD.walls) for (const [x, z] of [[x0, z0], [(x0 + x1) / 2, (z0 + z1) / 2], [x1, z1]]) for (const s of STREETS) assert.ok(near({ x: TOWN.x + x, z: TOWN.z + z }, s.pts) > s.half + 0.5);
+  for (const o of [NOOK.statue, NOOK.tree]) for (const s of STREETS) assert.ok(near(o, s.pts) > s.half + 1);
+});
+test('Dlažba Rybniční končí u posledních domů, Hradní vede kus ven', () => {
+  const far = (s) => Math.max(...s.pts.filter((p) => pavedStreet(s, p)).map((p) => Math.hypot(p.x - TOWN.x, p.z - TOWN.z)));
+  assert.ok(far(STREETS[1]) < 84 && far(STREETS[0]) > 88);
 });
 test('Společný dvorek je volný, koruna stromu neleze do domů a stůl je stranou od cesty', () => {
   const { tree, table } = COURT;

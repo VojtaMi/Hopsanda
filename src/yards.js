@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { createLod } from './lod.js';
 import { addSolid } from './solids.js';
-import { CHAPEL, COURT, PLAZA, heightAt } from './terrain.js';
+import { CHAPEL, COURT, NOOK, PLAZA, heightAt } from './terrain.js';
 import { TOWN_PLAN, inside } from './town.js';
 import { rng } from './utils.js';
 
@@ -198,6 +198,23 @@ export function createYards(scene, b, fine, glow) {
     b.box(0.05, 0.3, 0.05, 0x24282a, u, 3.4, 0); glow.add(new THREE.SphereGeometry(0.16, 8, 6), 0xffc878, u, 3.16, 0);
     for (const [l, r] of [[-W, u - R], [u + R, W]]) if (r - l > 0.2) addSolid({ ...inside(p, (l + r) / 2, 0), hw: (r - l) / 2, hd: D, top: y + h });
     addSolid({ ...p, hw: W, hd: D + 0.3, top: (_, v) => y + h + 0.3 + rise * (1 - Math.min(1, Math.abs(v) / D)), bottom: y + 3.2 });
+  }
+
+  // --- kout u Rybniční: svatý u zdi, vedle něj lavička ---
+  {
+    const p = NOOK.statue, y = put(p, b, fine), S = 0xb3a896;
+    b.box(1.5, 0.5, 1.3, 0x8f8576, 0, 0.1, 0).box(1, 1.3, 0.9, 0xa79c8e, 0, 0.95, 0).box(1.25, 0.16, 1.1, 0xb8ad9c, 0, 1.66, 0);
+    b.add(cyl(0.2, 0.42, 1.35, 9), S, 0, 2.4, 0).add(new THREE.SphereGeometry(0.19, 9, 7), S, 0, 3.26, 0).add(cyl(0.14, 0.2, 0.14, 8), S, 0, 3.44, 0).box(0.62, 0.17, 0.2, S, 0, 2.72, 0.2).box(0.1, 0.62, 0.05, 0x9b9082, 0.08, 2.72, 0.34, 0, 0, -0.35).box(0.34, 0.09, 0.05, 0x9b9082, 0.03, 2.85, 0.34, 0, 0, -0.35);
+    b.add(new THREE.TorusGeometry(0.34, 0.022, 4, 16), 0xe0b04a, 0, 3.36, -0.16);
+    for (let i = 0; i < 5; i++) b.add(new THREE.OctahedronGeometry(0.06, 0), 0xe0b04a, Math.cos(i * 0.79) * 0.34, 3.36 + Math.sin(i * 0.79) * 0.34, -0.16);
+    for (let i = 0; i < 12; i++) { const u = -0.95 + i * 0.173; fine.add(new THREE.IcosahedronGeometry(0.13, 0), i % 3 ? BLOOMS[i % 4] : 0x55722f, u, 0.12, 0.85 + (i % 2) * 0.14, i, i); }
+    addSolid({ ...p, hw: 0.75, hd: 0.65, top: y + 3.3, noStand: true });
+    const h = TOWN_PLAN.houses.reduce((q, o) => (Math.hypot(o.x - NOOK.x, o.z - NOOK.z) < Math.hypot(q.x - NOOK.x, q.z - NOOK.z) ? o : q));
+    const seat = { ...inside(h, -h.hw - 0.5, -1.2), rot: h.rot - Math.PI / 2 }, low = put(seat, b);
+    b.box(1.9, 0.08, 0.44, 0x8a6440, 0, 0.46, 0).box(1.9, 0.36, 0.06, 0x8a6440, 0, 0.8, -0.22);
+    for (const u of [-0.75, 0.75]) b.box(0.1, 0.6, 0.4, 0x4a3a2c, u, 0.15, 0);
+    addSolid({ ...seat, hw: 0.95, hd: 0.25, top: low + 0.5 });
+    put(NOOK.tree, b); b.add(cyl(0.95, 1, 0.3, 10), 0x8f8576, 0, 0.03, 0).add(cyl(0.8, 0.8, 0.04, 10), 0x4a3220, 0, 0.19, 0);
   }
 
   // --- kaplička ---
