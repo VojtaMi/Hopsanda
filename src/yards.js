@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { createLod } from './lod.js';
 import { addSolid } from './solids.js';
-import { CHAPEL, GREEN, PLAZA, heightAt } from './terrain.js';
+import { CHAPEL, PLAZA, heightAt } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { rng } from './utils.js';
 
@@ -147,20 +147,6 @@ export function createYards(scene, b, fine, glow) {
     addSolid({ ...at(u, 0), hw: 2.2, hd: 2.9, top: (lx) => y + 3 - lx * 0.17, bottom: y + 2.4 });
   }
 
-  function linden(p, s) {
-    const y = put(p, b), leaf = [0x6f9440, 0x628638, 0x7da34a];
-    b.add(cyl(0.24 * s, 0.4 * s, 3.4 * s, 8), 0x5d4a38, 0, 1.4 * s, 0).add(cyl(s, 1.1 * s, 0.4, 10), 0x8f8576, 0, 0.05, 0);
-    [[0, 5.2, 0, 2.1], [1.2, 4.3, 0.5, 1.5], [-1.1, 4.4, 0.7, 1.5], [-0.2, 4.2, -1.3, 1.5], [0.2, 6.6, 0.1, 1.4]].forEach(([u, v, w, r], i) => b.add(new THREE.IcosahedronGeometry(r * s, 1), leaf[i % 3], u * s, v * s, w * s, i, i));
-    addSolid({ ...p, r: 0.42 * s, top: y + 3 * s, noStand: true });
-  }
-  /** Lavička s opěradlem, sedí se čelem k +z. */
-  function bench(p) {
-    const y = put(p, b);
-    b.box(1.8, 0.08, 0.45, 0x8a6440, 0, 0.46, 0).box(1.8, 0.36, 0.06, 0x8a6440, 0, 0.8, -0.22);
-    for (const s of [-0.7, 0.7]) b.box(0.1, 0.6, 0.42, 0x4a3a2c, s, 0.15, 0);
-    addSolid({ ...p, hw: 0.9, hd: 0.25, top: y + 0.5 });
-  }
-
   // --- náměstíčko: roubená studna uprostřed, lípa s lavičkou ---
   {
     const { x, z } = PLAZA, S = 0xa79c8e, y = put(PLAZA, b, fine);
@@ -170,12 +156,14 @@ export function createYards(scene, b, fine, glow) {
     fine.add(cyl(0.02, 0.02, 0.6, 4), 0xd8c8a0, 0, 1.6, 0).add(cyl(0.18, 0.14, 0.32, 8), WOOD, 0, 1.2, 0).add(new THREE.TorusGeometry(0.22, 0.03, 4, 10), 0x33363a, 1.28, 1.95, 0, 0, Math.PI / 2);
     addSolid({ x, z, r: 1.3, top: y + 1.05 }); addSolid({ x, z, hw: 1.4, hd: 0.8, top: y + 3.1, bottom: y + 2.4 });
 
-    const t = { x: x - 4.9, z: z + 0.6 };
-    linden(t, 1); bench({ x: t.x + 1.7, z: t.z, rot: Math.PI / 2 });
+    const t = { x: x - 4.9, z: z + 0.6 }, ty = put(t, b, fine), leaf = [0x6f9440, 0x628638, 0x7da34a];
+    b.add(cyl(0.24, 0.4, 3.2, 8), 0x5d4a38, 0, 1.4, 0).add(cyl(1, 1.1, 0.4, 10), 0x8f8576, 0, 0.05, 0);
+    [[0, 5.2, 0, 2.1], [1.2, 4.3, 0.5, 1.5], [-1.1, 4.4, 0.7, 1.5], [-0.2, 4.2, -1.3, 1.5], [0.2, 6.6, 0.1, 1.4]].forEach(([u, v, w, r], i) => b.add(new THREE.IcosahedronGeometry(r, 1), leaf[i % 3], u, v, w, i, i));
+    addSolid({ ...t, r: 0.42, top: ty + 3, noStand: true });
+    b.at(t.x + 1.7, ty, t.z, Math.PI / 2).box(1.8, 0.08, 0.45, 0x8a6440, 0, 0.46, 0).box(1.8, 0.36, 0.06, 0x8a6440, 0, 0.8, -0.22);
+    for (const s of [-0.7, 0.7]) b.box(0.1, 0.46, 0.42, 0x4a3a2c, s, 0.22, 0);
+    addSolid({ x: t.x + 1.7, z: t.z, rot: Math.PI / 2, hw: 0.9, hd: 0.25, top: ty + 0.5 });
   }
-  // --- palouk pod hradní cestou: velká lípa s lavičkami dokola ---
-  linden(GREEN, 1.6);
-  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.5; bench({ x: GREEN.x + Math.sin(a) * 2.05, z: GREEN.z + Math.cos(a) * 2.05, rot: a }); }
 
   // --- kaplička ---
   {

@@ -152,13 +152,10 @@ export const STREETS = [
   ].map(([p, kind]) => ({ pts: evenly(town(p), 2), half: 2, ...(kind && { [kind]: true }) })),
 ];
 
-/** Palouk s velkou lípou za domy Hradní ulice, první místo cestou z hradu. */
-export const GREEN = { x: TOWN.x - 45, z: TOWN.z - 62 };
-/** Polní cesty: západní k zelené, severovýchodní k červené a krátká od hradní cesty kolem lípy na palouku. Zaříznou se do svahu. */
+/** Polní cesty navazující na boční ulice: západní k zelené, severovýchodní kolem pole k červené. Zaříznou se do svahu. */
 export const LANES = [
   [[-86, 28], [-92.5, 31], [-96.5, 41], [-96, 56], [-91, 70.4]],
   [[64, -74], [77, -64.5], [86, -49], [91, -29], [95.5, -10], [98, 6.5]],
-  [[-65.5, -61.5], [-57, -62.5], [-50, -62.8], ...Array.from({ length: 8 }, (_, i) => [-45 - Math.cos(i * 0.75 + 0.2) * 3.6, -62 + Math.sin(i * 0.75 + 0.2) * 3.6])],
 ].map((p) => { const c = curve(town(p), 'centripetal'); return c.getSpacedPoints(Math.round(c.getLength() / 2)); });
 
 const flat = (h, x, z, p, target, r0, r1) => lerp(h, target, smooth(r1, r0, Math.hypot(x - p.x, z - p.z)));
