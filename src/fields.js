@@ -6,6 +6,7 @@ import { scatter } from './vegetation.js';
 import { createLod } from './lod.js';
 import { rng } from './utils.js';
 import { SUN_DIR } from './sky.js';
+import { TOWN_PLAN } from './town.js';
 import { FARMS, FIELDS, heightAt, pathDist } from './terrain.js';
 
 const toWorld = (f, x, z) => { const c = Math.cos(f.rot), s = Math.sin(f.rot); return { x: f.x + x * c + z * s, z: f.z - x * s + z * c }; };
@@ -131,6 +132,20 @@ function farm(b, glow, f, big) {
   for (const s of [-1, 1]) { b.box(0.07, 0.08, 3.4, 0x7a5536, s * 0.95, 1.65, 0); for (let i = -3; i <= 3; i++) b.box(0.05, 0.75, 0.05, 0x7a5536, s * 0.86, 1.3, i * 0.5, 0, 0, -s * 0.24); for (const z of [-1, 1]) b.add(new THREE.TorusGeometry(0.55, 0.06, 5, 12), D, s * 0.95, 0.6, z, 0, Math.PI / 2).box(0.05, 1.05, 0.07, D, s * 0.95, 0.6, z).box(0.05, 0.07, 1.05, D, s * 0.95, 0.6, z); }
   b.add(new THREE.SphereGeometry(0.95, 8, 5).scale(0.75, 0.6, 1.5), 0xcfac4e, 0, 1.25, 0);
   addSolid({ ...p, rot: f.rot + 0.7, hw: 0.95, hd: 1.7, top: heightAt(p.x, p.z) + 1.6 });
+  if (big) { // vozík se senem, u stodoly bedny a pytle
+    p = prop(-4.3, 8, 0.5);
+    b.box(1.25, 0.1, 2.3, 0x8a6440, 0, 0.78, 0).box(1.3, 0.4, 0.07, 0x7a5838, 0, 1, -1.15).add(new THREE.CylinderGeometry(0.05, 0.05, 1.7, 6), D, 0, 0.55, -0.1, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) {
+      b.box(0.07, 0.42, 2.3, 0x7a5838, s * 0.66, 1, 0, 0, 0, -s * 0.18).box(0.08, 0.08, 1.7, 0x7a5838, s * 0.45, 0.62, 1.85, 0.2).add(new THREE.TorusGeometry(0.55, 0.06, 5, 14), 0x5a4030, s * 0.82, 0.55, -0.1, 0, Math.PI / 2);
+      for (let i = 0; i < 4; i++) b.box(0.05, 1.05, 0.05, 0x7a5838, s * 0.82, 0.55, -0.1, i * Math.PI / 4);
+    }
+    b.add(new THREE.IcosahedronGeometry(0.75, 1).scale(0.85, 0.72, 1.4), 0xc9a94e, 0, 1.12, 0).add(new THREE.IcosahedronGeometry(0.45, 0).scale(1, 0.8, 1.2), 0xd6b85e, 0.12, 1.5, -0.3);
+    addSolid({ ...p, rot: f.rot + 0.5, hw: 0.9, hd: 1.25, top: heightAt(p.x, p.z) + 1.4 });
+    p = prop(4.6, -5.8);
+    b.box(0.8, 0.65, 0.85, 0x94703f, 0, 0.3, 0).box(0.65, 0.55, 0.7, 0x84603c, 0.02, 0.9, 0.05, 0, 0.3).box(0.75, 0.6, 0.75, 0x8a6440, 0.95, 0.28, 0.02, 0, -0.15);
+    for (const [u, v, s] of [[-0.55, 0.75, 1], [-0.95, 0.35, 0.9]]) b.add(new THREE.IcosahedronGeometry(0.38 * s, 1).scale(0.85, 1.1, 0.75), 0xc4b089, u, 0.33, v, 0, u).add(new THREE.CylinderGeometry(0.06, 0.1, 0.14, 6), 0xb09a70, u, 0.76 * s, v);
+    addSolid({ ...p, rot: f.rot, hw: 1.3, hd: 0.5, top: heightAt(p.x, p.z) + 1 });
+  }
   for (let i = 0; i < 7; i++) { // slepice
     prop(-2 + rand() * 6, -3 + rand() * 5, rand() * 6.28); const c = i % 3 ? 0xb5703a : 0xf0e8da;
     b.add(new THREE.SphereGeometry(0.17, 7, 5).scale(0.8, 0.9, 1.2), c, 0, 0.27, 0).add(new THREE.ConeGeometry(0.1, 0.24, 4), c, 0, 0.38, -0.2, -0.7).add(new THREE.SphereGeometry(0.075, 6, 5), c, 0, 0.47, 0.17).box(0.03, 0.08, 0.09, 0xc62f2b, 0, 0.55, 0.17).box(0.03, 0.03, 0.08, 0xe0a030, 0, 0.46, 0.26).box(0.03, 0.16, 0.03, 0xe0a030, 0.05, 0.08, 0).box(0.03, 0.16, 0.03, 0xe0a030, -0.05, 0.08, 0);
@@ -170,14 +185,14 @@ export function createFields(scene, uTime) {
   const lights = glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.3, 1.1) }));
   lights.castShadow = false; scene.add(lights);
 
-  const trees = orchard(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, envMapIntensity: 0.5 }), up = new THREE.Vector3(0, 1, 0);
+  const trees = [...orchard(), ...TOWN_PLAN.trees], mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, envMapIntensity: 0.5 }), up = new THREE.Vector3(0, 1, 0);
   const apples = [0xc8301f, 0xd9b53a].map((ripe, k) => {
     const list = trees.filter((_, i) => (i % 3 === 0) === (k === 1));
     const places = list.map(({ x, z, s, rot }) => {
       addSolid({ x, z, r: 0.24 * s, top: heightAt(x, z) + 3 * s, noStand: true, tree: true });
       return new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - 0.05, z), new THREE.Quaternion().setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s));
     });
-    return createLod(scene, appleTree(ripe), appleFar(), mat, places, 70);
+    return createLod(scene, appleTree(ripe), appleFar(), mat, places, 42);
   });
   const plants = scatter(scene, cropModels(), crops(), uTime, { swap: 19, fade: [130, 180], sway: true });
   return { update(camera) { plants.update(camera); for (const a of apples) a.update(camera); } };

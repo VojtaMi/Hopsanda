@@ -6,8 +6,12 @@ import { Builder } from '../src/builder.js';
 import { gatehouse, ramparts, square, townHall } from '../src/landmarks.js';
 import { palace } from '../src/castle.js';
 import { collide } from '../src/solids.js';
-import { createPeople } from '../src/people.js';
+import { ROUTES, createPeople } from '../src/people.js';
 import { GOALS } from '../src/tourists.js';
+
+import { TOWN_PLAN } from '../src/town.js';
+import { addSolid } from '../src/solids.js';
+import { createYards } from '../src/yards.js';
 
 { const b = new Builder(), g = new Builder(); townHall(b, g); square(b, g); gatehouse(b, g); ramparts(b, g); palace(b, g); }
 const DT = 0.05, world = (seed) => createPeople(new Scene(), { seed });
@@ -87,4 +91,16 @@ test('Turisté zblízka jdou po cestě, na hradě se rozejdou po nádvoří a za
     }
   }
   assert.ok(castle === 2 && trail === 3);
+});
+
+test('Chodci obcházejí uličky a neuváznou', () => {
+  createYards(new Scene(), new Builder(), new Builder(), new Builder());
+  for (const h of TOWN_PLAN.houses) addSolid({ x: h.x, z: h.z, rot: h.rot, hw: h.hw + 0.3, hd: h.hd + 0.3, top: 40 });
+  for (const l of TOWN_PLAN.lamps) addSolid({ x: l.x, z: l.z, r: 0.15, top: 40 });
+  const { walkers } = world(5), pl = player(TOWN.x, TOWN.z), gone = walkers.map(() => 0);
+  for (let t = 0; t < 420; t += DT) walkers.forEach((w, i) => {
+    const { x, z } = w.pos; w.tour(DT, pl); gone[i] += Math.hypot(w.pos.x - x, w.pos.z - z);
+    assert.ok(ROUTES[i >> 1].some((p) => Math.hypot(p.x - w.pos.x, p.z - w.pos.z) < 4), 'sešel z ulice');
+  });
+  for (const g of gone) assert.ok(g > 230, `ušel jen ${g.toFixed(0)} m`);
 });

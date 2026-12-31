@@ -40,6 +40,30 @@ export function screeAt(x, z) {
 }
 /** Statky: střed dvora a natočení. */
 export const FARMS = [{ x: -392, z: -288, rot: 0.62 }, { x: -228, z: -250, rot: -0.35 }];
+/** Samostatné domky na kraji městečka: x, z, bod na cestě, ke kterému koukají, šířka a hloubka. Každý stojí na srovnané plošině. */
+export const HOMES = [
+  [-63, 98, -53, 97, 7.4, 9],
+].map(([x, z, tx, tz, w, d]) => ({ x: TOWN.x + x, z: TOWN.z + z, rot: Math.atan2(tx - x, tz - z), w, d, hw: w / 2, hd: d / 2 }));
+/** Kaplička, kde se polní cesta z městečka napojí na zelenou. */
+export const CHAPEL = { x: TOWN.x - 101, z: TOWN.z + 61, rot: 1.4, hw: 1.9, hd: 2.3 };
+/** Společný dvorek za domy na konci Hradní ulice: stůl a velký strom. */
+export const COURT = { table: { x: TOWN.x - 38.2, z: TOWN.z - 59, rot: 1.66 }, tree: { x: TOWN.x - 41.8, z: TOWN.z - 55.6, s: 1.35, sy: 1.5 } };
+/** Hřbitůvek za kostelem, od středu města: zídky [odkud, kam], kříž a náhrobky [x, z, natočení]. area je celý prostor. */
+export const CHURCHYARD = {
+  area: { x: TOWN.x - 9, z: TOWN.z - 45.5, rot: 0, hw: 8.2, hd: 7.6 },
+  walls: [[[-17, -46.4], [-17, -52.9]], [[-17, -52.9], [-5.2, -52.9]], [[-2.8, -52.9], [-1.4, -52.9]], [[-1.4, -52.9], [-1.4, -50.2]]],
+  cross: [-9.2, -46.9], graves: [[-7.4, -51.9, 0], [-9.2, -51.9, 0.06], [-11, -51.9, -0.05], [-7, -48.9, 0.04], [-15.8, -49.2, 1.55], [-15.8, -47.4, 1.6]],
+  tree: { x: TOWN.x - 12.6, z: TOWN.z - 49.2, s: 0.95, sy: 1.1 },
+};
+/** Kout u Rybniční: dlážděný plácek se sochou u zdi, lavičkou a stromem. */
+export const NOOK = { x: TOWN.x - 51.6, z: TOWN.z + 37.4, half: 3.7, statue: { x: TOWN.x - 50.7, z: TOWN.z + 34.6, rot: -0.96 }, tree: { x: TOWN.x - 50.1, z: TOWN.z + 40.2, s: 0.7, sy: 0.75 } };
+/** Pracovní kout mezi domy u Hradní: koryto s pumpou, vozík a bedny. */
+export const WORKYARD = { x: TOWN.x - 27, z: TOWN.z - 35.5, half: 4.6, pump: { x: TOWN.x - 28.5, z: TOWN.z - 38.5 } };
+/** Jak moc je tráva u stolu vyšlapaná (0–1), okraj je nepravidelný. */
+const worn = (x, z) => { const d = Math.hypot(x - COURT.table.x, z - COURT.table.z); return d > 8 ? 0 : smooth(5.4, 2.2, d + (noise(x / 2.4 + 5, z / 2.4 + 9) - 0.5) * 4); };
+const PADS = [...HOMES, CHAPEL];
+/** Pole nebo sad hned za domkem. */
+const behind = (home, kind, hw, hd) => { const { x, z, rot } = HOMES[home], k = HOMES[home].hd + hd + 1.5; return { kind, home, x: x - Math.sin(rot) * k, z: z - Math.cos(rot) * k, hw, hd, rot }; };
 /** Pole, sady a pastviny: střed, půlrozměry, natočení. */
 export const FIELDS = [
   { kind: 'obili', x: -434, z: -330, hw: 34, hd: 20, rot: 0.08 },
@@ -52,6 +76,8 @@ export const FIELDS = [
   { kind: 'oranice', x: -146, z: 368, hw: 24, hd: 18, rot: 0.15 },
   { kind: 'sad', x: -440, z: 290, hw: 22, hd: 28, rot: 0 },
   { kind: 'sad', x: -318, z: 340, hw: 25, hd: 11, rot: -0.2 },
+  // u městečka
+  behind(0, 'zeli', 9, 8), // k domku číslo podle HOMES
 ];
 for (const f of FIELDS) { f.cos = Math.cos(f.rot); f.sin = Math.sin(f.rot); }
 /** Nejbližší pole a vzdálenost od jeho okraje, uvnitř kladná. */
@@ -66,6 +92,7 @@ export function fieldAt(x, z) {
 const farmDist = (x, z) => { let d = Infinity; for (const f of FARMS) d = Math.min(d, Math.hypot(x - f.x, z - f.z)); return d; };
 export const VIADUCT = { x: -30, z0: -272, z1: 160, y: 30 };
 
+const townDist = (x, z) => Math.hypot(x - TOWN.x, z - TOWN.z);
 const TOWN_Y = 9, CASTLE_Y = 66;
 const PATHS = [
   [[368, 22], [320, 45], [262, 32], [215, 48], [165, 28], [110, 70], [50, 58], [-30, 72], [-100, 62], [-170, 60]],
@@ -115,25 +142,41 @@ export const TRAILS = [
   { id: 'zluta', color: 0xf2c414, parts: [added.zluta] },
 ];
 
-// Dlážděné ulice městečka: okruh za domy náměstí, uličky z náměstí, dvě do stran a začátky cest z města.
+// Ulice městečka: hlavní se z náměstí paprsčitě rozbíhají k hradu, k rybníku, k viaduktu a k náměstíčku, mezi nimi jsou užší uličky.
 const town = (p) => p.map(([x, z]) => [TOWN.x + x, TOWN.z + z]);
 const out = (pts) => pts.filter((p) => Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) > 34 && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < 92);
+/** Body lomené čáry po stejných krocích. */
+export function evenly(p, step) {
+  const pts = [];
+  for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step); for (let k = 0; k < n; k++) pts.push({ x: lerp(a[0], b[0], k / n), z: lerp(a[1], b[1], k / n) }); }
+  return [...pts, { x: p.at(-1)[0], z: p.at(-1)[1] }];
+}
+/** Náměstíčko za severovýchodním rohem náměstí: střed a poloměr dlažby. */
+export const PLAZA = { x: TOWN.x + 49, z: TOWN.z - 49, half: 7.5 };
+/** Boční ulice jsou dlážděné jen u domů, dál je z nich hlína. */
+export const pavedStreet = (street, p) => street.until ? townDist(p.x, p.z) < street.until : !street.side || Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 59;
+/** main: hlavní ulice se souvislými řadami domů, until: jak daleko od středu je dlážděná, side: vede ven z města, end: na konci ji uzavírá dům. */
 export const STREETS = [
+  ...[oldPaths[1], added.zelena, oldPaths[0]].map((pts) => ({ pts: out(pts), half: 2.6, main: true, ...(pts === added.zelena && { until: 84 }) })),
+  { pts: evenly(town([[34, -27], [49, -49]]), 2), half: 2.2, main: true },
+  { pts: [{ x: PLAZA.x, z: PLAZA.z }], half: PLAZA.half, plaza: true },
   ...[
-    [town([[56, 0], [56, 42], [42, 56], [-42, 56], [-56, 42], [-56, -42], [-42, -56], [42, -56], [56, -42], [56, 0]]), 2.6],
-    [town([[-20, -30], [-20, -56], [-24, -88]]), 2], [town([[17, 30], [17, 56], [24, 88]]), 2],
-    [town([[42, -56], [64, -74]]), 2], [town([[-56, 34], [-86, 28]]), 2],
-  ].map(([p, half]) => {
-    const pts = [];
-    for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2); for (let k = 0; k < n; k++) pts.push({ x: lerp(a[0], b[0], k / n), z: lerp(a[1], b[1], k / n) }); }
-    return { pts: [...pts, { x: p.at(-1)[0], z: p.at(-1)[1] }], half };
-  }),
-  ...[oldPaths[0], oldPaths[1], added.zelena].map((pts) => ({ pts: out(pts), half: 2.6 })),
+    [[[-20, -30], [-20, -56], [-21, -67.5]], 'end'], [[[17, 30], [17, 56], [18.7, 67.5]], 'end'],
+    [[[-20, -56], [42, -56], [56, -42], [56, 42], [42, 56], [-34, 56], [-46, 51]]], [[[-55, -38], [-56, -32], [-56, 55.5]]],
+    [[[49, -49], [64, -74]], 'side'], [[[-56, 34], [-86, 28]], 'side'],
+  ].map(([p, kind]) => ({ pts: evenly(town(p), 2), half: 2, ...(kind && { [kind]: true }) })),
 ];
+
+/** Polní cesty navazující na boční ulice: západní k zelené, severovýchodní kolem pole k červené. Zaříznou se do svahu. */
+export const LANES = [
+  [[-86, 28], [-92.5, 31], [-96.5, 41], [-96, 56], [-91, 70.4]],
+  [[64, -74], [77, -64.5], [86, -49], [91, -29], [95.5, -10], [98, 6.5]],
+].map((p) => { const c = curve(town(p), 'centripetal'); return c.getSpacedPoints(Math.round(c.getLength() / 2)); });
 
 const flat = (h, x, z, p, target, r0, r1) => lerp(h, target, smooth(r1, r0, Math.hypot(x - p.x, z - p.z)));
 
-for (const f of FARMS) { f.y = 0; f.y = rawHeight(f.x, f.z, true); }
+for (const f of FARMS) f.y = rawHeight(f.x, f.z, true);
+for (const h of PADS) h.y = (rawHeight(h.x, h.z) + rawHeight(h.x + Math.sin(h.rot) * (h.hd + 3), h.z + Math.cos(h.rot) * (h.hd + 3))) / 2; // dveře v úrovni cesty
 
 export function rawHeight(x, z, natural = false) {
   const r = Math.hypot(x, z);
@@ -147,6 +190,7 @@ export function rawHeight(x, z, natural = false) {
   h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
   h = flat(h, x, z, WINDMILL, WINDMILL.y, 6, 15);
   for (const f of FARMS) h = flat(h, x, z, f, f.y, 17, 32);
+  if (townDist(x, z) < 160) for (const p of PADS) if (p.y !== undefined && Math.abs(x - p.x) < p.hd + 10 && Math.abs(z - p.z) < p.hd + 10) h = flat(h, x, z, p, p.y, p.hd + 3.2, p.hd + 10);
   const e = shore(x, z);
   if (e < 2) {
     // hráz kolem dokola a mísa pod hladinou, všude se dá brodit
@@ -231,6 +275,7 @@ function follow(pts, max) {
     const cart = CART.includes(id);
     carve(pts, follow(pts, 0.155), cart ? 2.6 : 2.2, 8, cart ? -0.3 : 0.4, true);
   }
+  for (const pts of [...STREETS.filter((s) => s.side).map((s) => s.pts.filter((p) => !pavedStreet(s, p))), ...LANES]) carve(pts, follow(pts, 0.15), 2.2, 7, 0.1, true);
 }
 
 for (const pts of FOOTPATHS) for (let k = 1; k < pts.length; k++) {
@@ -247,13 +292,24 @@ for (const pts of FOOTPATHS) for (let k = 1; k < pts.length; k++) {
 }
 
 // ulice: vzdálenost od okraje dlažby, pro postavy a trávu platí jako cesta
-const SD = new Float32Array(W * W).fill(99);
-for (const { pts, half } of STREETS) for (const p of pts) {
-  const ci = Math.round((p.x + HALF) / CELL), cj = Math.round((p.z + HALF) / CELL);
-  for (let j = cj - 4; j <= cj + 4; j++) for (let i = ci - 4; i <= ci + 4; i++) {
+// SD sahá na hlavních ulicích a nárožích až ke zdem, GD je ušlapaná hlína podél domů v zadních uličkách
+const SD = new Float32Array(W * W).fill(99), GD = PD.slice(), mainPts = STREETS.filter((s) => s.main).flatMap((s) => s.pts);
+for (const street of STREETS) for (const p of street.pts) {
+  // u posledních domů se dlažba zúží a rozpadne do cesty
+  const end = street.until ? smooth(street.until - 9, street.until, townDist(p.x, p.z)) : 0;
+  const half = street.half, paved = pavedStreet(street, p), ci = Math.round((p.x + HALF) / CELL), cj = Math.round((p.z + HALF) / CELL);
+  const corner = smooth(12, 7, Math.min(...mainPts.map((q) => Math.hypot(q.x - p.x, q.z - p.z)))) * 3.4;
+  const wide = (street.main || street.plaza || street.end ? Math.max(1.8, street.main ? 0 : corner) : corner) * smooth(92, 80, townDist(p.x, p.z)) * (1 - end) - end * 1.6;
+  for (let j = cj - 5; j <= cj + 5; j++) for (let i = ci - 5; i <= ci + 5; i++) {
     const o = j * W + i, d = Math.hypot(i * CELL - HALF - p.x, j * CELL - HALF - p.z);
-    SD[o] = Math.min(SD[o], d - half); PD[o] = Math.min(PD[o], Math.max(0, d - half + 1.9));
+    if (paved) { SD[o] = Math.min(SD[o], d - half - wide); GD[o] = Math.min(GD[o], Math.max(0, d - half + 0.3)); }
+    PD[o] = Math.min(PD[o], Math.max(0, d - half + 1.9));
   }
+}
+
+for (const q of [NOOK, WORKYARD]) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { // dlážděné kouty
+  const ci = Math.round((q.x + HALF) / CELL) + i, cj = Math.round((q.z + HALF) / CELL) + j, o = cj * W + ci;
+  SD[o] = Math.min(SD[o], Math.hypot(ci * CELL - HALF - q.x, cj * CELL - HALF - q.z) - q.half);
 }
 
 /**
@@ -295,7 +351,7 @@ function pavedAt(x, z) {
   return Math.max(square, castle, smooth(1.5, -0.2, sampleGrid(SD, x, z)));
 }
 export function grassAt(x, z) {
-  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z)) * (1 - screeAt(x, z));
+  return smooth(1.6, 3.6, Math.min(sampleGrid(PD, x, z), sampleGrid(GD, x, z))) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z)) * (1 - screeAt(x, z));
 }
 export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
@@ -308,7 +364,6 @@ export function waterDepth(x, z) {
 export function normalAt(x, z, out) {
   return out.set(heightAt(x - 1, z) - heightAt(x + 1, z), 2, heightAt(x, z - 1) - heightAt(x, z + 1)).normalize();
 }
-const townDist = (x, z) => Math.hypot(x - TOWN.x, z - TOWN.z);
 
 /** Paseka: uprostřed 1, roztřepeným okrajem se ztrácí v lese. */
 export function gladeAt(x, z) {
@@ -357,7 +412,8 @@ const meadow = (x, z) => {
 };
 /** Výška trávy pro vykreslení, v lese a na pasece nižší. */
 function turf(x, z, pd, paved, forest, needles) {
-  return smooth(1.6, 3.6, pd) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35) * (1 - gladeAt(x, z) * 0.6 * noise(x / 4 + 7, z / 4)) * (1 - screeAt(x, z));
+  const mown = lerp(0.35, 1, smooth(80, 98, townDist(x, z))) * (1 - worn(x, z) * 0.9); // mezi domy je posekáno
+  return mown * smooth(1.6, 3.6, pd) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35) * (1 - gladeAt(x, z) * 0.6 * noise(x / 4 + 7, z / 4)) * (1 - screeAt(x, z));
 }
 /** Totéž s břehem potoka, jen uvnitř jemné sítě. */
 export function bankTurf(x, z) {
@@ -413,6 +469,7 @@ export function colorAt(x, z, h, out) {
   if (soil && inside > -1) out.lerp(shade.setRGB(...soil), smooth(-1, 1.5, inside) * 0.92);
   out.lerp(SHADES[1], smooth(17, 9, farmDist(x, z)) * 0.8); // udusaný dvůr
   out.lerp(SHADES[2], smooth(5, 2.5, Math.hypot(x - SHELTER.x, z - SHELTER.z)) * 0.8); // ušlapáno u altánku
+  out.lerp(SHADES[2], worn(x, z) * 0.75);
   out.lerp(SHADES[3], gladeAt(x, z) * 0.75); // na pasece mech
   out.lerp(SHADES[4], forestAt(x, z) * 0.8);
   out.lerp(SHADES[5], screeAt(x, z) * 0.95);
@@ -445,9 +502,9 @@ export function createTerrain(scene, hills = 150) {
     colorAt(x, z, h, c).toArray(col, k * 3);
     const paved = pavedAt(x, z);
     const forest = forestAt(x, z), needles = forest * needleShare(x, z), scree = screeAt(x, z);
-    mask.set([PD[k], paved, needles * (1 - scree), lerp(forest - needles, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
+    mask.set([Math.min(PD[k], GD[k]), paved, needles * (1 - scree), lerp(forest - needles, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(turf(x, z, PD[k], paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
+    tex[k * 4 + 1] = half(turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     spur.set(x < -385 || x > -316 || z < 202 || z > 269 ? [99, 99] : springAxis(x, z), k * 2); // jinde pěšina ke studánce není
     tex[k * 4 + 3] = half(1);
@@ -504,7 +561,9 @@ export function createTerrain(scene, hills = 150) {
       float gap = smoothstep(0.38,0.49,max(cf.x,cf.y))*fd;
       vec3 cob = mix(vec3(0.17,0.15,0.15), vec3(0.29,0.26,0.24), th(floor(cb)))*(1.0-0.6*gap);
       diffuseColor.rgb = mix(diffuseColor.rgb, cob, vMask.y);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.62, vMask.y);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.8, vMask.y);')
+      // dlažba má jen slabý odlesk, s plným by proti nízkému slunci vypadala jako mokrá
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 1.0 - 0.5*vMask.y; reflectedLight.indirectSpecular *= 1.0 - 0.5*vMask.y;');
   };
   group.add(brookGround(col, mask, geo.attributes.normal.array, mat));
   // pod jemnou sítí potoka hrubá není

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, noise, lerp, smooth } from './utils.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
 import { lowerDist } from './bezdez.js';
 import { BED, bankDist, bedSize, inBed } from './brookbed.js';
 import { addSolid } from './solids.js';
@@ -482,7 +482,7 @@ export function createVegetation(scene, dataTex, uTime) {
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28), new THREE.Vector3(s, sy, s));
     groups[type].push(m);
   };
-  const free = (x, z, d) => pathDist(x, z) > d && shore(x, z) > 1.12 && fieldAt(x, z).inside < -2.5 && FARMS.every((f) => Math.hypot(x - f.x, z - f.z) > 24) && Math.hypot(x + 265.5, z - 297) > 13 && Math.abs(x - VIADUCT.x) > 7 &&
+  const free = (x, z, d) => pathDist(x, z) > d && shore(x, z) > 1.12 && fieldAt(x, z).inside < -2.5 && FARMS.every((f) => Math.hypot(x - f.x, z - f.z) > 24) && [...HOMES, CHAPEL].every((h) => Math.hypot(x - h.x, z - h.z) > 10) && Math.hypot(x + 265.5, z - 297) > 13 && Math.abs(x - VIADUCT.x) > 7 &&
     Math.hypot(x - RUIN.x, z - RUIN.z) > 17 && Math.hypot(x - SHELTER.x, z - SHELTER.z) > 6.5 && Math.hypot(x - WINDMILL.x, z - WINDMILL.z) > 26 && waterwayDist(x, z) > 3 && Math.hypot(x - TOWN.x, z - TOWN.z) > 92 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 46 && lowerDist(x - CASTLE.x, z - CASTLE.z) > 3;
 
   for (let gx = -HALF + 8; gx < HALF - 8; gx += 8.4) for (let gz = -HALF + 8; gz < HALF - 8; gz += 8.4) {
@@ -513,6 +513,10 @@ export function createVegetation(scene, dataTex, uTime) {
     put('leafy', x, z, scale);
     addSolid({ x, z, r: 0.36 * scale, top: heightAt(x, z) + 5 * scale, noStand: true, tree: true });
     put('bush', x - 1, z - 1, scale);
+  }
+  for (const { x, z, s, sy } of [COURT.tree, CHURCHYARD.tree, NOOK.tree]) { // stromy v městečku, stejné jako v lese
+    groups.leafy.push(new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - 0.15, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 2.2), new THREE.Vector3(s, sy, s)));
+    addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * sy, noStand: true, tree: true });
   }
   // staré stromy na hrázi rybníka
   for (let i = 0; i < 26; i++) {

@@ -84,7 +84,7 @@ await stage('Sázím lesy…', 0.35);
 const veg = createVegetation(scene, dataTex, uTime);
 await stage('Stavím město a hrad…', 0.6);
 const world = new THREE.Group(); scene.add(world); // pevné stavby
-const barricades = createBuildings(world);
+const buildings = createBuildings(world, scene), { barricades } = buildings;
 createTrails(scene, veg);
 createRuin(world);
 const scree = createScree(scene, uTime);
@@ -381,12 +381,18 @@ function resize() { renderer.setPixelRatio(scale); renderer.setSize(innerWidth, 
 addEventListener('resize', () => { scale = TOUCH ? Math.min(scale, maxScale()) : normal ? saverScale() : initialScale(); resize(); }); resize();
 const stats = $('#performance');
 const samples = [];
-let elapsed = 0, warmup = 0, normal = null, busy = 0, hudWait = 0;
+let report = '', elapsed = 0, warmup = 0, normal = null, busy = 0, hudWait = 0;
 function resetStats() {
   samples.length = 0;
   elapsed = busy = 0;
   warmup = 0.6;
-  stats.textContent = 'Měřím výkon…';
+  report = 'Měřím výkon…'; showPlace();
+}
+/** Pod výkon dopíše, kde postava stojí a kam se kouká, ať jde místo na snímku najít v kódu. */
+function showPlace() {
+  const heading = (Math.round(Math.atan2(Math.sin(cam.yaw), -Math.cos(cam.yaw)) * 180 / Math.PI) + 360) % 360;
+  const text = report + '\nx ' + Math.round(player.pos.x) + '  ·  z ' + Math.round(player.pos.z) + '  ·  pohled ' + heading + '° ' + ['S', 'SV', 'V', 'JV', 'J', 'JZ', 'Z', 'SZ'][Math.round(heading / 45) % 8];
+  if (text !== stats.textContent) stats.textContent = text;
 }
 function showStats(enabled) {
   stats.hidden = !enabled;
@@ -395,13 +401,14 @@ function showStats(enabled) {
 }
 function measure(dt) {
   if (stats.hidden || dt <= 0) return;
+  showPlace();
   if (warmup > 0) { warmup -= dt; return; }
   elapsed += dt;
   samples.push(dt * 1000);
   if (elapsed < 2) return;
   samples.sort((a, b) => a - b);
   const p95 = samples[Math.ceil(samples.length * 0.95) - 1];
-  stats.textContent = [
+  report = [
     Math.round(samples.length / elapsed) + ' FPS  ·  95 % snímků do ' + Math.ceil(p95) + ' ms',
     (normal ? 'Úsporná' : 'Automatická') + '  ·  ' + canvas.width + ' × ' + canvas.height + (TOUCH ? '' : '  ·  G přepnout'),
     TOUCH ? 'Procesor ' + Math.round(busy / samples.length) + ' ms na snímek' : adapter,
@@ -478,7 +485,7 @@ function step(dt) {
   pond.update(dt, camera); windmill.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20, normal ? 65 : 110);
   terrain.update(camera, normal ? 150 : Infinity);
-  updateTwins?.(camera);
+  updateTwins?.(camera); buildings.update(camera);
   scree.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null;
   lizards.update(dt, player.pos, view); birds.update(dt, player.pos, view); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
@@ -505,4 +512,4 @@ renderer.setAnimationLoop((t) => {
   adapt(Math.min(raw, 0.1)); const from = performance.now(); step(Math.min(raw, 0.1)); if (warmup <= 0) busy += performance.now() - from;
 });
 $('#loading').remove(); document.body.classList.remove('loading'); performance.mark('hotovo');
-if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, saver: () => !!normal, manual: (v) => { manual = v; } };

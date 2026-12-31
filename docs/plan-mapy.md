@@ -36,9 +36,9 @@ Sever je nahoře. Pilovité úseky náčrtu jsou prudké svahy, ve hře mají b�
 | Zelená | start – jižní lesy a louky – hráz rybníka – jihozápadní pole – město | 1,7 km | pohodová |
 | Žlutá | rozhledna – horský les – zřícenina, za ní se napojí na zelenou | 1,1 km | lesní, skoro rovná, na rychlou jízdu |
 
-K tomu **mlýnská cesta** z města rovnou k mlýnu, 0,3 km. Je to polní cesta pro povozy: širší než pěšiny, s vyjetými kolejemi, bez barevné značky, ale s rozcestníkem na obou koncích. Se zelenou trasou dá kratší okruh město – mlýn – pole – město.
+K tomu **mlýnská cesta** z města rovnou k mlýnu, 0,3 km. Je to polní cesta pro povozy: širší než pěšiny, s vyjetými kolejemi, bez barevné značky a rozcestníky na ni neukazují. Se zelenou trasou dá kratší okruh město – mlýn – pole – město.
 
-A **spojka pod viaduktem** mezi červenou a zelenou, 0,2 km, skoro rovná. Vede podél jižní části viaduktu, je široká jako značené trasy, bez barevné značky a s rozcestníkem na obou koncích. Jižní okruh rozdělí na dva kratší: východní přes start a západní přes město a rybník.
+A **spojka pod viaduktem** mezi červenou a zelenou, 0,2 km, skoro rovná. Vede podél jižní části viaduktu, je široká jako značené trasy, bez barevné značky a rozcestníky na ni neukazují. Jižní okruh rozdělí na dva kratší: východní přes start a západní přes město a rybník.
 
 Trasy tvoří dva velké okruhy, aby se hráč nevracel stejnou cestou.
 
@@ -180,7 +180,9 @@ Hotovo:
 - Modrá cestou od rozhledny kříží sama sebe. Hlavní trasa na křížení odbočuje, smyčka k rozhledně má trojúhelníkové značky odbočky k vyhlídce a na křížení je jediný ukazatel, na Statky. Start na rozcestnících není ([trails.js](../src/trails.js)).
 - Pásové značky jsou poloviční, na ostrých odbočkách a rozcestnících jsou šipky.
 - Altánek stojí u křižovatky červené a žluté, červená u ní začíná.
-- Městečko má dlážděné ulice a domy podél nich ([town.js](../src/town.js)).
+- Městečko ([town.js](../src/town.js)): z náměstí vedou paprsčitě Hradní, Rybniční a východní ulice se souvislými řadami domů a krátká ulice na náměstíčko se studnou, lípou a kovárnou. Mezi nimi jsou užší zadní uličky, severní a jižní slepou ulici uzavírá dům. Do ulice nekouká plot, ale nízké stavení nebo zeď s vraty. Zahrady jsou vzadu, šikmé a některé rovné bez plotu ([yards.js](../src/yards.js)). Západní polní cesta se u kapličky napojí na zelenou, severovýchodní na červenou. Na posledním domě Hradní ulice je přilepený nízký domek a za ním mají sousedé společný dvorek (`COURT`) s velkým stromem, stolem, prádlem a záhony u zdí. Na hlavních ulicích, náměstíčku a nárožích sahá dlažba až ke zdem, v zadních uličkách je podél domů ušlapaná hlína. Kde z východní ulice odbočuje ulička k náměstíčku, je průjezd se stříškou (`passages`). Hradní je vydlážděná kus před město jako slavnostní příjezd k hradu, Rybniční jen k posledním domům. Kostel ([church.js](../src/church.js)) má okna s obloukem, pilíře a apsidu, vedle něj je hřbitůvek s průchodem na náměstí. V koutě u Rybniční stojí u zdi svatý s lavičkou (`NOOK`). V koutě u Hradní je litinová pumpa s korytem a kulatý kamenný truhlík s květinami (`WORKYARD`). Na severním kraji přechází město do louky volným ovocným sadem (`ORCHARD`), oplocené zahrady tam zbyly jen na východě. Dřevěné ploty jsou ze dvou vodorovných prken, zblízka i zdálky stejné. Statek u města a většina samostatných domků jsou zatím pryč, zbyl jeden u zelené.
+- Značky ve městě jsou na lampách a nárožích domů, rozcestník je jen jeden, kamenný na náměstí, na kraji města žádný není. Hospoda je na východní straně náměstí.
+- Po městě chodí čtyři chodci ve dvou okruzích (`ROUTES` v [people.js](../src/people.js)): zadními uličkami přes náměstíčko a Hradní ulicí k Rybniční.
 - Větrný mlýn s balíky sena je východně od rybníka. K vodnímu mlýnu vede potok a náhon. Potok má koryto ve vlastní jemné síti výšek ([brookbed.js](../src/brookbed.js)).
 - U pramene stojí studánka ([spring.js](../src/spring.js)). Vede k ní krátká úzká odbočka ze zelené s půlkruhovými značkami, bez rozcestníku.
 - Kurýrní zakázka je ze hry pryč, o mechanice se ještě rozhodne. Zůstala vyhlídka a materiál.

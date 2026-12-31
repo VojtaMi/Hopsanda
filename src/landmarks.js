@@ -45,7 +45,10 @@ export function townHall(b, glow) {
     b.add(new THREE.BoxGeometry(0.12, 0.62, 0.06).translate(0, 0.27, 0).rotateZ(1.15), 0x2a2420, ...at(0, 0, 0.12), 0, ry).add(new THREE.BoxGeometry(0.08, 0.9, 0.06).translate(0, 0.4, 0).rotateZ(-0.5), 0x2a2420, ...at(0, 0, 0.13), 0, ry);
     for (let i = 0; i < 12; i++) b.add(new THREE.BoxGeometry(0.07, 0.18, 0.05).translate(0, 0.92, 0).rotateZ((i / 12) * 6.2832), 0x2a2420, ...at(0, 0, 0.1), 0, ry);
   }
-  b.box(0.08, 2.6, 0.08, 0x3c2a1c, 4, 6.6, D / 2 + 1, 0.9).box(1, 2, 0.05, 0xb8322a, 4, 6.4, D / 2 + 1.7).box(1, 0.66, 0.06, 0xf2efe6, 4, 6.4, D / 2 + 1.7);
+  // česká vlajka visí svisle dolů: modrý klín nahoře, z náměstí bílá vlevo a červená vpravo
+  b.box(0.07, 0.07, 0.75, 0x5a3d28, 1.64, 8.62, D / 2 + 0.35).box(1.36, 0.07, 0.07, 0x5a3d28, 1.64, 8.62, D / 2 + 0.7);
+  for (const [c, depth, pts] of [[0xf4f1ea, 0.03, [[-0.6, -2.4], [0, -2.4], [0, 0], [-0.6, 0]]], [0xc8202c, 0.03, [[0, -2.4], [0.6, -2.4], [0.6, 0], [0, 0]]], [0x1f4a86, 0.05, [[-0.6, 0], [0, -1.2], [0.6, 0]]]])
+    b.add(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(...p))), { depth, bevelEnabled: false }).translate(0, 0, -depth / 2), c, 1.64, 8.6, D / 2 + 0.7);
   addSolid({ x, z: z + 1.5, hw: W / 2 + 0.2, hd: D / 2 - 1.3, top: y + H + 0.4 });
   addSolid({ x, z, hw: W / 2 + 0.2, hd: D / 2 + 0.2, top: y + H + 0.4, bottom: y + 3.2 });
   for (let i = 0; i <= n; i++) addSolid({ x: x + (i - n / 2) * span, z: z - D / 2 + 0.35, hw: 0.42, hd: 0.4, top: y + 3.4, noStand: true });

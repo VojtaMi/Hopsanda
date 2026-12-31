@@ -1,6 +1,6 @@
 // Lidé: prodavači a sousedé na náměstí. Chodí, sedají na lavičky a uskočí, když se na ně hráč řítí.
 import * as THREE from 'three';
-import { CASTLE, TOWN, heightAt } from './terrain.js';
+import { CASTLE, TOWN, evenly, heightAt } from './terrain.js';
 import { BENCHES, STALLS } from './landmarks.js';
 import { addSolid, collide, groundAt } from './solids.js';
 import { GEAR, HIP, createFolk } from './folk.js';
@@ -237,10 +237,39 @@ export function mind(seller, zone, dt, player) {
   seller.speed = d > 0.05 ? 0.45 : 0;
 }
 
+/** Okruhy chodců od středu města: jeden zadními uličkami přes náměstíčko, druhý Hradní ulicí a zpátky Rybniční. */
+export const ROUTES = [
+  [[-20, -31], [-20, -56], [42, -56], [45, -52], [49, -52.2], [52.2, -49], [52, -46], [56, -42], [56, 42], [42, 56], [-34, 56], [-46, 51], [-35, 44], [-24, 32], [-31, 20], [-31, -20], [-20, -31]],
+  [[-31, -20], [-41, -30], [-55, -39], [-56, -32], [-56, 53], [-46, 51], [-35, 44], [-24, 32], [-31, 20], [-31, -20]],
+].map((p) => evenly(p.map(([x, z]) => [TOWN.x + x, TOWN.z + z]), 3));
+/** Chodci v ulicích: drží se kraje dlažby a občas se zastaví. */
+const WALKERS = [
+  [look(G.sukne | G.satek | G.zastera, 0x8a5a6a, 0x3f4a3a, 0x6a4a30, 0x4a3a34, 0xe0d4b8, 2), { size: 0.97, pace: 1.05 }], [look(G.klobouk, 0x8a6a40, 0x3a3a44, 0x4a3020, 0x3a3a44, 0x5a4632, 1), { size: 1.04, pace: 1.3 }],
+  [look(G.vlasy | G.culik | G.sukne, 0x5a7fa0, 0xc8a860, 0x7a4a24, 0x6a5a50, 0, 0), { size: 0.94, pace: 1.2 }], [look(G.vousy, 0x9a4a38, 0x4a4438, 0x8a8a84, 0x4a4438, 0, 0), { size: 1.02, pace: 0.95 }],
+];
+export class Walker extends Person {
+  constructor(l, rand, options, k) {
+    super(l, rand, options);
+    const ring = ROUTES[k >> 1], way = k % 2 ? 1 : -1, side = 0.8 + rand() * 0.5, step = 2;
+    this.loop = ring.filter((_, i) => i % step === 0).map((p, i) => { const a = ring[Math.max(0, i * step - 1)], b = ring[Math.min(ring.length - 1, i * step + 1)], l2 = Math.hypot(b.x - a.x, b.z - a.z); return { x: p.x + (b.z - a.z) / l2 * side * way, z: p.z - (b.x - a.x) / l2 * side * way }; });
+    if (way < 0) this.loop.reverse();
+    this.next = Math.floor((k + rand()) / WALKERS.length * this.loop.length) % this.loop.length; this.pause = 0; this.leg = 20 + rand() * 40;
+    const p = this.loop[this.next]; this.put(p.x, p.z);
+  }
+  tour(dt, player) {
+    if (this.pause > 0) { this.pause -= dt; this.update(dt, player); return; }
+    if ((this.leg -= dt) < 0) { this.leg = 25 + this.rand() * 50; this.pause = 4 + this.rand() * 7; }
+    const goal = this.loop[this.next];
+    if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 1) this.next = (this.next + 1) % this.loop.length;
+    this.update(dt, player, { goal: this.loop[this.next] });
+  }
+}
+
 export function createPeople(scene, { seed = Math.random() * 2 ** 32, barricades = [] } = {}) {
   const rand = rng(seed), town = townsfolk(rand), castle = castleZone(), zones = { mesto: town.zone, hrad: castle };
   const groups = PARTIES.map((party) => new Group(party.map(([l, o]) => new Person(look(...l), rand, o)), zones, rand, barricades));
-  const everyone = [...town.sellers, ...town.people, ...groups.flatMap((g) => g.members)];
+  const walkers = WALKERS.map(([l, o], k) => new Walker(l, rand, o, k));
+  const everyone = [...town.sellers, ...town.people, ...walkers, ...groups.flatMap((g) => g.members)];
   // kdo sedí vedle druhého nebo s ním stojí u pultu, dívá se na něj
   for (const p of everyone) p.mate = () => {
     if (p.stall != null) return town.zone.spots.find((s) => s.stall === p.stall && s.who?.arrived)?.who.pos;
@@ -250,17 +279,17 @@ export function createPeople(scene, { seed = Math.random() * 2 ** 32, barricades
   };
   const folk = createFolk(scene, everyone.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3();
   return {
-    town, groups, everyone, zones, mesh: folk.mesh,
+    town, groups, walkers, everyone, zones, mesh: folk.mesh,
     update(dt, player) {
       const busy = Math.hypot(player.pos.x - TOWN.x, player.pos.z - TOWN.z) < NEAR;
-      if (busy) { for (const s of town.sellers) mind(s, town.zone, dt, player); for (const p of town.people) { p.stroll(dt); p.update(dt, player); } }
+      if (busy) { for (const s of town.sellers) mind(s, town.zone, dt, player); for (const p of town.people) { p.stroll(dt); p.update(dt, player); } for (const w of walkers) w.tour(dt, player); }
       for (const g of groups) g.update(dt, player);
       let n = 0;
       const draw = (p) => {
         if (Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) > SEEN) return;
         folk.set(n++, m.compose(at.set(p.pos.x, p.pos.y + p.lift, p.pos.z), q.setFromEuler(e.set(0, p.yaw, 0)), size.setScalar(p.size)), p);
       };
-      if (busy) { town.sellers.forEach(draw); town.people.forEach(draw); }
+      if (busy) { town.sellers.forEach(draw); town.people.forEach(draw); walkers.forEach(draw); }
       for (const g of groups) if (g.awake) g.members.forEach(draw);
       folk.show(n);
     },

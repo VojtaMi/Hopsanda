@@ -2,25 +2,34 @@ import * as THREE from 'three';
 import { rng } from './utils.js';
 import { TOWN, START, VIADUCT, heightAt } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
+import { createYards } from './yards.js';
+import { createNearby } from './lod.js';
 import { addSolid } from './solids.js';
 import { Builder } from './builder.js';
 import { finish, palace } from './castle.js';
+import { createChurch } from './church.js';
 import { createLookout } from './lookout.js';
 import { townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
 const cone = (r, h, n = 12) => new THREE.ConeGeometry(r, h, n);
 
-export function createBuildings(scene) {
-  const rand = rng(11), deco = rng(47), b = new Builder(), glow = new Builder();
+/** scene: pevné stavby, near: kam patří drobnosti viditelné jen zblízka. Vrací { barricades, update }. */
+export function createBuildings(scene, near = scene) {
+  const rand = rng(11), deco = rng(47), b = new Builder(), glow = new Builder(), fine = new Builder();
 
   // --- domy: hřeben podél místní osy z, štít s okny do ulice (+z) ---
   const plaster = [0xe8d3a8, 0xdfae86, 0xe9dfca, 0xc9d0b0, 0xe2b9a4, 0xd9c08a, 0xb9c6cf];
   const shutters = [0x4f6b4a, 0x7a4030, 0x44607a, 0x8a6a3a], blooms = [0xd8433a, 0xe8b23a, 0xd76aa0];
   const roofs = [0x9c4a30, 0x8a3f2c, 0xa8573a, 0x74392b];
+  // rám okna nemá zadní stěnu a sklo je jen plocha před ním: domů je hodně a tohle by nikdo neviděl
+  const frame = new THREE.BoxGeometry(1.16, 1.5, 0.08).toNonIndexed(), pane = new THREE.PlaneGeometry(0.86, 1.2);
+  for (const k of Object.keys(frame.attributes)) frame.setAttribute(k, new THREE.BufferAttribute(frame.attributes[k].array.slice(0, 30 * frame.attributes[k].itemSize), frame.attributes[k].itemSize));
+  /** Okno na stěně, rot 0 kouká k +z. */
+  const glaze = (lit, x, y, z, rot) => { b.add(frame, 0xf0e6d2, x, y, z, 0, rot); lit.add(pane, rand() < 0.5 ? 0xffb85c : 0x3a3f52, x + Math.sin(rot) * 0.062, y, z + Math.cos(rot) * 0.062, 0, rot); };
   const house = (x, z, rot, w, d, h) => {
     const y = heightAt(x, z), rh = w * 0.48, wall = plaster[Math.floor(rand() * plaster.length)], roof = roofs[Math.floor(rand() * 4)];
-    b.at(x, y, z, rot); glow.at(x, y, z, rot);
+    b.at(x, y, z, rot); glow.at(x, y, z, rot); fine.at(x, y, z, rot);
     const s = new THREE.Shape([[-w / 2, -2], [w / 2, -2], [w / 2, h], [0, h + rh], [-w / 2, h]].map((p) => new THREE.Vector2(...p)));
     b.add(new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }), wall, 0, 0, -d / 2);
     const o = 0.45, k = rh / (w / 2);
@@ -32,11 +41,10 @@ export function createBuildings(scene) {
     for (const side of [1, -1]) for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) {
       const wx = (c - (cols - 1) / 2) * (w / cols), wy = 1.6 + f * 2.7, zz = side * (d / 2 + 0.03);
       if (side === 1 && f === 0 && c === 0) { b.box(1.25, 2.4, 0.12, 0x4b3021, wx, 1.1, zz); continue; }
-      b.box(1.16, 1.5, 0.08, 0xf0e6d2, wx, wy, zz);
-      (rand() < 0.6 ? glow : b).box(0.86, 1.2, 0.12, rand() < 0.5 ? 0xffb85c : 0x3a3f52, wx, wy, zz);
+      glaze(rand() < 0.6 ? glow : b, wx, wy, zz, side > 0 ? 0 : Math.PI);
       if (side < 0) continue;
-      for (const s of [-1, 1]) b.box(0.42, 1.46, 0.07, shutter, wx + s * 0.8, wy, zz + 0.02);
-      if (f && deco() < 0.6) { b.box(1.2, 0.2, 0.28, 0x6b4a2f, wx, wy - 0.84, zz + 0.16); for (let i = -2; i <= 2; i++) b.box(0.2, 0.18, 0.2, i % 2 ? bloom : 0x55722f, wx + i * 0.24, wy - 0.68, zz + 0.18, 0.3, i, 0); }
+      for (const s of [-1, 1]) fine.box(0.42, 1.46, 0.07, shutter, wx + s * 0.8, wy, zz + 0.02);
+      if (f && deco() < 0.6) { fine.box(1.2, 0.2, 0.28, 0x6b4a2f, wx, wy - 0.84, zz + 0.16); for (let i = -2; i <= 2; i++) fine.box(0.2, 0.18, 0.2, i % 2 ? bloom : 0x55722f, wx + i * 0.24, wy - 0.68, zz + 0.18, 0.3, i, 0); }
     }
     b.box(w + 0.12, 0.7, d + 0.12, 0x8f8576, 0, -0.1, 0); // kamenná podezdívka
     if (timber) { // hrázděný štít
@@ -46,8 +54,7 @@ export function createBuildings(scene) {
     }
     for (const side of [1, -1]) for (let f = 0; f < floors; f++) for (let c = 0; c < Math.floor(d / 3); c++) {
       const wz = (c - (Math.floor(d / 3) - 1) / 2) * 3;
-      b.box(0.08, 1.5, 1.16, 0xf0e6d2, side * (w / 2 + 0.02), 1.6 + f * 2.7, wz);
-      (rand() < 0.45 ? glow : b).box(0.12, 1.2, 0.86, rand() < 0.5 ? 0xffb85c : 0x3a3f52, side * (w / 2 + 0.02), 1.6 + f * 2.7, wz);
+      glaze(rand() < 0.45 ? glow : b, side * (w / 2 + 0.02), 1.6 + f * 2.7, wz, side * Math.PI / 2);
     }
     addSolid({ x, z, rot, hw: w / 2 + 0.3, hd: d / 2 + 0.3, top: (lx) => y + h + 0.35 + rh * (1 - Math.min(1, Math.abs(lx) / (w / 2))) });
   };
@@ -56,25 +63,11 @@ export function createBuildings(scene) {
   for (const { x, z, rot, w, d, h } of TOWN_PLAN.houses) house(x, z, rot, w, d, h);
   townHall(b, glow); square(b, glow);
 
-  // --- kostel ---
-  {
-    const x = tx + 4, z = tz - 34, y = heightAt(x, z);
-    b.at(x, y, z); glow.at(x, y, z);
-    b.box(9, 28, 9, 0xd8c7a4, 0, 12, 5).box(9.8, 0.7, 9.8, 0xb7a27c, 0, 18, 5).box(10, 0.8, 10, 0xb7a27c, 0, 26, 5);
-    b.add(cone(6.4, 15, 4), 0x45504f, 0, 33.8, 5, 0, Math.PI / 4).add(new THREE.SphereGeometry(0.5, 8, 6), 0xe0b04a, 0, 41.6, 5);
-    for (const [cx, cz] of [[-4, 1], [4, 1], [-4, 9], [4, 9]]) b.add(cone(1, 5, 6), 0x45504f, cx, 28.6, cz);
-    b.box(11, 12, 17, 0xd8c7a4, 0, 4, -7);
-    b.add(cyl(0.01, 6.6, 5.5, 4), 0x8a3f2c, 0, 12.6, -7, 0, Math.PI / 4);
-    for (const s of [0, 1]) glow.box(s ? 0.1 : 1.6, 3.4, s ? 1.6 : 0.1, 0xffc070, s ? 4.52 : 0, 21.8, s ? 5 : 9.52);
-    glow.box(2, 4.5, 0.1, 0xffa850, 0, 9, 9.52);
-    b.box(2.6, 4, 0.2, 0x3e281c, 0, 2, 9.5);
-    addSolid({ x, z: z + 5, hw: 4.7, hd: 4.7, top: y + 26.4 });
-    addSolid({ x, z: z - 7, hw: 5.5, hd: 8.5, top: y + 10 });
-  }
+  createChurch(b, glow, fine);
   // --- lampy na náměstí a v ulicích ---
   {
-    const lamps = [[-20, -18], [20, -18], [-20, 16], [20, 16], [-8, 18], [9, 18], ...TOWN_PLAN.lamps.map((p) => [p.x - tx, p.z - tz])];
-    for (const [lx, lz] of lamps) {
+    for (const p of TOWN_PLAN.lamps) {
+      const lx = p.x - tx, lz = p.z - tz;
       const ly = heightAt(tx + lx, tz + lz);
       b.at(tx + lx, ly, tz + lz).add(cyl(0.07, 0.13, 4, 6), 0x24282a, 0, 2, 0).add(cone(0.42, 0.35, 6), 0x24282a, 0, 4.75, 0);
       glow.at(tx + lx, ly, tz + lz).add(new THREE.SphereGeometry(0.3, 8, 6), 0xffc878, 0, 4.3, 0);
@@ -140,9 +133,9 @@ export function createBuildings(scene) {
   };
   sign(START.x - 6, START.z - 6.7, Math.PI / 2 - 0.22);
   sign(168, 23, Math.PI / 2);
-  sign(-103, 57.5, Math.PI / 2);
 
   const walls = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 });
+  const yards = createYards(near, b, fine, glow), details = createNearby(near, fine, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6, side: THREE.DoubleSide }), 62);
   scene.add(b.tiles(walls), finish(castle, walls));
   const gm = glow.tiles(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.3, 1.1) }));
   for (const m of gm.children) m.castShadow = false;
@@ -153,11 +146,12 @@ export function createBuildings(scene) {
   for (let i = 0; i < 3; i++) logs.add(cyl(0.34, 0.34, 5, 9), 0x7a5637, 0, 0.35 + i * 0.6, (i % 2) * 0.12, 0, 0, Math.PI / 2);
   for (const s of [-1, 1]) logs.box(0.22, 2.3, 0.22, 0x5a3d28, s * 2, 1.1, 0.42).box(0.22, 2.3, 0.22, 0x5a3d28, s * 2, 1.1, -0.42);
   const lg = logs.geometry(), lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-  return [[137, 46.5, 1.0], [80, 69.5, 1.45], [8, 59, 1.4], [187, -80, 0.3], [-242, 17.8, 1.33]].map(([x, z, rot]) => {
+  const barricades = [[137, 46.5, 1.0], [80, 69.5, 1.45], [8, 59, 1.4], [187, -80, 0.3], [-242, 17.8, 1.33]].map(([x, z, rot]) => {
     const m = new THREE.Mesh(lg, lm), y = heightAt(x, z);
     m.position.set(x, y - 0.1, z); m.rotation.y = rot; m.castShadow = m.receiveShadow = true;
     scene.add(m);
     const solid = addSolid({ x, z, rot, hw: 2.5, hd: 0.5, top: y + 1.85, barricade: true });
     return { x, z, mesh: m, solid };
   });
+  return { barricades, update(camera) { yards.update(camera); details.update(camera); } };
 }
