@@ -432,6 +432,7 @@ function setSaver(on) {
   }
   sun.castShadow = !normal;
   veg.flowers.visible = !normal;
+  buildings.simple(!!normal);
   quality.reset();
   resize();
 }
