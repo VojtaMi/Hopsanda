@@ -48,7 +48,7 @@ Pak otevři v prohlížeči adresu, kterou příkaz vypíše.
 
 ### Na telefonu a tabletu
 
-Hraje se na šířku. Levý palec řídí joystickem, vytažením za okraj kruhu se sprintuje. Tažením vpravo se otáčí kamera a velké tlačítko je skok, podržením ve vzduchu Kobylka plachtí. Ťuknutím na mapu v rohu se otevře velká mapa. Malá tlačítka vedle ní otevřou menu, vrátí postavu na cestu a přepnou pohled z očí. Postavy jezdí o čtvrtinu pomaleji než na počítači. Grafiku, zvuk a FPS nastavíš v hlavním menu.
+Hraje se na šířku. Levý palec řídí joystickem, vytažením za okraj kruhu se sprintuje. Tažením vpravo se otáčí kamera a velké tlačítko je skok, podržením ve vzduchu Kobylka plachtí. Ťuknutím na mapu v rohu se otevře velká mapa. Malá tlačítka vedle ní otevřou menu, vymění postavu a přepnou pohled z očí. Prvním ťuknutím v menu se hra roztáhne na celou obrazovku, ven z ní vede systémové gesto nebo tlačítko zpět. Postavy jezdí o čtvrtinu pomaleji než na počítači. Grafiku, zvuk a FPS nastavíš v hlavním menu.
 
 ## Vývoj
 
