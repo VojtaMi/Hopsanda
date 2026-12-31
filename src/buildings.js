@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng } from './utils.js';
-import { TOWN, START, VIADUCT, heightAt } from './terrain.js';
+import { TOWN, START, heightAt } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { createYards } from './yards.js';
 import { createNearby } from './lod.js';
@@ -9,12 +9,13 @@ import { Builder } from './builder.js';
 import { finish, palace } from './castle.js';
 import { createChurch } from './church.js';
 import { createLookout } from './lookout.js';
+import { createViaduct } from './viaduct.js';
 import { townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
 const cone = (r, h, n = 12) => new THREE.ConeGeometry(r, h, n);
 
-/** scene: pevné stavby, near: kam patří drobnosti viditelné jen zblízka. Vrací { barricades, update }. */
+/** scene: pevné stavby, near: kam patří drobnosti viditelné jen zblízka. Vrací { barricades, update, simple }. */
 export function createBuildings(scene, near = scene) {
   const rand = rng(11), deco = rng(47), b = new Builder(), glow = new Builder(), fine = new Builder();
 
@@ -81,26 +82,7 @@ export function createBuildings(scene, near = scene) {
 
   shelter(b);
 
-  // --- viadukt ---
-  {
-    const V = VIADUCT, C = 0xa08c76;
-    const s = new THREE.Shape(); s.moveTo(-8, 9); s.lineTo(8, 9); s.lineTo(8, 0); s.lineTo(6, 0); s.absarc(0, 0, 6, 0, Math.PI, false); s.lineTo(-8, 0); s.closePath();
-    const arch = new THREE.ExtrudeGeometry(s, { depth: 5, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -2.5).rotateY(Math.PI / 2);
-    for (let z = V.z0 + 8; z < V.z1; z += 16) {
-      b.at(V.x, V.y - 9.4, z).add(arch, C);
-      const pz = z + 8;
-      if (pz < V.z1 - 1) {
-        const g = heightAt(V.x, pz), top = V.y - 9.4, h = top - g + 3;
-        if (h > 0) { b.at(V.x, 0, pz).box(5, h, 4, 0x937f6a, 0, top - h / 2, 0).box(5.8, 0.6, 4.7, C, 0, top, 0); }
-        addSolid({ x: V.x, z: pz, hw: 2.6, hd: 2.1, top: V.y - 9 });
-      }
-    }
-    const L = V.z1 - V.z0, mz = (V.z0 + V.z1) / 2;
-    b.at(V.x, V.y, mz).box(6.4, 0.5, L, 0x7f6f60, 0, -0.25, 0).box(0.4, 0.8, L, C, -3, 0.4, 0).box(0.4, 0.8, L, C, 3, 0.4, 0);
-    for (const o of [-0.75, 0.75]) b.box(0.1, 0.14, L, 0x4c4643, o, 0.12, 0);
-    for (let i = -L / 2; i < L / 2; i += 1.6) b.box(2.5, 0.08, 0.35, 0x4a3524, 0, 0.04, i);
-    addSolid({ x: V.x, z: mz, hw: 3.2, hd: L / 2, top: V.y, bottom: V.y - 3 });
-  }
+  const viaduct = createViaduct(scene, near);
 
   createLookout(b);
 
@@ -153,5 +135,5 @@ export function createBuildings(scene, near = scene) {
     const solid = addSolid({ x, z, rot, hw: 2.5, hd: 0.5, top: y + 1.85, barricade: true });
     return { x, z, mesh: m, solid };
   });
-  return { barricades, update(camera) { yards.update(camera); details.update(camera); } };
+  return { barricades, simple: viaduct.simple, update(camera) { yards.update(camera); details.update(camera); viaduct.update(camera); } };
 }
