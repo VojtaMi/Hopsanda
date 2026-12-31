@@ -18,7 +18,7 @@ const leafMaterial = () => {
   return m;
 };
 
-function jitter(geo, amt, seed) {
+export function jitter(geo, amt, seed) {
   const p = geo.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
@@ -28,7 +28,7 @@ function jitter(geo, amt, seed) {
   geo.computeVertexNormals();
   return geo;
 }
-function shade(geo, y0, y1, dark) {
+export function shade(geo, y0, y1, dark) {
   const p = geo.attributes.position, c = geo.attributes.color;
   for (let i = 0; i < p.count; i++) {
     const k = lerp(dark, 1.15, Math.min(1, Math.max(0, (p.getY(i) - y0) / (y1 - y0))));
@@ -463,11 +463,11 @@ function screeEdge(groups) {
   }
 }
 
-/** Zakrslé stromky na římsách a u paty skal. */
+/** Mladé stromky u paty skal. */
 function cragTrees(groups) {
-  for (const { leafy, x, y, z, s, rot, ledge } of CRAG_TREES) {
+  for (const { leafy, x, y, z, s, rot } of CRAG_TREES) {
     groups[leafy ? 'leafy' : 'spruce'].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(s, s, s)));
-    if (!ledge && s > 0.4) addSolid({ x, z, r: 0.38 * s, top: y + 5 * s, noStand: true, tree: true });
+    if (s > 0.4) addSolid({ x, z, r: 0.38 * s, top: y + 5 * s, noStand: true, tree: true });
   }
 }
 

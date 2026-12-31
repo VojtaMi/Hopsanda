@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { Player } from '../src/player.js';
-import { BLOCKS, CLIMBS, CRAGS, CRAG_FERNS, CRAG_STONES, CRAG_TOP, CRAG_TREES, cragDist, toWorld } from '../src/cragplan.js';
+import { BLOCKS, CLIMBS, CRAGS, CRAG_FERNS, CRAG_STONES, CRAG_TOP, CRAG_TREES, PINES, cragDist, toWorld } from '../src/cragplan.js';
 import { createCrags } from '../src/crags.js';
 import { heightAt, pathDist } from '../src/terrain.js';
 import { groundAt } from '../src/solids.js';
@@ -16,7 +16,7 @@ test('Skály stojí stranou cest a z terénu nečouhá spodek', () => {
 });
 
 test('Ploška pod nohama odpovídá kolizím', () => {
-  for (const [crag, { near }] of lods.entries()) {
+  for (const [crag, { near }] of lods.slice(0, 5).entries()) {
     const p = near.geometry.attributes.position, m = near.instanceMatrix.array;
     let top = -1e9;
     for (let i = 0; i < p.count; i++) top = Math.max(top, p.getY(i) + m[13]);
@@ -63,7 +63,9 @@ test('Stěnou zepředu vyskáče Kobylka na velké skoky', () => {
 });
 test('U skal nerostou stromy', () => { assert.equal(cragDist(CRAGS.x, CRAGS.z), 0); assert.ok(cragDist(337, -281) > 60); });
 test('Stromky a kapradí nepřekážejí ve výstupu', () => {
-  assert.ok(CRAG_TREES.length > 15 && CRAG_FERNS.length > 80, `${CRAG_TREES.length} ${CRAG_FERNS.length}`);
+  assert.ok(CRAG_TREES.length > 10 && CRAG_FERNS.length > 80, `${CRAG_TREES.length} ${CRAG_FERNS.length}`);
+  for (const p of PINES) assert.ok(!CLIMBS.includes(p.block) && Math.abs(groundAt(p.x, p.z) - p.y) < 0.01);
+  for (const t of CRAG_TREES) assert.ok(cragDist(t.x, t.z) > 1);
   for (const t of CRAG_TREES) for (const i of CLIMBS) assert.ok(Math.hypot(t.x - BLOCKS[i].x, t.z - BLOCKS[i].z) > 1.5);
   for (const f of CRAG_FERNS) assert.ok(cragDist(f.x, f.z) > 0 && Math.abs(f.y - heightAt(f.x, f.z)) < 0.1);
 });

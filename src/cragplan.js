@@ -66,18 +66,18 @@ const footFree = (x, z, gap) => {
   return Math.abs(u + 8.2) > 2.2 + gap && !(v < -6 && u > 4 && u < 14) && !(v > 5 && u > -7 && u < 1) && CRAG_STONES.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + gap);
 };
 
+/** Pokroucené borovice na hranách, mimo cesty nahoru: [blok, posun podél a napříč, velikost, natočení]. Ohýbají se po větru, první přes průrvu. */
+export const PINES = [[13, -1.5, 0.7, 1.1, 0.15], [26, 1.1, 1.5, 0.85, -0.45], [21, -1, 1.3, 0.95, 0.4]].map(([i, lx, lz, s, turn]) => {
+  const b = BLOCKS[i], c = Math.cos(b.rot), n = Math.sin(b.rot);
+  return { block: i, x: b.x + lx * c + lz * n, y: b.height(lx, lz), z: b.z - lx * n + lz * c, s, rot: CRAGS.rot + Math.PI + turn };
+});
+
 function placeGreen() {
   const rand = rng(1909), trees = [], ferns = [];
-  // zakrslé stromky v rozích říms
-  for (const [i, b] of BLOCKS.entries()) {
-    if (CLIMBS.includes(i) || rand() < 0.35) continue;
-    const lx = (rand() < 0.5 ? -1 : 1) * (b.hw - 0.4), lz = (rand() < 0.5 ? -1 : 1) * (b.hd - 0.4), c = Math.cos(b.rot), s = Math.sin(b.rot);
-    trees.push({ leafy: rand() < 0.35, x: b.x + lx * c + lz * s, y: b.height(lx, lz) - 0.12, z: b.z - lx * s + lz * c, s: lerp(0.14, 0.3, rand()), rot: rand() * 6.28, ledge: true });
-  }
   const around = () => toWorld((rand() - 0.5) * 72, (rand() - 0.5) * 32);
   for (let i = 0, n = 0; i < 900 && n < 14; i++) {
     const { x, z } = around(), d = cragDist(x, z);
-    if (d < 1.2 || d > 5 || !footFree(x, z, 0.8) || trees.some((t) => !t.ledge && Math.hypot(t.x - x, t.z - z) < 3.5)) continue;
+    if (d < 1.2 || d > 5 || !footFree(x, z, 0.8) || trees.some((t) => Math.hypot(t.x - x, t.z - z) < 3.5)) continue;
     n++;
     trees.push({ leafy: n % 3 === 0, x, y: heightAt(x, z) - 0.15, z, s: lerp(0.22, 0.55, rand()), rot: rand() * 6.28 });
   }
