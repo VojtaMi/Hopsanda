@@ -623,9 +623,10 @@ export function createTerrain(scene, hills = 150) {
   far.setAttribute('color', new THREE.BufferAttribute(fc, 3));
   far.computeVertexNormals();
   const views = [LOOKOUT, RUIN, CASTLE, TOWN].map(({ x, z }) => ({ x, z, y: rawHeight(x, z) + 8 }));
-  group.add(createSkyline(far, 6000, hills, views, onHvozd));
-  group.add(createHvozd(far, 6000, hills, rawHeight, paint));
-  group.add(new THREE.Mesh(far, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  const horizon = new THREE.Group();
+  horizon.add(createSkyline(far, 6000, hills, views, onHvozd), createHvozd(far, 6000, hills, rawHeight, paint), new THREE.Mesh(far, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  horizon.traverse((o) => { o.renderOrder = 2; }); // až po všem blízkém, zakryté pixely se pak nepočítají
+  group.add(horizon);
   scene.add(group);
 
   const dataTex = new THREE.DataTexture(tex, W, W, THREE.RGBAFormat, THREE.HalfFloatType);
