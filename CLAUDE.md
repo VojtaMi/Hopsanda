@@ -18,3 +18,7 @@ Hra má běžet i na staré integrované grafice (Intel HD 3000), tam v úsporn�
 - Tenká stébla v dálce rozšiř a kývání uklidni přes `THIN` z `src/lod.js`, jinak zrní.
 - Nikdy nevykresluj celý svět naráz, slabá grafika to nevydrží a ztratí se kontext WebGL. Shadery připravuje `warmUp` v `src/main.js`.
 - U větších přírůstků změř FPS před změnou a po ní, i v úsporném režimu. Hra otevřená v jiném okně měření zkreslí.
+- FPS měří vždy jen jedna instance. Před měřením vytvoř zámek `mkdir /tmp/hopsanda-mereni`. Když už existuje, počkej. Hned po měření ho smaž. Zámek starší než 10 minut je zapomenutý a můžeš ho smazat.
+- Dokud zámek existuje, nespouštěj hru, testy ani build.
+- Před měřením ověř, že neběží jiná hra, testy ani build. Cizí procesy neukončuj, počkej.
+- Měř ve stejném Chromiu a na stejném místě v pořadí před – po – před. Když se obě měření „před“ liší o víc než 5 %, měření zahoď a zopakuj.
