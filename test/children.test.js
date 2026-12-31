@@ -67,7 +67,7 @@ test('Dítě na žebříku stojí oběma nohama na příčkách', () => {
   const p = c.out.find((o) => o.spot?.kind === 'žebřík'); run(c, near(), 6);
   const { tree, rot, top, foot, lean, rungs, stand } = LADDER, hip = p.pos.y + p.lift + 0.9 * p.size - heightAt(tree.x, tree.z), out = (p.pos.x - tree.x) * Math.sin(rot) + (p.pos.z - tree.z) * Math.cos(rot);
   for (const [side, k] of [['R', stand], ['L', stand + 1]]) {
-    const t = p.pose[`thigh${side}`], n = p.pose[`knee${side}`], s = p.size * p.leg;
+    const t = p.pose[`thigh${side}`], n = p.pose[`knee${side}`], s = p.size * p.legs;
     const y = hip - (0.42 * Math.cos(t) + 0.48 * Math.cos(t - n)) * s, z = out - (0.42 * Math.sin(t) + 0.48 * Math.sin(t - n)) * s;
     assert.ok(Math.abs(y - top * k / rungs) < 0.05, `${side} výška ${(y - top * k / rungs).toFixed(3)}`);
     assert.ok(Math.abs(z - (foot - (foot - lean) * k / rungs)) < 0.12, `${side} vodorovně ${(z - (foot - (foot - lean) * k / rungs)).toFixed(3)}`);

@@ -104,3 +104,15 @@ test('Chodci obcházejí uličky a neuváznou', () => {
   });
   for (const g of gone) assert.ok(g > 230, `ušel jen ${g.toFixed(0)} m`);
 });
+
+test('Nikdo nevisí ve vzduchu ani není zabořený v zemi', () => {
+  for (const seed of [2, 9]) {
+    const w = world(seed), pl = player(TOWN.x, TOWN.z + 10);
+    run(w, pl, 90, () => {
+      for (const p of [...w.town.sellers, ...w.town.people, ...w.walkers, ...w.children.out, ...w.groups.filter((g) => g.awake).flatMap((g) => g.members)]) {
+        const up = p.pos.y - heightAt(p.pos.x, p.pos.z) + p.lift, ladder = p.spot?.kind === 'žebřík';
+        assert.ok(up > -0.75 && up < (ladder ? 1 : 0.6), `${p.constructor.name} ${p.spot?.kind ?? ''} je ${up.toFixed(2)} m nad zemí`);
+      }
+    });
+  }
+});

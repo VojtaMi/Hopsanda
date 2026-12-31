@@ -95,7 +95,7 @@ export function footAt(ahead, down, leg) {
 /** kid: dítě s dětskými proporcemi. Místo k sezení (chair) drží, dokud z něj úplně nevstane. habit(want, sit) smí upravit držení těla. */
 export class Person {
   constructor(look, rand, { size = 1, pace = 1.25, zone = null, kid = false } = {}) {
-    Object.assign(this, { kid, leg: kid ? KID.leg : 1, chair: null, habit: null, look, rand, size, pace, zone, pos: new THREE.Vector3(), yaw: rand() * 6.28, speed: 0, phase: rand() * 6, sit: 0, spot: null, way: [], wait: 0, seated: false, arrived: false, stall: null, u: 0,
+    Object.assign(this, { kid, legs: kid ? KID.leg : 1, chair: null, habit: null, look, rand, size, pace, zone, pos: new THREE.Vector3(), yaw: rand() * 6.28, speed: 0, phase: rand() * 6, sit: 0, spot: null, way: [], wait: 0, seated: false, arrived: false, stall: null, u: 0,
       time: rand() * 100, dodge: null, gesture: null, greeted: 0, pose: { ...REST } });
   }
   put(x, z, yaw = this.yaw) { const y = heightAt(x, z); this.pos.set(x, groundAt(x, z, y + 0.3), z); this.yaw = yaw; this.speed = 0; this.dodge = null; }
@@ -151,7 +151,7 @@ export class Person {
     const step = Math.min(d, this.speed * dt);
     if (d > 0.001) { pos.x += gx / d * step; pos.z += gz / d * step; }
     pos.y = groundAt(pos.x, pos.z, pos.y + 0.3); collide(pos, 0.27, 1.7);
-    this.phase += step * 2 * Math.PI / ((1.5 + clamp(this.speed - 1.6) * 0.6) * this.size * this.leg);
+    this.phase += step * 2 * Math.PI / ((1.5 + clamp(this.speed - 1.6) * 0.6) * this.size * this.legs);
     return d;
   }
   /** goal: kam má jít mimo zónu, turn: kam se má dívat vstoje. */
@@ -209,7 +209,7 @@ export class Person {
     for (const k in want) pose[k] = damp(pose[k], want[k], k === 'turn' || k === 'nod' ? 5 : stride > 0.2 && !g ? 22 : 9, dt);
     // tělo si sedne tak, aby se nižší noha dotýkala země
     const reach = (t, k) => THIGH * Math.cos(t) + SHIN * Math.cos(t - k);
-    this.lift = lerp((Math.max(reach(pose.thighL, pose.kneeL), reach(pose.thighR, pose.kneeR)) * this.leg - LEG) * this.size, (this.chair?.hip ?? SEAT) - HIP * this.size, sit);
+    this.lift = lerp((Math.max(reach(pose.thighL, pose.kneeL), reach(pose.thighR, pose.kneeR)) * this.legs - LEG) * this.size, (this.chair?.hip ?? SEAT) - HIP * this.size, sit);
   }
 }
 
