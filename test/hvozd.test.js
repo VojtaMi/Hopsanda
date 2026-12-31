@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Matrix4, PlaneGeometry, Vector3 } from 'three';
-import { HVOZD, LODGE, TOWER, createHvozd, hvozdHeight, onHvozd } from '../src/hvozd.js';
-import { createSkyline } from '../src/farwoods.js';
-import { HALF, rawHeight } from '../src/terrain.js';
+import { Matrix4, PlaneGeometry, Scene, Vector3 } from 'three';
+import { HVOZD, LODGE, TOWER, createBeside, createHvozd, hvozdHeight, onHvozd } from '../src/hvozd.js';
+import { farHeight } from '../src/farwoods.js';
+import { HALF, createTerrain, heightAt, rawHeight } from '../src/terrain.js';
 
 /** Hrubé kopce jako ve hře. */
 function hills(cells) {
@@ -35,12 +35,20 @@ test('Hvozd na okraji navazuje na okolní kopce', () => {
     assert.equal(hvozdHeight(x, z, rawHeight), rawHeight(x, z));
   }
 });
-test('Stromky na obzoru nerostou v hratelné krajině ani na Hvozdu', () => {
-  const m = new Matrix4(), v = new Vector3();
+test('Les na sousedním hřebeni navazuje na Hvozd a nezasahuje do něj', () => {
+  const m = new Matrix4(), v = new Vector3(), ground = farHeight(hills(150), 6000, 150);
   let count = 0;
-  for (const mesh of createSkyline(hills(150), 6000, 150, [{ x: 208, y: 104, z: -235 }, { x: -170, y: 25, z: 60 }], onHvozd).children) for (let i = 0; i < mesh.count; i++) {
+  for (const mesh of createBeside(ground).children) for (let i = 0; i < mesh.count; i++) {
     mesh.getMatrixAt(i, m); v.setFromMatrixPosition(m); count++;
-    assert.ok(Number.isFinite(v.y) && Math.max(Math.abs(v.x), Math.abs(v.z)) > HALF && !onHvozd(v.x, v.z));
+    assert.ok(!onHvozd(v.x, v.z) && v.z < -HALF && Math.abs(v.y - ground(v.x, v.z)) < 0.01);
   }
-  assert.ok(count > 500 && count < 6000, `${count} stromků`);
+  assert.ok(count > 300 && count < 2500, `${count} stromků`);
+});
+for (const cells of [150, 90]) test(`Hrubé kopce neprorazí hratelnou krajinu, síť ${cells}`, () => {
+  const scene = new Scene();
+  createTerrain(scene, cells);
+  let far;
+  scene.traverse((o) => { if (o.geometry?.attributes.position.count === (cells + 1) ** 2) far = o.geometry; });
+  const ground = farHeight(far, 6000, cells);
+  for (let x = -495; x <= 495; x += 5) for (let z = -495; z <= 495; z += 5) assert.ok(ground(x, z) < heightAt(x, z), `${x}, ${z}: ${ground(x, z)} nad ${heightAt(x, z)}`);
 });

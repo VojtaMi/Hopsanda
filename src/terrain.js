@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 import { BEZDEZ, lowerDist } from './bezdez.js';
-import { createHvozd, hvozdRise, hvozdShade, onHvozd } from './hvozd.js';
-import { createSkyline, paintWoods, woodland } from './farwoods.js';
+import { createBeside, createHvozd, hvozdRise, hvozdShade } from './hvozd.js';
+import { farHeight, paintWoods, woodland } from './farwoods.js';
 import { BED, bankDist, bankGrass, bedHeight, bedSize, brookDist, digBrook, inBed, waterwayDist } from './brookbed.js';
 export { BROOK, FLUME, waterwayDist } from './brookbed.js';
 
@@ -610,21 +610,21 @@ export function createTerrain(scene, hills = 150) {
     for (const { mesh, far } of parts) mesh.visible = !(far.visible = mesh.geometry.boundingBox.distanceToPoint(camera.position) > range);
   };
 
-  // vzdálené kopce: hrubá síť, pod hratelnou plochou zapuštěná
-  const paint = (x, z, h, out) => paintWoods(x, z, Math.max(woodland(x, z), hvozdShade(x, z)), 0.8, colorAt(x, z, h, out));
+  // vzdálené kopce: hrubá síť, pod hratelnou plochou zapuštěná. U okraje jen málo, jinak by za ním byl tmavý příkop.
+  const paint = (x, z, h, out) => paintWoods(x, z, Math.max(woodland(x, z), hvozdShade(x, z)), 0.8 * smooth(HALF + 20, HALF + 380, Math.max(Math.abs(x), Math.abs(z))), colorAt(x, z, h, out));
   const far = new THREE.PlaneGeometry(6000, 6000, hills, hills).rotateX(-Math.PI / 2);
   const fp = far.attributes.position, fc = new Float32Array(fp.count * 3);
   for (let k = 0; k < fp.count; k++) {
-    const x = fp.getX(k), z = fp.getZ(k), h = rawHeight(x, z), inside = Math.max(Math.abs(x), Math.abs(z)) < HALF - 1;
-    fp.setY(k, inside ? h - 40 : h);
+    const x = fp.getX(k), z = fp.getZ(k), h = rawHeight(x, z);
+    fp.setY(k, h);
     paint(x, z, h, c);
     c.toArray(fc, k * 3);
   }
   far.setAttribute('color', new THREE.BufferAttribute(fc, 3));
-  far.computeVertexNormals();
-  const views = [LOOKOUT, RUIN, CASTLE, TOWN].map(({ x, z }) => ({ x, z, y: rawHeight(x, z) + 8 }));
+  far.computeVertexNormals(); // ještě před zapuštěním, ať okraj navazuje i stínem
+  for (let k = 0; k < fp.count; k++) { const d = HALF - Math.max(Math.abs(fp.getX(k)), Math.abs(fp.getZ(k))); if (d > 1) fp.setY(k, fp.getY(k) - (d > 70 ? 40 : 1800 / hills)); }
   const horizon = new THREE.Group();
-  horizon.add(createSkyline(far, 6000, hills, views, onHvozd), createHvozd(far, 6000, hills, rawHeight, paint), new THREE.Mesh(far, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  horizon.add(createBeside(farHeight(far, 6000, hills)), createHvozd(far, 6000, hills, rawHeight, paint), new THREE.Mesh(far, new THREE.MeshLambertMaterial({ vertexColors: true })));
   horizon.traverse((o) => { o.renderOrder = 2; }); // až po všem blízkém, zakryté pixely se pak nepočítají
   group.add(horizon);
   scene.add(group);

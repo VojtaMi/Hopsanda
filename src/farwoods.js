@@ -32,35 +32,24 @@ export function plant(spots) {
 /** Náhodný stromek na místě x, z. */
 export const sapling = (random, x, y, z) => ({ x, y, z, s: 0.75 + random() * 0.55, turn: random() * 6, shade: 0.8 + random() * 0.45, leaf: random() < leafy(x, z) });
 
-const NEAR = 850, FAR = 2300, TURN = Math.PI * 2, RAYS = 1500, SECTORS = 8;
-/**
- * Les na obrysu hrubých kopců far: z každého místa views najde, kde se země stýká s oblohou, a tam vysadí hustý pás smrků.
- * Na svazích žádné stromky nejsou, jednotlivě by vypadaly jako rozsypané tečky. skip(x, z) vynechá místa s vlastním lesem.
- */
-export function createSkyline(far, span, cells, views, skip) {
-  const p = far.attributes.position, cell = span / cells, random = rng(260), sectors = Array.from({ length: SECTORS }, () => []), taken = new Set();
-  const at = (i, j) => p.getY(j * (cells + 1) + i);
-  /** Výška přesně na trojúhelníku hrubé sítě. */
-  const ground = (x, z) => {
+/** Výška hrubé sítě far v místě x, z, přesně na jejím trojúhelníku. */
+export function farHeight(far, span, cells) {
+  const p = far.attributes.position, cell = span / cells, at = (i, j) => p.getY(j * (cells + 1) + i);
+  return (x, z) => {
     const gx = (x + span / 2) / cell, gz = (z + span / 2) / cell, i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j;
     return u + v <= 1 ? at(i, j) + (at(i + 1, j) - at(i, j)) * u + (at(i, j + 1) - at(i, j)) * v
       : at(i + 1, j + 1) + (at(i, j + 1) - at(i + 1, j + 1)) * (1 - u) + (at(i + 1, j) - at(i + 1, j + 1)) * (1 - v);
   };
-  for (const view of views) for (let k = 0; k < RAYS; k++) {
-    const a = k / RAYS * TURN, dx = Math.cos(a), dz = Math.sin(a);
-    let best = -Infinity, reach = 0;
-    for (let r = 400; r < FAR; r += 20) {
-      const slope = (ground(view.x + dx * r, view.z + dz * r) - view.y) / r;
-      if (slope > best) { best = slope; reach = r; }
-    }
-    for (let row = 0; row < 2; row++) {
-      const r = reach + (random() - 0.6) * 26, x = view.x + dx * r, z = view.z + dz * r, spot = Math.round(x / 7) + ',' + Math.round(z / 7);
-      if (Math.hypot(x, z) < NEAR || skip(x, z) || taken.has(spot) || random() > smooth(0.4, 0.46, fbm(x / 170 + 7, z / 170 + 3, 2))) continue;
-      taken.add(spot);
-      sectors[Math.floor((Math.atan2(z, x) / TURN + 0.5) * SECTORS) % SECTORS].push({ ...sapling(random, x, ground(x, z) - 1, z), leaf: false });
-    }
+}
+/** Hustý les v obdélníku. woods(x, z) je hustota 0–1, crest(x, z, y) je 1 na hřebeni: tam rostou hlavně oblé listnáče, špičky smrků by obrys rozzubatily. */
+export function growForest({ x0, x1, z0, z1 }, seed, height, woods, crest) {
+  const random = rng(seed), step = 10.5, spots = [];
+  for (let gz = z0; gz < z1; gz += step) for (let gx = x0; gx < x1; gx += step) {
+    const x = gx + (random() - 0.5) * step, z = gz + (random() - 0.5) * step;
+    if (random() >= woods(x, z)) continue;
+    const y = height(x, z), tree = sapling(random, x, y, z);
+    if (random() < crest(x, z, y) * 0.9) tree.leaf = true;
+    spots.push(tree);
   }
-  const group = new THREE.Group();
-  for (const spots of sectors) if (spots.length) group.add(...plant(spots)); // po výsečích, ať se mimo záběr nekreslí
-  return group;
+  return plant(spots);
 }

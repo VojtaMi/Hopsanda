@@ -1,8 +1,8 @@
 // Hvozd na obzoru: široký zalesněný kopec se dvěma vrcholy, na západním stojí kamenná rozhledna s chatou, na východním horská bouda.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
-import { paintWoods, plant, sapling } from './farwoods.js';
-import { lerp, smooth, fbm, noise, rng } from './utils.js';
+import { growForest, paintWoods } from './farwoods.js';
+import { lerp, smooth, fbm, noise } from './utils.js';
 
 export const HVOZD = { x: 90, z: -1350 };
 /** Vrcholy vůči středu kopce, yard posouvá mýtinu k chatě. */
@@ -40,13 +40,17 @@ export function hvozdHeight(x, z, raw) {
 export const onHvozd = (x, z) => Math.abs(x - HVOZD.x) < REACH.side && z - HVOZD.z > -REACH.north && z - HVOZD.z < REACH.south;
 /** Vzdálenost od středu kopce, 1 je na okraji vlastní sítě. Okraj lesa je nepravidelný. */
 const rim = (dx, dz) => Math.hypot(dx / REACH.side, dz / REACH.south) + (fbm(dx / 110 + 4, dz / 110 + 9, 3) - 0.5) * 0.4;
+/** Sousední hřeben východně od Hvozdu, les na něj z Hvozdu pokračuje. */
+const BESIDE = { x: 500, z: -1130, rx: 225, rz: 215 };
+const besideRim = (x, z) => Math.hypot((x - BESIDE.x) / BESIDE.rx, (z - BESIDE.z) / BESIDE.rz) + (fbm(x / 110 + 24, z / 110 + 9, 3) - 0.5) * 0.4;
+const besideWoods = (x, z) => smooth(1, 0.93, besideRim(x, z));
 /** Tmavá země kolem lesa, 0–1. Přesahuje na sousední kopce, ať na sebe plynule navazují. */
-export const hvozdShade = (x, z) => smooth(1.4, 0.95, rim(x - HVOZD.x, z - HVOZD.z));
+export const hvozdShade = (x, z) => Math.max(smooth(1.4, 0.95, rim(x - HVOZD.x, z - HVOZD.z)), smooth(1.35, 0.95, besideRim(x, z)));
 /** Kolik lesa roste na svahu, 0–1. Hustý je až po okraj, jen před stavbami je vykácený výhled. */
 function woods(dx, dz) {
   let open = 0;
   for (const p of [TOWER, LODGE]) open = Math.max(open, smooth(44, 32, Math.hypot(dx - p.x - p.yard, (dz - p.z) * (dz > p.z ? 0.6 : 1))));
-  return (1 - open) * smooth(0.2, 0.27, fbm(dx / 60 + 80, dz / 60 + 12, 3)) * smooth(0.97, 0.9, rim(dx, dz)) * smooth(1, 0.96, Math.hypot(dx / REACH.side, dz / REACH.south));
+  return (1 - open) * smooth(0.2, 0.27, fbm(dx / 60 + 80, dz / 60 + 12, 3)) * Math.max(smooth(0.97, 0.9, rim(dx, dz)) * smooth(1, 0.96, Math.hypot(dx / REACH.side, dz / REACH.south)), besideWoods(dx + HVOZD.x, dz + HVOZD.z));
 }
 function tint(x, z, base, out) {
   const dx = x - HVOZD.x, dz = z - HVOZD.z;
@@ -87,12 +91,14 @@ function buildings(height) {
 }
 
 function forest(height) {
-  const random = rng(749), step = 10.5, spots = [];
-  for (let dz = -45; dz < REACH.south; dz += step) for (let dx = -REACH.side; dx < REACH.side; dx += step) {
-    const x = dx + (random() - 0.5) * step, z = dz + (random() - 0.5) * step;
-    if (random() < woods(x, z)) spots.push(sapling(random, x + HVOZD.x, height(x + HVOZD.x, z + HVOZD.z), z + HVOZD.z));
-  }
-  return plant(spots);
+  const { x, z } = HVOZD;
+  return growForest({ x0: x - REACH.side, x1: x + REACH.side, z0: z - 45, z1: z + REACH.south }, 749, height, (px, pz) => woods(px - x, pz - z), (px, pz) => smooth(55, 25, Math.abs(pz - z)));
+}
+/** Les na sousedním hřebeni, height je výška hrubých kopců. */
+export function createBeside(height) {
+  const { x, z, rx, rz } = BESIDE, group = new THREE.Group();
+  group.add(...growForest({ x0: x - rx * 1.2, x1: x + rx * 1.2, z0: z - rz * 0.8, z1: z + rz * 1.2 }, 260, height, (px, pz) => onHvozd(px, pz) ? 0 : besideWoods(px, pz), (px, pz, y) => smooth(205, 230, y)));
+  return group;
 }
 
 /**
