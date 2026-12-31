@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cragDist } from './cragplan.js';
 import { rng, noise, lerp, smooth } from './utils.js';
 import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
 import { lowerDist } from './bezdez.js';
@@ -443,7 +444,8 @@ function deadWood(groups, free) {
   }
 }
 
-const onScree = (x, z) => screeAt(x, z) > 0.12;
+/** Na suti ani u skal nic neroste. */
+const onScree = (x, z) => screeAt(x, z) > 0.12 || cragDist(x, z) < 2.6;
 /** Uvolní suťové pole a na jeho okraj dá pár křivých stromů a smrčků. Až po ostatním, ať se jinde rozmístění nezmění. */
 function screeEdge(groups) {
   for (const type of Object.keys(groups)) groups[type] = groups[type].filter(({ elements: m }) => !onScree(m[12], m[14]));

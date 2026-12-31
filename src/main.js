@@ -7,6 +7,7 @@ import { createBuildings } from './buildings.js';
 import { createTrails } from './trails.js';
 import { createRuin } from './ruin.js';
 import { createScree } from './scree.js';
+import { createCrags } from './crags.js';
 import { createLizards } from './lizard.js';
 import { createPond } from './pond.js';
 import { createBrook } from './brook.js';
@@ -87,7 +88,7 @@ const world = new THREE.Group(); scene.add(world); // pevné stavby
 const buildings = createBuildings(world, scene), { barricades } = buildings;
 createTrails(scene, veg);
 createRuin(world);
-const scree = createScree(scene, uTime);
+const scree = createScree(scene, uTime), crags = createCrags(scene);
 const lizards = createLizards(scene);
 const pond = createPond(scene, uTime);
 createBrook(scene, uTime);
@@ -489,7 +490,7 @@ function step(dt) {
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20, normal ? 65 : 110);
   terrain.update(camera, normal ? 150 : Infinity);
   updateTwins?.(camera); buildings.update(camera);
-  scree.update(camera);
+  scree.update(camera); crags.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null;
   lizards.update(dt, player.pos, view); birds.update(dt, player.pos, view); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
