@@ -38,12 +38,11 @@ export function screeAt(x, z) {
   const island = smooth(0.7, 0.82, noise(x / 6 + 11, z / 6 + 47)) * smooth(13, 5, inside);
   return smooth(-1.5, 3, inside + (noise(x / 5 + 70, z / 5 + 20) - 0.5) * 9) * (1 - island) * smooth(5, 8, pathDist(x, z));
 }
-/** Statky: střed dvora a natočení. Ten třetí stojí na konci severní ulice městečka. */
-export const FARMS = [{ x: -392, z: -288, rot: 0.62 }, { x: -228, z: -250, rot: -0.35 }, { x: TOWN.x - 24, z: TOWN.z - 103, rot: 0, y: 11.5 }];
+/** Statky: střed dvora a natočení. */
+export const FARMS = [{ x: -392, z: -288, rot: 0.62 }, { x: -228, z: -250, rot: -0.35 }];
 /** Samostatné domky na kraji městečka: x, z, bod na cestě, ke kterému koukají, šířka a hloubka. Každý stojí na srovnané plošině. */
 export const HOMES = [
-  [99.5, -36, 90, -34.5, 7.6, 9.4], [124, 47, 115, 44, 7.4, 9], [112.5, -2, 111.3, 9, 7.6, 9], [-63, 98, -53, 97, 7.4, 9],
-  [-112, 72.5, -107, 81, 7.4, 9], [-85.5, 40, -95, 37, 7.6, 9], [25.6, 97, 24, 88, 9, 8.6],
+  [-63, 98, -53, 97, 7.4, 9],
 ].map(([x, z, tx, tz, w, d]) => ({ x: TOWN.x + x, z: TOWN.z + z, rot: Math.atan2(tx - x, tz - z), w, d, hw: w / 2, hd: d / 2 }));
 /** Kaplička, kde se polní cesta z městečka napojí na zelenou. */
 export const CHAPEL = { x: TOWN.x - 101, z: TOWN.z + 61, rot: 1.4, hw: 1.9, hd: 2.3 };
@@ -63,8 +62,7 @@ export const FIELDS = [
   { kind: 'sad', x: -440, z: 290, hw: 22, hd: 28, rot: 0 },
   { kind: 'sad', x: -318, z: 340, hw: 25, hd: 11, rot: -0.2 },
   // u městečka
-  behind(0, 'sad', 10, 8), behind(1, 'obili', 11, 9), behind(2, 'sad', 7, 7), behind(3, 'zeli', 9, 8), behind(4, 'sad', 7, 7), // k domku číslo podle HOMES
-  { kind: 'obili', x: TOWN.x + 5, z: TOWN.z - 105, hw: 10, hd: 9, rot: 0 },
+  behind(0, 'zeli', 9, 8), // k domku číslo podle HOMES
 ];
 for (const f of FIELDS) { f.cos = Math.cos(f.rot); f.sin = Math.sin(f.rot); }
 /** Nejbližší pole a vzdálenost od jeho okraje, uvnitř kladná. */
@@ -129,24 +127,29 @@ export const TRAILS = [
   { id: 'zluta', color: 0xf2c414, parts: [added.zluta] },
 ];
 
-// Ulice městečka: okruh za domy náměstí, uličky z náměstí, dvě do stran a začátky cest z města.
+// Ulice městečka: hlavní se z náměstí paprsčitě rozbíhají k hradu, k rybníku, k viaduktu a k náměstíčku, mezi nimi jsou užší uličky.
 const town = (p) => p.map(([x, z]) => [TOWN.x + x, TOWN.z + z]);
 const out = (pts) => pts.filter((p) => Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) > 34 && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < 92);
 /** Body lomené čáry po stejných krocích. */
-function evenly(p, step) {
+export function evenly(p, step) {
   const pts = [];
   for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step); for (let k = 0; k < n; k++) pts.push({ x: lerp(a[0], b[0], k / n), z: lerp(a[1], b[1], k / n) }); }
   return [...pts, { x: p.at(-1)[0], z: p.at(-1)[1] }];
 }
-/** Boční ulice jsou dlážděné jen po okruh, dál je z nich hlína. */
+/** Náměstíčko za severovýchodním rohem náměstí: střed a poloměr dlažby. */
+export const PLAZA = { x: TOWN.x + 49, z: TOWN.z - 49, half: 7.5 };
+/** Boční ulice jsou dlážděné jen u domů, dál je z nich hlína. */
 export const pavedStreet = (street, p) => !street.side || Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 59;
+/** main: hlavní ulice se souvislými řadami domů, side: vede ven z města, end: na konci ji uzavírá dům. */
 export const STREETS = [
+  ...[oldPaths[1], added.zelena, oldPaths[0]].map((pts) => ({ pts: out(pts), half: 2.6, main: true })),
+  { pts: evenly(town([[34, -27], [49, -49]]), 2), half: 2.2, main: true },
+  { pts: [{ x: PLAZA.x, z: PLAZA.z }], half: PLAZA.half, plaza: true },
   ...[
-    [town([[56, 0], [56, 42], [42, 56], [-42, 56], [-56, 42], [-56, -42], [-42, -56], [42, -56], [56, -42], [56, 0]]), 2.6],
-    [town([[-20, -30], [-20, -56], [-24, -88]]), 2], [town([[17, 30], [17, 56], [24, 88]]), 2],
-    [town([[42, -56], [64, -74]]), 2], [town([[-56, 34], [-86, 28]]), 2],
-  ].map(([p, half], i) => ({ pts: evenly(p, 2), half, side: i > 0 })),
-  ...[oldPaths[0], oldPaths[1], added.zelena].map((pts) => ({ pts: out(pts), half: 2.6 })),
+    [[[-20, -30], [-20, -56], [-21, -67.5]], 'end'], [[[17, 30], [17, 56], [18.7, 67.5]], 'end'],
+    [[[-20, -56], [42, -56], [56, -42], [56, 42], [42, 56], [-34, 56], [-46, 51]]], [[[-55, -38], [-56, -32], [-56, 55.5]]],
+    [[[49, -49], [64, -74]], 'side'], [[[-56, 34], [-86, 28]], 'side'],
+  ].map(([p, kind]) => ({ pts: evenly(town(p), 2), half: 2, ...(kind && { [kind]: true }) })),
 ];
 
 /** Polní cesty navazující na boční ulice: západní k zelené, severovýchodní kolem pole k červené. Zaříznou se do svahu. */
@@ -157,7 +160,7 @@ export const LANES = [
 
 const flat = (h, x, z, p, target, r0, r1) => lerp(h, target, smooth(r1, r0, Math.hypot(x - p.x, z - p.z)));
 
-for (const f of FARMS) f.y ??= rawHeight(f.x, f.z, true);
+for (const f of FARMS) f.y = rawHeight(f.x, f.z, true);
 for (const h of PADS) h.y = (rawHeight(h.x, h.z) + rawHeight(h.x + Math.sin(h.rot) * (h.hd + 3), h.z + Math.cos(h.rot) * (h.hd + 3))) / 2; // dveře v úrovni cesty
 
 export function rawHeight(x, z, natural = false) {

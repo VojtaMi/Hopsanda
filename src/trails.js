@@ -24,10 +24,10 @@ export const POSTS = [
   [-268.5, 346, ['Městečko', 'Pole a sady', 'Větrný mlýn']],
   [179.3, -98.4, ['Statky']], // stojí vpravo, ať je od startu čitelný; k rozhledně vedou jen trojúhelníky
   [-225.5, -103.5, ['Statky', 'Hrad', 'Městečko']],
-  // ve městečku: hlavní na náměstí a dva u okružní ulice, na východě stojí starší v buildings.js
+  // ve městečku: hlavní na náměstí a u odbočky k hradu a k rybníku, na východě stojí starší v buildings.js
   [TOWN.x + 1.5, TOWN.z + 4.6, ['Hrad', 'Rozhledna', 'Rybník:zelena', 'Mlýn']],
-  [TOWN.x - 47.5, TOWN.z - 40, ['Hrad', 'Náměstí']],
-  [TOWN.x - 40, TOWN.z + 52.6, ['Rybník:zelena', 'Mlýn', 'Náměstí']],
+  [TOWN.x - 53, TOWN.z - 33.5, ['Hrad', 'Náměstí']],
+  [TOWN.x - 50.5, TOWN.z + 50, ['Rybník:zelena', 'Mlýn', 'Náměstí']],
 ];
 
 // --- síť cest: body cest jsou uzly, křižovatka spojí blízké body různých cest ---

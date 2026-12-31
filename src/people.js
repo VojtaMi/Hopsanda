@@ -1,6 +1,6 @@
 // Lidé: prodavači a sousedé na náměstí. Chodí, sedají na lavičky a uskočí, když se na ně hráč řítí.
 import * as THREE from 'three';
-import { CASTLE, STREETS, TOWN, heightAt } from './terrain.js';
+import { CASTLE, TOWN, evenly, heightAt } from './terrain.js';
 import { BENCHES, STALLS } from './landmarks.js';
 import { addSolid, collide, groundAt } from './solids.js';
 import { GEAR, HIP, createFolk } from './folk.js';
@@ -237,7 +237,12 @@ export function mind(seller, zone, dt, player) {
   seller.speed = d > 0.05 ? 0.45 : 0;
 }
 
-/** Chodci v ulicích: každý má svůj okruh, drží se kraje dlažby a občas se zastaví. */
+/** Okruhy chodců od středu města: jeden zadními uličkami přes náměstíčko, druhý Hradní ulicí a zpátky Rybniční. */
+export const ROUTES = [
+  [[-20, -31], [-20, -56], [42, -56], [45, -52], [49, -52.2], [52.2, -49], [52, -46], [56, -42], [56, 42], [42, 56], [-34, 56], [-46, 51], [-35, 44], [-24, 32], [-31, 20], [-31, -20], [-20, -31]],
+  [[-31, -20], [-41, -30], [-55, -39], [-56, -32], [-56, 53], [-46, 51], [-35, 44], [-24, 32], [-31, 20], [-31, -20]],
+].map((p) => evenly(p.map(([x, z]) => [TOWN.x + x, TOWN.z + z]), 3));
+/** Chodci v ulicích: drží se kraje dlažby a občas se zastaví. */
 const WALKERS = [
   [look(G.sukne | G.satek | G.zastera, 0x8a5a6a, 0x3f4a3a, 0x6a4a30, 0x4a3a34, 0xe0d4b8, 2), { size: 0.97, pace: 1.05 }], [look(G.klobouk, 0x8a6a40, 0x3a3a44, 0x4a3020, 0x3a3a44, 0x5a4632, 1), { size: 1.04, pace: 1.3 }],
   [look(G.vlasy | G.culik | G.sukne, 0x5a7fa0, 0xc8a860, 0x7a4a24, 0x6a5a50, 0, 0), { size: 0.94, pace: 1.2 }], [look(G.vousy, 0x9a4a38, 0x4a4438, 0x8a8a84, 0x4a4438, 0, 0), { size: 1.02, pace: 0.95 }],
@@ -245,8 +250,8 @@ const WALKERS = [
 export class Walker extends Person {
   constructor(l, rand, options, k) {
     super(l, rand, options);
-    const ring = STREETS[0].pts, way = k % 2 ? 1 : -1, side = 1.3 + rand() * 0.7;
-    this.loop = ring.filter((_, i) => i % 3 === 0).map((p, i) => { const a = ring[Math.max(0, i * 3 - 1)], b = ring[Math.min(ring.length - 1, i * 3 + 1)], l2 = Math.hypot(b.x - a.x, b.z - a.z); return { x: p.x + (b.z - a.z) / l2 * side * way, z: p.z - (b.x - a.x) / l2 * side * way }; });
+    const ring = ROUTES[k >> 1], way = k % 2 ? 1 : -1, side = 0.8 + rand() * 0.5, step = 2;
+    this.loop = ring.filter((_, i) => i % step === 0).map((p, i) => { const a = ring[Math.max(0, i * step - 1)], b = ring[Math.min(ring.length - 1, i * step + 1)], l2 = Math.hypot(b.x - a.x, b.z - a.z); return { x: p.x + (b.z - a.z) / l2 * side * way, z: p.z - (b.x - a.x) / l2 * side * way }; });
     if (way < 0) this.loop.reverse();
     this.next = Math.floor((k + rand()) / WALKERS.length * this.loop.length) % this.loop.length; this.pause = 0; this.leg = 20 + rand() * 40;
     const p = this.loop[this.next]; this.put(p.x, p.z);

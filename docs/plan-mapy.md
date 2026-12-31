@@ -180,9 +180,9 @@ Hotovo:
 - Modrá cestou od rozhledny kříží sama sebe. Hlavní trasa na křížení odbočuje, smyčka k rozhledně má trojúhelníkové značky odbočky k vyhlídce a na křížení je jediný ukazatel, na Statky. Start na rozcestnících není ([trails.js](../src/trails.js)).
 - Pásové značky jsou poloviční, na ostrých odbočkách a rozcestnících jsou šipky.
 - Altánek stojí u křižovatky červené a žluté, červená u ní začíná.
-- Městečko má dlážděné ulice a domy podél nich ([town.js](../src/town.js)). Boční ulice za okruhem přecházejí v polní cesty: západní se u kapličky napojí na zelenou, severovýchodní na červenou, severní končí na statku a jižní u domu. Za domy jsou dvorky a zahrady, na kraji samostatné domky u cest s vlastním sadem nebo polem ([yards.js](../src/yards.js)). Na náměstí je hospoda, u červené kovárna.
-- Značky ve městě jsou na lampách a nárožích domů, rozcestníky na náměstí a u okružní ulice.
-- Po okružní ulici chodí čtyři chodci.
+- Městečko ([town.js](../src/town.js)): z náměstí vedou paprsčitě Hradní, Rybniční a východní ulice se souvislými řadami domů a krátká ulice na náměstíčko se studnou, lípou a kovárnou. Mezi nimi jsou užší zadní uličky, severní a jižní slepou ulici uzavírá dům. Do ulice nekouká plot, ale nízké stavení nebo zeď s vraty. Zahrady jsou vzadu, šikmé a některé rovné bez plotu ([yards.js](../src/yards.js)). Západní polní cesta se u kapličky napojí na zelenou, severovýchodní na červenou. Statek u města a většina samostatných domků jsou zatím pryč, zbyl jeden u zelené.
+- Značky ve městě jsou na lampách a nárožích domů, rozcestníky na náměstí, na Hradní a na Rybniční. Hospoda je na východní straně náměstí.
+- Po městě chodí čtyři chodci ve dvou okruzích (`ROUTES` v [people.js](../src/people.js)): zadními uličkami přes náměstíčko a Hradní ulicí k Rybniční.
 - Větrný mlýn s balíky sena je východně od rybníka. K vodnímu mlýnu vede potok a náhon. Potok má koryto ve vlastní jemné síti výšek ([brookbed.js](../src/brookbed.js)).
 - U pramene stojí studánka ([spring.js](../src/spring.js)). Vede k ní krátká úzká odbočka ze zelené s půlkruhovými značkami, bez rozcestníku.
 - Kurýrní zakázka je ze hry pryč, o mechanice se ještě rozhodne. Zůstala vyhlídka a materiál.

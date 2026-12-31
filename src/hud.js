@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, LANES, STREETS, pavedStreet, WINDMILL, BROOK, SPRING_TRAIL } from './terrain.js';
+import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, LANES, PLAZA, STREETS, pavedStreet, WINDMILL, BROOK, SPRING_TRAIL } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { MILL } from './pond.js';
 import { CHARACTERS } from './characters.js';
@@ -29,6 +29,7 @@ export class Hud {
     for (const pts of pathPoints) { const trail = pts === pathPoints[CASTLE_TRAIL]; g.strokeStyle = trail ? '#c99a5c' : '#e9b765'; g.lineWidth = trail ? 1.1 : 2.2; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.strokeStyle = '#d9b47c'; g.lineWidth = 1.4; for (const pts of [...LANES, ...STREETS.filter((s) => s.side).map((s) => s.pts)]) { g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.strokeStyle = '#a9a3a0'; for (const street of STREETS) { g.lineWidth = street.half * 0.8; g.beginPath(); street.pts.filter((p) => pavedStreet(street, p)).forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
+    g.fillStyle = '#a9a3a0'; g.beginPath(); g.arc(...P(PLAZA.x, PLAZA.z), PLAZA.half * MAP / (2 * HALF), 0, 7); g.fill();
     g.fillStyle = '#a9a3a0'; g.fillRect(...P(TOWN.x - 36, TOWN.z - 29), 36, 29);
     g.strokeStyle = '#588aa4'; g.lineWidth = 1.4; g.beginPath(); BROOK.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke();
     for (const { color, parts } of TRAILS) for (const pts of parts) for (const [style, width] of [['#f4ecd8', 3.4], [`#${color.toString(16).padStart(6, '0')}`, 1.9]]) {
@@ -36,7 +37,7 @@ export class Hud {
     }
     for (const [style, width] of [['#f4ecd8', 2.2], ['#1c9440', 1.1]]) { g.strokeStyle = style; g.lineWidth = width; g.beginPath(); SPRING_TRAIL.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.fillStyle = '#d9785a'; g.strokeStyle = '#8a3f2c'; g.lineWidth = 0.4;
-    for (const { x, z, rot, w, d } of TOWN_PLAN.houses) { g.save(); g.translate(...P(x, z)); g.rotate(-rot); g.fillRect(-w / 4, -d / 4, w / 2, d / 2); g.strokeRect(-w / 4, -d / 4, w / 2, d / 2); g.restore(); }
+    for (const { x, z, rot, w, d } of [...TOWN_PLAN.houses, ...TOWN_PLAN.barns]) { g.save(); g.translate(...P(x, z)); g.rotate(-rot); g.fillRect(-w / 4, -d / 4, w / 2, d / 2); g.strokeRect(-w / 4, -d / 4, w / 2, d / 2); g.restore(); }
     g.fillStyle = '#ddd2c0'; const [cx, cy] = P(CASTLE.x, CASTLE.z); g.fillRect(cx - 9, cy - 7, 18, 14); g.fillRect(cx - 2, cy - 13, 7, 9);
     const house = (x, z, wall, roof) => {
       const [u, v] = P(x, z);
