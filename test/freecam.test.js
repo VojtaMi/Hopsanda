@@ -22,10 +22,12 @@ test('Směr a sklon odpovídají kameře Three.js', () => {
   camera.lookAt(3 + Math.sin(0.7) * Math.cos(0.4), 4 - Math.sin(0.4), 5 + Math.cos(0.7) * Math.cos(0.4)); camera.updateMatrixWorld();
   const v = viewOf(camera); near(v.yaw, 0.7); near(v.pitch, 0.4); near(v.x, 3);
 });
-test('Letí tam, kam se kouká', () => {
-  const free = at(0, 0, 30, Math.PI / 2, -0.3), { x, y, z } = free.pos;
-  fly(free, { forward: 1 }, 1);
-  assert.ok(free.pos.x > x + 5 && free.pos.y > y + 1); near(free.pos.z, z);
+test('Letí, kam se kouká, a drží výšku i při pohledu dolů', () => {
+  for (const pitch of [-0.3, 0, 1.5]) {
+    const free = at(0, 0, 30, Math.PI / 2, pitch), { x, y, z } = free.pos;
+    fly(free, { forward: 1 }, 1);
+    assert.ok(free.pos.x > x + 9); near(free.pos.y, y); near(free.pos.z, z);
+  }
 });
 test('Drží se v mapě, nad zemí a pod stropem', () => {
   const free = at(0, 0, 10); free.pace = 80;

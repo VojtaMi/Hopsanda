@@ -54,7 +54,7 @@ Klávesa F odpojí kameru a postava zůstane stát. Kamera proletí zdmi, nejvý
 
 | Klávesa | Akce |
 | --- | --- |
-| W A S D a myš | Let ve směru pohledu |
+| W A S D a myš | Let ve směru pohledu ve stálé výšce |
 | Mezerník, C | Nahoru, dolů |
 | Shift | Čtyřikrát rychleji |
 | Kolečko myši | Základní rychlost |

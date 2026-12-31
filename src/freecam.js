@@ -1,4 +1,4 @@
-// Volná kamera: letí ve směru pohledu, prochází zdmi a postava zatím stojí na místě.
+// Volná kamera: letí vodorovně, kam se kouká, výška se mění zvlášť. Prochází zdmi a postava zatím stojí na místě.
 import { clamp, damp } from './utils.js';
 import { HALF, heightAt } from './terrain.js';
 
@@ -30,8 +30,8 @@ export class FreeCam {
   }
   /** forward, right, up: -1 až 1, sprint: zrychlení. */
   update(dt, { forward = 0, right = 0, up = 0, sprint = false } = {}) {
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), cp = Math.cos(this.pitch);
-    const x = s * cp * forward - c * right, y = up - Math.sin(this.pitch) * forward, z = c * cp * forward + s * right;
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    const x = s * forward - c * right, y = up, z = c * forward + s * right;
     const v = this.pace * (sprint ? SPRINT : 1) / Math.max(1, Math.hypot(x, y, z));
     for (const [axis, want] of [['x', x], ['y', y], ['z', z]]) {
       this.vel[axis] = damp(this.vel[axis], want * v, 10, dt);
