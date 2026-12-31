@@ -19,6 +19,7 @@ import { Player } from './player.js';
 import { Boom } from './boom.js';
 import { Litter } from './litter.js';
 import { Eyes } from './eyes.js';
+import { FreeCam, formatView, heading, parseView, viewOf } from './freecam.js';
 import { Hud } from './hud.js';
 import { uPixel } from './lod.js';
 import { MIN_SCALE, Quality, SAVER_SCALE, TOUCH_SCALE } from './quality.js';
@@ -98,7 +99,7 @@ await stage('Budím zvířata a lidi…', 0.85);
 const fauna = createAnimals(scene, veg);
 const people = createPeople(scene, { barricades });
 /** Odkud je pták slyšet: strana podle pohledu a síla podle vzdálenosti. */
-const heard = (at, reach) => { const dx = at.x - player.pos.x, dz = at.z - player.pos.z, d = Math.hypot(dx, dz, at.y - player.pos.y); return [clamp((dz * Math.sin(cam.yaw) - dx * Math.cos(cam.yaw)) / Math.max(d, 4), -0.85, 0.85), clamp(1 - d / reach)]; };
+const heard = (at, reach) => { const { pos, yaw } = viewer(), dx = at.x - pos.x, dz = at.z - pos.z, d = Math.hypot(dx, dz, at.y - pos.y); return [clamp((dz * Math.sin(yaw) - dx * Math.cos(yaw)) / Math.max(d, 4), -0.85, 0.85), clamp(1 - d / reach)]; };
 const birds = createBirds(scene, veg, {
   cry(at) { if (playing) sfx.mew(...heard(at, 260)); },
   wings(at, big) { if (playing) sfx.wings(...heard(at, 60), big); },
@@ -170,10 +171,33 @@ const missions = new Missions(scene, hud);
 /** Kamera za zády: odstup, o kolik couvne na 1 m/s a o kolik stupňů se při rychlosti rozšíří záběr. Na malém displeji zůstává blíž. */
 const CHASE = TOUCH ? { dist: 4, back: 0.02, widen: 7 } : { dist: 4.35, back: 0.07, widen: 17 };
 const keys = new Set(); let mouseJump = false, playing = false, paused = false;
-const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: CHASE.dist, idle: 9, target: player.pos.clone(), eyes: false }, boom = new Boom(), eyes = new Eyes();
+const cam = { yaw: -Math.PI / 2 + 0.11, pitch: 0.14, dist: CHASE.dist, idle: 9, target: player.pos.clone(), eyes: false }, boom = new Boom(), eyes = new Eyes(), free = new FreeCam();
+/** Kdo se právě dívá: volná kamera, nebo postava s kamerou za zády. */
+const viewer = () => free.on ? free : { pos: player.pos, yaw: cam.yaw };
 const head = new THREE.Vector3(), soon = new THREE.Vector3();
 /** Pohled z očí postavy a zpět za záda. */
 function toggleEyes() { cam.eyes = !cam.eyes; eyes.id = null; cam.pitch = cam.eyes ? 0 : 0.14; boom.arm.v = 0.3; boom.arm.vel = 0; }
+/** Volná kamera se odpojí od postavy a zase se k ní vrátí. */
+function toggleFree(view = viewOf(camera)) {
+  releaseKeys();
+  if (free.on) { free.on = false; hud.toast('Zpět u postavy', '', 1.2); return; }
+  free.start(view);
+  hud.toast('Volná kamera', 'Enter sem přenese postavu, F se k ní vrátí', 4);
+}
+/** Přenese postavu na zem pod volnou kamerou. */
+function landHere() {
+  const { pos, yaw } = free;
+  toggleFree();
+  player.pos.set(pos.x, pos.y, pos.z); player.settle(); player.yaw = cam.yaw = yaw;
+  cam.target.copy(player.pos);
+}
+/** Zkopíruje adresu, která otevře hru se stejným pohledem. */
+async function copyView() {
+  const url = new URL(location.href); url.searchParams.delete('pohled');
+  const link = url.href.replace(/#.*$/, '') + (url.search ? '&' : '?') + 'pohled=' + formatView(viewOf(camera));
+  try { await navigator.clipboard.writeText(link); hud.toast('Odkaz na pohled zkopírován', '', 2); }
+  catch { hud.toast('Odkaz nejde zkopírovat', link, 12); }
+}
 function choose(id) { player.setCharacter(id); hud.character(id); }
 /** Výměna postavy přímo ve hře. */
 function swap(id) { if (id === player.id) return; choose(id); puff(player.pos, 20, 2.4); }
@@ -213,6 +237,7 @@ function toggleMap(open) {
   else if (document.pointerLockElement) document.exitPointerLock();
 }
 function teleport(x, z) {
+  if (free.on) { free.start({ ...free, x, y: heightAt(x, z) + Math.max(2, free.pos.y - heightAt(free.pos.x, free.pos.z)), z }); toggleMap(false); return; }
   player.respawn(x, z);
   cam.target.copy(player.pos);
   toggleMap(false);
@@ -240,17 +265,26 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
-  if (e.code === 'Space') player.setJump(true, e.timeStamp / 1000);
-  const id = { Digit1: 'kobylka', Digit2: 'vcela' }[e.code];
-  if (id) swap(id);
+  if (e.code === 'KeyF' && !TOUCH) toggleFree();
+  if (e.code === 'KeyK') copyView();
+  if (free.on) {
+    if (e.code === 'Enter' && $('#bigmap').hidden) landHere();
+    if (e.code === 'KeyX') hud.toast(free.dive() ? 'Let i pod terénem' : 'Let jen nad terénem', '', 1.5);
+  } else playerKey(e);
   if (e.code === 'KeyP') showStats(stats.hidden);
   if (e.code === 'KeyG') toggleGraphics();
   if (e.code === 'KeyH') $('#hints').classList.toggle('expanded');
   if (e.code === 'KeyM') toggleMap($('#bigmap').hidden);
-  if (e.code === 'KeyV') toggleEyes();
   if (e.code === 'KeyN') hud.toast(toggleMute() ? 'Zvuk vypnutý' : 'Zvuk zapnutý', '', 1.2);
-  if (e.code === 'KeyR') toPath();
 });
+/** Klávesy, které ovládají postavu. S volnou kamerou neplatí. */
+function playerKey(e) {
+  if (e.code === 'Space') player.setJump(true, e.timeStamp / 1000);
+  const id = { Digit1: 'kobylka', Digit2: 'vcela' }[e.code];
+  if (id) swap(id);
+  if (e.code === 'KeyV') toggleEyes();
+  if (e.code === 'KeyR') toPath();
+}
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
   if (e.code === 'Space' && !mouseJump) player.setJump(false, e.timeStamp / 1000);
@@ -258,8 +292,8 @@ addEventListener('keyup', (e) => {
 addEventListener('blur', releaseKeys);
 canvas.addEventListener('mousedown', (e) => {
   if (!playing) return;
-  if (document.pointerLockElement !== canvas) lock();
-  else if (e.button === 0) {
+  if (document.pointerLockElement !== canvas) { startAudio(); lock(); } // po otevření z odkazu smí zvuk začít až po kliknutí
+  else if (e.button === 0 && !free.on) {
     mouseJump = true;
     player.setJump(true, e.timeStamp / 1000);
   }
@@ -277,7 +311,11 @@ addEventListener('mousemove', (e) => {
   if (!playing || !$('#bigmap').hidden || (document.pointerLockElement !== canvas && !e.buttons)) return;
   turnCamera(e.movementX * 0.0024, e.movementY * 0.002);
 });
-function turnCamera(yaw, pitch) { cam.yaw -= yaw; cam.pitch = clamp(cam.pitch + pitch, cam.eyes ? -1.3 : -0.5, cam.eyes ? 1.3 : 1.2); cam.idle = 0; }
+addEventListener('wheel', (e) => {
+  if (!playing || !free.on || !e.deltaY || !$('#bigmap').hidden) return;
+  free.wheel(e.deltaY); hud.toast('Rychlost ' + (free.pace < 10 ? free.pace.toFixed(1).replace('.', ',') : Math.round(free.pace)) + ' m/s', '', 1);
+}, { passive: true });
+function turnCamera(yaw, pitch) { if (free.on) { free.turn(yaw, pitch); return; } cam.yaw -= yaw; cam.pitch = clamp(cam.pitch + pitch, cam.eyes ? -1.3 : -0.5, cam.eyes ? 1.3 : 1.2); cam.idle = 0; }
 
 // --- dotyk ---
 const touch = TOUCH ? new Touch($('#touch'), {
@@ -320,6 +358,13 @@ function updateCamera(dt, t) {
     camera.lookAt(look); camera.updateProjectionMatrix(); return;
   }
   if (camera.view?.enabled) camera.clearViewOffset();
+  if (free.on) {
+    player.model.root.visible = true;
+    const { pos, yaw, pitch } = free, cp = Math.cos(pitch);
+    camera.position.copy(pos);
+    camera.lookAt(look.set(Math.sin(yaw) * cp, -Math.sin(pitch), Math.cos(yaw) * cp).add(camera.position));
+    camera.fov = 54; camera.updateProjectionMatrix(); return;
+  }
   cam.idle += dt;
   cam.target.x = damp(cam.target.x, player.pos.x, 18, dt); cam.target.z = damp(cam.target.z, player.pos.z, 18, dt); cam.target.y = damp(cam.target.y, player.pos.y, 9, dt);
   if (cam.eyes) {
@@ -360,6 +405,13 @@ function updateCamera(dt, t) {
 }
 
 const input = { x: 0, z: 0, sprint: false, jump: false };
+const flight = { forward: 0, right: 0, up: 0, sprint: false };
+function readFlight() {
+  const has = (...c) => c.some((k) => keys.has(k));
+  flight.forward = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'); flight.right = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft');
+  flight.up = has('Space') - has('KeyC'); flight.sprint = has('ShiftLeft', 'ShiftRight');
+  Object.assign(input, { x: 0, z: 0, sprint: false, jump: false, now: performance.now() / 1000 }); // postava stojí
+}
 function readInput() {
   const has = (...c) => c.some((k) => keys.has(k));
   let f = has('KeyW', 'ArrowUp') - has('KeyS', 'ArrowDown'), r = has('KeyD', 'ArrowRight') - has('KeyA', 'ArrowLeft');
@@ -390,10 +442,10 @@ function resetStats() {
   warmup = 0.6;
   report = 'Měřím výkon…'; showPlace();
 }
-/** Pod výkon dopíše, kde postava stojí a kam se kouká, ať jde místo na snímku najít v kódu. */
+/** Pod výkon dopíše, kde stojí postava nebo volná kamera a kam se kouká, ať jde místo na snímku najít v kódu. */
 function showPlace() {
-  const heading = (Math.round(Math.atan2(Math.sin(cam.yaw), -Math.cos(cam.yaw)) * 180 / Math.PI) + 360) % 360;
-  const text = report + '\nx ' + Math.round(player.pos.x) + '  ·  z ' + Math.round(player.pos.z) + '  ·  pohled ' + heading + '° ' + ['S', 'SV', 'V', 'JV', 'J', 'JZ', 'Z', 'SZ'][Math.round(heading / 45) % 8];
+  const { pos, yaw } = viewer(), angle = Math.round(heading(yaw)) % 360, tilt = Math.round(-(free.on ? free : cam).pitch * 180 / Math.PI) || 0;
+  const text = report + '\n' + (free.on ? 'Kamera  ' : '') + 'x ' + Math.round(pos.x) + '  ·  y ' + Math.round(pos.y) + '  ·  z ' + Math.round(pos.z) + '  ·  pohled ' + angle + '° ' + ['S', 'SV', 'V', 'JV', 'J', 'JZ', 'Z', 'SZ'][Math.round(angle / 45) % 8] + '  ·  sklon ' + tilt + '°';
   if (text !== stats.textContent) stats.textContent = text;
 }
 function showStats(enabled) {
@@ -458,10 +510,12 @@ function warmUp() {
 }
 
 const snap = new THREE.Vector3();
+/** Místo d metrů před postavou ve směru pohledu. */
+const ahead = (d) => ({ x: player.pos.x + Math.sin(cam.yaw) * d, z: player.pos.z + Math.cos(cam.yaw) * d });
 function step(dt) {
   uTime.value += dt;
   if (playing) {
-    readInput();
+    if (free.on) { readFlight(); if ($('#bigmap').hidden) free.update(dt, flight); } else readInput();
     const n = Math.max(1, Math.ceil(dt / 0.012));
     for (let i = 0; i < n; i++) player.update(input, dt / n);
     missions.update(player, dt);
@@ -473,7 +527,8 @@ function step(dt) {
         if ((rustle -= dt) < 0) { rustle = 0.12 + Math.random() * 0.1; sfx.rustle(g.leaf, g.needle, clamp(player.speed / 22) * 0.6); }
       }
     }
-    ambience({ speed: player.speed, wheel: player.id === 'vcela', grounded: player.grounded, gliding: player.gliding, forest: forestAt(player.pos.x, player.pos.z), town: clamp(1 - (Math.hypot(player.pos.x - TOWN.x, player.pos.z - TOWN.z) - 45) / 260) }, dt);
+    const ear = viewer().pos;
+    ambience({ speed: player.speed, wheel: player.id === 'vcela', grounded: player.grounded, gliding: player.gliding, forest: forestAt(ear.x, ear.z), town: clamp(1 - (Math.hypot(ear.x - TOWN.x, ear.z - TOWN.z) - 45) / 260) }, dt);
   } else { player.time += dt; player.animate(dt); }
   for (let i = 0; i < DUST; i++) if (dust.life[i] > 0) { dust.life[i] -= dt * 1.5; for (let a = 0; a < 3; a++) dust.p[i * 3 + a] += dust.v[i * 3 + a] * dt; }
   dustGeo.attributes.position.needsUpdate = dustGeo.attributes.life.needsUpdate = true;
@@ -486,18 +541,20 @@ function step(dt) {
   updateCamera(dt, uTime.value);
   uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / canvas.height;
   pond.update(dt, camera); windmill.update(dt);
-  veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20, normal ? 65 : 110);
+  const away = playing && free.on, lawn = away ? free.focus(20) : ahead(20);
+  veg.update(camera, lawn.x, lawn.z, normal ? 65 : 110);
   terrain.update(camera, normal ? 150 : Infinity);
   updateTwins?.(camera); buildings.update(camera);
   scree.update(camera);
-  const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null;
+  const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null; // zvířata a ptáci zůstávají u postavy i s volnou kamerou
   lizards.update(dt, player.pos, view); birds.update(dt, player.pos, view); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
-  snap.set(Math.round((player.pos.x + Math.sin(cam.yaw) * 28) / q) * q, player.pos.y, Math.round((player.pos.z + Math.cos(cam.yaw) * 28) / q) * q);
+  const shade = away ? free.focus(28) : ahead(28);
+  snap.set(Math.round(shade.x / q) * q, away ? heightAt(shade.x, shade.z) : player.pos.y, Math.round(shade.z / q) * q);
   sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN_DIR, 220);
   // Na telefonu stačí mapu a kompas překreslit asi dvacetkrát za sekundu.
   hudWait += dt;
-  if (playing && (!TOUCH || hudWait > 0.045)) { hud.draw(player, cam.yaw, missions.markers(), hudWait); hudWait = 0; }
+  if (playing && (!TOUCH || hudWait > 0.045)) { hud.draw(player, viewer().yaw, missions.markers(), hudWait, free.on ? free : player); hudWait = 0; }
   if (!playing) hudWait = 0;
   renderer.render(scene, camera);
 }
@@ -508,6 +565,9 @@ if (TOUCH) setSaver(true);
 showOptions();
 warmUp();
 let manual = false;
+// Odkaz na pohled přeskočí menu a otevře volnou kameru na daném místě.
+const linked = TOUCH ? null : parseView(new URLSearchParams(location.search).get('pohled'));
+if (linked) { play(); toggleFree(linked); }
 renderer.setAnimationLoop((t) => {
   timer.update(t); const raw = timer.getDelta();
   if (paused || turned || manual) return;
@@ -515,4 +575,4 @@ renderer.setAnimationLoop((t) => {
   adapt(Math.min(raw, 0.1)); const from = performance.now(); step(Math.min(raw, 0.1)); if (warmup <= 0) busy += performance.now() - from;
 });
 $('#loading').remove(); document.body.classList.remove('loading'); performance.mark('hotovo');
-if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, saver: () => !!normal, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, free, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, saver: () => !!normal, manual: (v) => { manual = v; } };

@@ -38,6 +38,8 @@ Pak otevři v prohlížeči adresu, kterou příkaz vypíše.
 | Shift | Sprint |
 | 1, 2 | Výběr postavy |
 | V | Pohled z očí postavy |
+| F | Volná kamera a zpět k postavě |
+| K | Zkopírovat odkaz na pohled |
 | M | Mapa a teleport |
 | R | Zpět na cestu |
 | H | Nápověda |
@@ -45,6 +47,22 @@ Pak otevři v prohlížeči adresu, kterou příkaz vypíše.
 | G | Režim grafiky |
 | P | Výkon, FPS a souřadnice |
 | Esc | Hlavní menu |
+
+### Volná kamera
+
+Klávesa F odpojí kameru a postava zůstane stát. Kamera proletí zdmi, nejvýš 60 metrů nad zemí. Zvířata, ptáci a lidé zůstávají v okolí postavy.
+
+| Klávesa | Akce |
+| --- | --- |
+| W A S D a myš | Let ve směru pohledu |
+| Mezerník, C | Nahoru, dolů |
+| Shift | Čtyřikrát rychleji |
+| Kolečko myši | Základní rychlost |
+| X | Povolit let pod terénem |
+| Enter | Přenést postavu pod kameru |
+| M | Přenést kameru na místo na mapě |
+
+Klávesa K zkopíruje adresu s parametrem `?pohled=x,y,z,směr,sklon`, která otevře hru rovnou na stejném místě. Směr je azimut ve stupních, sklon dolů je záporný.
 
 ### Na telefonu a tabletu
 
