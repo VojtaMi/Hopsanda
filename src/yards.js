@@ -4,7 +4,7 @@ import { Builder } from './builder.js';
 import { createLod } from './lod.js';
 import { addSolid } from './solids.js';
 import { CHAPEL, COURT, NOOK, PLAZA, TOWN, WORKYARD, heightAt } from './terrain.js';
-import { TOWN_PLAN, inside } from './town.js';
+import { LADDER, TOWN_PLAN, inside } from './town.js';
 import { rng } from './utils.js';
 
 const PANEL = 2.4, WOOD = 0x7a5838, DARK = 0x5a3d28;
@@ -251,14 +251,14 @@ export function createYards(scene, b, fine, glow) {
 
   // --- ovocný sad na severním kraji: žebřík opřený o strom a košíky jablek ---
   {
-    const t = TOWN_PLAN.orchard[2], y = put({ ...t, rot: 0.9 }, b, fine), top = 2.3 * t.s, foot = 1.15, tilt = -Math.atan2(foot - 0.3, top), L = Math.hypot(foot - 0.3, top) + 0.35;
+    const { tree: t, rot, top, foot, baskets } = LADDER, y = put({ ...t, rot }, b, fine), tilt = -Math.atan2(foot - 0.3, top), L = Math.hypot(foot - 0.3, top) + 0.35;
     for (const s of [-1, 1]) b.box(0.07, L, 0.07, 0x8f6b45, s * 0.24, top / 2, (foot + 0.3) / 2, tilt);
     for (let i = 1; i < 8; i++) fine.box(0.46, 0.045, 0.045, WOOD, 0, top * i / 8, foot - (foot - 0.3) * i / 8);
-    for (const [u, v] of [[0.95, 1.2], [-0.8, 1.45], [1.4, 0.75]]) {
+    for (const [u, v] of baskets) {
       fine.add(cyl(0.3, 0.22, 0.34, 9), 0xa8824c, u, 0.15, v).add(cyl(0.32, 0.32, 0.05, 9), 0x8a6640, u, 0.32, v);
       for (let i = 0; i < 6; i++) fine.add(new THREE.IcosahedronGeometry(0.09, 0), i % 3 ? 0xc8301f : 0xd9b53a, u + Math.cos(i * 1.26) * (i ? 0.16 : 0), i ? 0.37 : 0.42, v + Math.sin(i * 1.26) * (i ? 0.16 : 0));
     }
-    addSolid({ x: t.x + Math.sin(0.9) * 0.8, z: t.z + Math.cos(0.9) * 0.8, r: 0.35, top: y + 1.6, noStand: true });
+    addSolid({ x: t.x + Math.sin(rot) * 0.8, z: t.z + Math.cos(rot) * 0.8, r: 0.35, top: y + 1.6, noStand: true });
   }
 
   // --- kaplička ---

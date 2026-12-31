@@ -4,9 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
 
 export const HIP = 0.9;
+/** Dětské proporce proti dospělému: hlava, délka nohou a rukou, šířka těla. Celkovou výšku určuje velikost postavy. */
+export const KID = { head: 1.36, leg: 0.8, arm: 0.88, wide: 0.9 };
 const KNEE = 0.48, SHOULDER = 1.37, ELBOW = 1.1, NECK = 1.46;
 /** Doplňky, každý má v masce svůj bit. */
-export const GEAR = { sukne: 1, zastera: 2, klobouk: 4, satek: 8, batoh: 16, ksiltovka: 32, vlasy: 64, culik: 128, vousy: 256 };
+export const GEAR = { sukne: 1, zastera: 2, klobouk: 4, satek: 8, batoh: 16, ksiltovka: 32, vlasy: 64, culik: 128, vousy: 256, jablko: 512, kratasy: 1024 };
 // Barevné sloty: 0 pevná barva, 1 vršek, 2 spodek, 3 vlasy, 4 nohavice nebo punčochy, 5 kůže, 6 doplněk
 const FIXED = 0, TOP = 1, BOTTOM = 2, HAIR = 3, LEGS = 4, SKIN = 5, EXTRA = 6;
 // Části: 0 tělo, 1 hlava, 2 a 3 levé stehno a lýtko, 4 a 5 pravé, 6 a 7 levá paže a předloktí, 8 a 9 pravá, 10 sukně
@@ -50,6 +52,7 @@ function model() {
   for (const [k, s] of [[0, 1], [1, -1]]) {
     const x = s * 0.092, u = s * 0.222;
     add(2 + k * 2, LEGS, '', tube(0.08, 0.062, HIP - KNEE + 0.05), W, x, (HIP + KNEE) / 2, 0);
+    add(2 + k * 2, BOTTOM, 'kratasy', tube(0.09, 0.092, 0.34), W, x, 0.75, 0);
     add(3 + k * 2, LEGS, '', ball(0.063, 1, 1, 1, 1), W, x, KNEE, 0);
     add(3 + k * 2, LEGS, '', tube(0.06, 0.047, KNEE - 0.08), W, x, KNEE / 2 + 0.04, 0);
     add(3 + k * 2, FIXED, '', tube(0.058, 0.055, 0.13), BOOT, x, 0.125, 0);
@@ -67,10 +70,12 @@ function model() {
   add(0, EXTRA, 'batoh', new THREE.BoxGeometry(0.31, 0.42, 0.18), W, 0, 1.2, -0.215);
   add(0, EXTRA, 'batoh', new THREE.BoxGeometry(0.24, 0.18, 0.07), SH, 0, 1.1, -0.33);
   add(0, FIXED, 'batoh', tube(0.065, 0.065, 0.34, 9), 0x59644a, 0, 1.46, -0.22, 0, 0, Math.PI / 2);
+  add(9, FIXED, 'jablko', ball(0.062, 1, 0.92, 1, 1), 0xc8301f, -0.222, 0.8, 0.035);
   return mergeGeometries(parts);
 }
 
-const HEAD = `attribute vec3 aRig; attribute vec4 aLegs; attribute vec4 aArms; attribute vec4 aMore; attribute vec3 aKit; attribute vec4 aTint;
+const HEAD = `attribute vec3 aRig; attribute vec4 aLegs; attribute vec4 aArms; attribute vec4 aMore; attribute vec4 aKit; attribute vec4 aTint;
+const vec4 KID = vec4(${[KID.head, KID.leg, KID.arm, KID.wide].map((v) => v.toFixed(3)).join(', ')});
 vec2 bend(vec2 yz, float pivot, float a) { float c = cos(a), s = sin(a), y = yz.x - pivot; return vec2(pivot + y*c + yz.y*s, yz.y*c - y*s); }
 vec3 unpack(float v) { return pow(vec3(floor(v/65536.0), mod(floor(v/256.0), 256.0), mod(v, 256.0))/255.0, vec3(2.2)); }
 `;
@@ -78,9 +83,14 @@ vec3 unpack(float v) { return pow(vec3(floor(v/65536.0), mod(floor(v/256.0), 256
 const POSE = `#include <begin_vertex>
 {
   float part = floor(aRig.x + 0.5);
+  vec4 kid = mix(vec4(1.0), KID, aKit.w); // aKit.w: 1 dítě, 0 dospělý
+  if (part == 1.0) transformed = vec3(0.0, ${NECK.toFixed(2)}, 0.0) + (transformed - vec3(0.0, ${NECK.toFixed(2)}, 0.0))*kid.x;
+  else if ((part > 1.5 && part < 5.5) || part > 9.5) transformed = vec3(transformed.x*kid.w, ${HIP.toFixed(2)} + (transformed.y - ${HIP.toFixed(2)})*kid.y, transformed.z);
+  else if (part > 5.5) transformed.y = ${SHOULDER.toFixed(2)} + (transformed.y - ${SHOULDER.toFixed(2)})*kid.z;
+  else transformed.x *= kid.w;
   if (part > 1.5 && part < 5.5) {
     bool right = part > 3.5; vec2 a = right ? aLegs.zw : aLegs.xy;
-    if (part == 3.0 || part == 5.0) transformed.yz = bend(transformed.yz, ${KNEE.toFixed(2)}, -a.y);
+    if (part == 3.0 || part == 5.0) transformed.yz = bend(transformed.yz, ${HIP.toFixed(2)} - ${(HIP - KNEE).toFixed(2)}*kid.y, -a.y);
     transformed.yz = bend(transformed.yz, ${HIP.toFixed(2)}, a.x);
   } else if (part > 9.5) {
     float a = 0.5*(aLegs.x + aLegs.z);
@@ -92,10 +102,10 @@ const POSE = `#include <begin_vertex>
       float c = cos(aMore.x), s = sin(aMore.x); transformed.xz = vec2(transformed.x*c + transformed.z*s, transformed.z*c - transformed.x*s);
     } else if (part > 5.5) {
       bool right = part > 7.5; vec2 a = right ? aArms.zw : aArms.xy; float side = right ? -1.0 : 1.0, out_ = right ? aMore.w : 0.09;
-      if (part == 7.0 || part == 9.0) transformed.yz = bend(transformed.yz, ${ELBOW.toFixed(2)}, a.y);
+      if (part == 7.0 || part == 9.0) transformed.yz = bend(transformed.yz, ${SHOULDER.toFixed(2)} - ${(SHOULDER - ELBOW).toFixed(2)}*kid.z, a.y);
       transformed.yz = bend(transformed.yz, ${SHOULDER.toFixed(2)}, a.x);
       vec2 p = transformed.xy - vec2(side*0.222, ${SHOULDER.toFixed(2)}); float c = cos(out_), s = sin(out_)*side;
-      transformed.xy = vec2(side*0.222, ${SHOULDER.toFixed(2)}) + vec2(p.x*c - p.y*s, p.y*c + p.x*s);
+      transformed.xy = vec2(side*0.222*kid.w, ${SHOULDER.toFixed(2)}) + vec2(p.x*c - p.y*s, p.y*c + p.x*s);
     }
     transformed.yz = bend(transformed.yz, ${HIP.toFixed(2)}, -aMore.z);
   }
@@ -115,7 +125,7 @@ export function createFolk(scene, max) {
   const depth = new THREE.MeshDepthMaterial(); // stín musí sedět i u sedícího
   depth.onBeforeCompile = (s) => { s.vertexShader = HEAD + s.vertexShader.replace('#include <begin_vertex>', POSE); };
   const mesh = new THREE.InstancedMesh(model(), mat, max), attr = {};
-  for (const [name, size] of [['aLegs', 4], ['aArms', 4], ['aMore', 4], ['aKit', 3], ['aTint', 4]]) {
+  for (const [name, size] of [['aLegs', 4], ['aArms', 4], ['aMore', 4], ['aKit', 4], ['aTint', 4]]) {
     attr[name] = new THREE.InstancedBufferAttribute(new Float32Array(max * size), size).setUsage(THREE.DynamicDrawUsage);
     mesh.geometry.setAttribute(name, attr[name]);
   }
@@ -124,10 +134,10 @@ export function createFolk(scene, max) {
   scene.add(mesh);
   return {
     mesh,
-    set(i, matrix, { look, pose }) {
+    set(i, matrix, { look, pose, kid }) {
       mesh.setMatrixAt(i, matrix);
       attr.aLegs.setXYZW(i, pose.thighL, pose.kneeL, pose.thighR, pose.kneeR); attr.aArms.setXYZW(i, pose.armL, pose.elbowL, pose.armR, pose.elbowR);
-      attr.aMore.setXYZW(i, pose.turn, pose.nod, pose.lean, pose.side); attr.aKit.setXYZ(i, look.gear, look.skin, look.extra); attr.aTint.setXYZW(i, look.top, look.bottom, look.hair, look.legs);
+      attr.aMore.setXYZW(i, pose.turn, pose.nod, pose.lean, pose.side); attr.aKit.setXYZW(i, look.gear, look.skin, look.extra, kid ? 1 : 0); attr.aTint.setXYZW(i, look.top, look.bottom, look.hair, look.legs);
     },
     show(n) {
       mesh.count = n; mesh.visible = n > 0;

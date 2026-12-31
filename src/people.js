@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { CASTLE, TOWN, evenly, heightAt } from './terrain.js';
 import { BENCHES, STALLS } from './landmarks.js';
 import { addSolid, collide, groundAt } from './solids.js';
-import { GEAR, HIP, createFolk } from './folk.js';
+import { GEAR, HIP, KID, createFolk } from './folk.js';
+import { CHILDREN, Children, MINDER } from './children.js';
 import { Group, PARTIES } from './tourists.js';
 import { angleDiff, clamp, damp, lerp, rng, smooth } from './utils.js';
 
 const SEEN = 130, NEAR = 165, SEAT = 0.6; // SEAT: výška kyčlí nad zemí při sezení
 const LEG = HIP, SHIN = 0.48, THIGH = HIP - SHIN;
-const spin = (rot, u, v) => [u * Math.cos(rot) + v * Math.sin(rot), v * Math.cos(rot) - u * Math.sin(rot)];
+export const spin = (rot, u, v) => [u * Math.cos(rot) + v * Math.sin(rot), v * Math.cos(rot) - u * Math.sin(rot)];
 /** Stojí tu něco? Počítají se i nízké věci jako lavičky, na které hráč vyjede. */
 const blocked = (x, z, rad) => !!collide({ x, z, y: heightAt(x, z) - 0.6 }, rad, 2.4);
 
@@ -81,28 +82,36 @@ export function castleZone() {
   return new Zone(CASTLE, [-19, 16, -7, 20], { x: CASTLE.x + 1, z: CASTLE.z + 12 }, spots);
 }
 
-const STAY = { pult: [9, 14], lavička: [40, 80], kašna: [8, 16], výhled: [12, 25] };
+const STAY = { pult: [9, 14], lavička: [40, 80], kašna: [8, 16], výhled: [12, 25],
+  košík: [10, 15], tráva: [35, 50], strom: [25, 40], stůl: [30, 45], zeď: [25, 40], žebřík: [1e9, 0], dohled: [1e9, 0] };
 const REST = { thighL: 0, kneeL: 0.04, thighR: 0, kneeR: 0.04, armL: 0, elbowL: 0.18, armR: 0, elbowR: 0.18, turn: 0, nod: 0, lean: 0, side: 0.09 };
 
+/** Úhly stehna a kolena, aby chodidlo bylo o ahead před kyčlí a o down pod ní. leg je délka nohou proti dospělému. */
+export function footAt(ahead, down, leg) {
+  const a = THIGH * leg, b = SHIN * leg, d = clamp(Math.hypot(ahead, down), Math.abs(a - b) + 0.01, a + b - 0.001);
+  return [Math.atan2(ahead, down) + Math.acos((a * a + d * d - b * b) / (2 * a * d)), Math.PI - Math.acos((a * a + b * b - d * d) / (2 * a * b))];
+}
+
+/** kid: dítě s dětskými proporcemi. Místo k sezení (chair) drží, dokud z něj úplně nevstane. habit(want, sit) smí upravit držení těla. */
 export class Person {
-  constructor(look, rand, { size = 1, pace = 1.25, zone = null } = {}) {
-    Object.assign(this, { look, rand, size, pace, zone, pos: new THREE.Vector3(), yaw: rand() * 6.28, speed: 0, phase: rand() * 6, sit: 0, spot: null, way: [], wait: 0, seated: false, arrived: false, stall: null, u: 0,
+  constructor(look, rand, { size = 1, pace = 1.25, zone = null, kid = false } = {}) {
+    Object.assign(this, { kid, leg: kid ? KID.leg : 1, chair: null, habit: null, look, rand, size, pace, zone, pos: new THREE.Vector3(), yaw: rand() * 6.28, speed: 0, phase: rand() * 6, sit: 0, spot: null, way: [], wait: 0, seated: false, arrived: false, stall: null, u: 0,
       time: rand() * 100, dodge: null, gesture: null, greeted: 0, pose: { ...REST } });
   }
   put(x, z, yaw = this.yaw) { const y = heightAt(x, z); this.pos.set(x, groundAt(x, z, y + 0.3), z); this.yaw = yaw; this.speed = 0; this.dodge = null; }
   /** Pustí svou zastávku i místo na lavičce. */
   release() { if (this.spot) { if (this.spot.solid) this.spot.solid.off = true; this.spot.who = null; this.spot = null; } this.seated = this.arrived = false; }
   take(spot) { this.release(); this.spot = spot; spot.who = this; const [a, b] = STAY[spot.kind]; this.wait = a + this.rand() * b; }
-  goTo(spot) { this.take(spot); this.way = this.zone.path(this.pos, spot); }
-  leave(point) { this.release(); this.way = this.zone.path(this.pos, point); }
+  goTo(spot) { this.take(spot); this.way = this.zone.path(this.chair ?? this.pos, spot); }
+  leave(point) { this.release(); this.way = this.zone.path(this.chair ?? this.pos, point); }
   /** Rovnou na místě, jako by tam byl odjakživa. */
   settle(spot) {
-    this.take(spot); this.way = []; this.arrived = true; this.wait *= this.rand(); this.put(spot.x, spot.z, spot.face);
-    if (spot.seat) { this.seated = true; this.sit = 1; spot.solid.off = false; this.pos.x = spot.seat.x; this.pos.z = spot.seat.z; } else this.sit = 0;
+    this.take(spot); this.chair = null; this.way = []; this.arrived = true; this.wait *= this.rand(); this.put(spot.x, spot.z, spot.face);
+    if (spot.seat) { this.chair = spot; this.seated = true; this.sit = 1; if (spot.solid) spot.solid.off = false; this.pos.x = spot.seat.x; this.pos.z = spot.seat.z; } else this.sit = 0;
   }
-  /** Volná zastávka, raději jiného druhu než ta poslední. */
+  /** Volná zastávka, raději jiného druhu než ta poslední. Na místa far si nikdo nesedá před hráčem. */
   choose() {
-    const open = this.zone.spots.filter((s) => !s.who), fresh = open.filter((s) => s.kind !== this.last), list = fresh.length ? fresh : open;
+    const open = this.zone.spots.filter((s) => !s.who && !s.far), fresh = open.filter((s) => s.kind !== this.last), list = fresh.length ? fresh : open;
     return list[Math.floor(this.rand() * list.length)];
   }
   /** Pobyt na náměstí nebo nádvoří: dojde na místo, chvíli tam je a jde jinam. */
@@ -123,7 +132,7 @@ export class Person {
     const { pos } = this, dx = pos.x - player.pos.x, dz = pos.z - player.pos.z, dy = Math.abs(player.pos.y - pos.y), v = player.vel, fast = Math.hypot(v.x, v.z), d = Math.hypot(dx, dz) || 0.01;
     if (dy < 2.6 && fast > 4.5 && !this.dodge) {
       const t = (dx * v.x + dz * v.z) / (fast * fast), side = (dx * v.z - dz * v.x) / fast; // kladné: stojí vlevo od směru jízdy
-      if (t > 0 && t < 1.1 && Math.abs(side) < 1.3) { const s = side >= 0 ? 1 : -1; this.dodge = { x: s * v.z / fast, z: -s * v.x / fast, t: 0.5 }; this.gesture = { kind: 'hrozí', t: 2.2 }; }
+      if (t > 0 && t < 1.1 && Math.abs(side) < 1.3) { const s = side >= 0 ? 1 : -1; this.dodge = { x: s * v.z / fast, z: -s * v.x / fast, t: 0.5 }; if (!this.kid) this.gesture = { kind: 'hrozí', t: 2.2 }; }
     }
     if (this.dodge) {
       pos.x += this.dodge.x * 3.6 * dt; pos.z += this.dodge.z * 3.6 * dt; this.phase += dt * 11;
@@ -142,7 +151,7 @@ export class Person {
     const step = Math.min(d, this.speed * dt);
     if (d > 0.001) { pos.x += gx / d * step; pos.z += gz / d * step; }
     pos.y = groundAt(pos.x, pos.z, pos.y + 0.3); collide(pos, 0.27, 1.7);
-    this.phase += step * 2 * Math.PI / (1.5 * this.size);
+    this.phase += step * 2 * Math.PI / ((1.5 + clamp(this.speed - 1.6) * 0.6) * this.size * this.leg);
     return d;
   }
   /** goal: kam má jít mimo zónu, turn: kam se má dívat vstoje. */
@@ -150,9 +159,12 @@ export class Person {
     this.time += dt; this.avoid(dt, player);
     const { pos, spot } = this;
     this.sit = clamp(this.sit + (this.seated ? dt : -dt) / 0.9);
-    if (spot?.seat) {
-      if (this.sit > 0) { const k = smooth(0, 1, this.sit); pos.x = lerp(spot.x, spot.seat.x, k); pos.z = lerp(spot.z, spot.seat.z, k); }
-      spot.solid.off = !(this.sit > 0.5);
+    if (this.seated) this.chair = spot;
+    const { chair } = this;
+    if (chair) {
+      const k = smooth(0, 1, this.sit); pos.x = lerp(chair.x, chair.seat.x, k); pos.z = lerp(chair.z, chair.seat.z, k);
+      if (chair.solid) chair.solid.off = !(this.sit > 0.5);
+      if (!this.sit) this.chair = null;
     }
     const target = goal ?? this.way[0];
     if (this.dodge || this.sit > 0) this.speed = damp(this.speed, 0, 8, dt);
@@ -167,9 +179,9 @@ export class Person {
   /** Držení těla, pohled a gesta. */
   act(dt, player) {
     const { pos, pose, time, speed, dodge } = this, want = { ...REST }, sit = smooth(0, 1, this.sit), mate = this.mate?.();
-    const stride = dodge ? 1 : clamp(speed / 1.1), swing = Math.sin(this.phase) * 0.44 * stride, lift = Math.cos(this.phase);
+    const stride = dodge ? 1 : clamp(speed / 1.1), run = clamp(speed - 1.6), swing = Math.sin(this.phase) * (0.44 + run * 0.3) * stride, lift = Math.cos(this.phase);
     want.thighL = swing; want.thighR = -swing; want.kneeL = 0.06 + Math.max(0, lift) * 0.75 * stride; want.kneeR = 0.06 + Math.max(0, -lift) * 0.75 * stride;
-    want.armL = -swing * 0.8; want.armR = swing * 0.8; want.elbowL = want.elbowR = 0.2 + stride * 0.2; want.lean = stride * 0.05;
+    want.armL = -swing * 0.8; want.armR = swing * 0.8; want.elbowL = want.elbowR = 0.2 + stride * 0.2 + run * 0.9; want.lean = stride * 0.05 + run * 0.12;
     if (sit) {
       for (const k of ['thighL', 'thighR']) want[k] = lerp(want[k], 1.33, sit);
       for (const k of ['kneeL', 'kneeR']) want[k] = lerp(want[k], 1.33, sit);
@@ -193,10 +205,11 @@ export class Person {
       if (g.kind === 'mává') { want.armR = 0.15; want.side = 2.5 + Math.sin(time * 9) * 0.3; want.elbowR = 0.25; } else { want.armR = 2.1 + Math.sin(time * 13) * 0.22; want.elbowR = 1; }
       if ((g.t -= dt) <= 0) this.gesture = null;
     }
+    this.habit?.(want, sit);
     for (const k in want) pose[k] = damp(pose[k], want[k], k === 'turn' || k === 'nod' ? 5 : stride > 0.2 && !g ? 22 : 9, dt);
     // tělo si sedne tak, aby se nižší noha dotýkala země
     const reach = (t, k) => THIGH * Math.cos(t) + SHIN * Math.cos(t - k);
-    this.lift = lerp((Math.max(reach(pose.thighL, pose.kneeL), reach(pose.thighR, pose.kneeR)) - LEG) * this.size, SEAT - HIP * this.size, sit);
+    this.lift = lerp((Math.max(reach(pose.thighL, pose.kneeL), reach(pose.thighR, pose.kneeR)) * this.leg - LEG) * this.size, (this.chair?.hip ?? SEAT) - HIP * this.size, sit);
   }
 }
 
@@ -269,9 +282,11 @@ export function createPeople(scene, { seed = Math.random() * 2 ** 32, barricades
   const rand = rng(seed), town = townsfolk(rand), castle = castleZone(), zones = { mesto: town.zone, hrad: castle };
   const groups = PARTIES.map((party) => new Group(party.map(([l, o]) => new Person(look(...l), rand, o)), zones, rand, barricades));
   const walkers = WALKERS.map(([l, o], k) => new Walker(l, rand, o, k));
-  const everyone = [...town.sellers, ...town.people, ...walkers, ...groups.flatMap((g) => g.members)];
+  const kids = CHILDREN.map(([l, o]) => new Person(look(...l), rand, { ...o, kid: true })), minder = new Person(look(...MINDER[0]), rand, MINDER[1]);
+  const children = new Children(kids, minder, rand);
+  const everyone = [...town.sellers, ...town.people, ...walkers, ...groups.flatMap((g) => g.members), ...kids, minder];
   // kdo sedí vedle druhého nebo s ním stojí u pultu, dívá se na něj
-  for (const p of everyone) p.mate = () => {
+  for (const p of everyone) p.mate ??= () => {
     if (p.stall != null) return town.zone.spots.find((s) => s.stall === p.stall && s.who?.arrived)?.who.pos;
     if (!p.arrived || !p.spot) return null;
     if (p.spot.kind === 'pult') return town.sellers.find((s) => s.stall === p.spot.stall)?.pos;
@@ -279,17 +294,18 @@ export function createPeople(scene, { seed = Math.random() * 2 ** 32, barricades
   };
   const folk = createFolk(scene, everyone.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3();
   return {
-    town, groups, walkers, everyone, zones, mesh: folk.mesh,
+    town, groups, walkers, children, everyone, zones, mesh: folk.mesh,
     update(dt, player) {
       const busy = Math.hypot(player.pos.x - TOWN.x, player.pos.z - TOWN.z) < NEAR;
       if (busy) { for (const s of town.sellers) mind(s, town.zone, dt, player); for (const p of town.people) { p.stroll(dt); p.update(dt, player); } for (const w of walkers) w.tour(dt, player); }
+      children.update(dt, player, busy);
       for (const g of groups) g.update(dt, player);
       let n = 0;
       const draw = (p) => {
         if (Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) > SEEN) return;
         folk.set(n++, m.compose(at.set(p.pos.x, p.pos.y + p.lift, p.pos.z), q.setFromEuler(e.set(0, p.yaw, 0)), size.setScalar(p.size)), p);
       };
-      if (busy) { town.sellers.forEach(draw); town.people.forEach(draw); walkers.forEach(draw); }
+      if (busy) { town.sellers.forEach(draw); town.people.forEach(draw); walkers.forEach(draw); children.out.forEach(draw); }
       for (const g of groups) if (g.awake) g.members.forEach(draw);
       folk.show(n);
     },
