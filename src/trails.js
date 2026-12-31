@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
 import { addSolid } from './solids.js';
-import { MARK_SPOTS } from './town.js';
-import { CASTLE, SPRING_TRAIL, TOWN, TRAILS, VIADUCT, heightAt, pathDist, pathPoints } from './terrain.js';
+import { MARK_SPOTS, TOWN_PLAN, inside } from './town.js';
+import { CASTLE, SPRING_TRAIL, STREETS, TOWN, TRAILS, VIADUCT, heightAt, pathDist, pathPoints } from './terrain.js';
 
 const WHITE = 0xf2efe6, WOOD = 0x6b4a2f, SPACING = 42, STRIPE = 0.065;
 
@@ -24,10 +24,8 @@ export const POSTS = [
   [-268.5, 346, ['Městečko', 'Pole a sady', 'Větrný mlýn']],
   [179.3, -98.4, ['Statky']], // stojí vpravo, ať je od startu čitelný; k rozhledně vedou jen trojúhelníky
   [-225.5, -103.5, ['Statky', 'Hrad', 'Městečko']],
-  // ve městečku: hlavní na náměstí a u odbočky k hradu a k rybníku, na východě stojí starší v buildings.js
-  [TOWN.x + 1.5, TOWN.z + 4.6, ['Hrad', 'Rozhledna', 'Rybník:zelena', 'Mlýn']],
-  [TOWN.x - 53, TOWN.z - 33.5, ['Hrad', 'Náměstí']],
-  [TOWN.x - 50.5, TOWN.z + 50, ['Rybník:zelena', 'Mlýn', 'Náměstí']],
+  // ve městečku stojí jen tenhle kamenný na náměstí, jinak vedou značky a tabulky na domech
+  [TOWN.x + 1.5, TOWN.z + 4.6, ['Hrad', 'Rozhledna', 'Rybník:zelena', 'Mlýn'], true],
 ];
 
 // --- síť cest: body cest jsou uzly, křižovatka spojí blízké body různých cest ---
@@ -141,6 +139,25 @@ export function turns(trees) {
   return out;
 }
 
+/** Kde značené trasy opouštějí náměstí: nároží po obou stranách ulice a šipka do ní. */
+export function gateways() {
+  // přední nároží domů: průčelí i boční stěna, u je strana, na které roh v té stěně leží
+  const corners = TOWN_PLAN.houses.flatMap((h) => [-1, 1].flatMap((u) => { const p = inside(h, u * h.hw, h.hd); return [{ x: p.x, z: p.z, rot: h.rot, u }, { x: p.x, z: p.z, rot: h.rot + u * Math.PI / 2, u: -u }]; })), out = [];
+  for (const { pts } of STREETS.filter((s) => s.main)) {
+    const trail = TRAILS.find((t) => t.parts.some((q) => q.includes(pts[0]))); if (!trail) continue;
+    const away = (p) => Math.hypot(p.x - TOWN.x, p.z - TOWN.z), mouth = pts.reduce((b, p) => (away(p) < away(b) ? p : b)), found = [];
+    for (const s of [...corners].sort((a, b) => gap(a, mouth) - gap(b, mouth))) {
+      const nx = Math.sin(s.rot), nz = Math.cos(s.rot), ax = Math.cos(s.rot), az = -Math.sin(s.rot);
+      const facing = (nx * (TOWN.x - s.x) + nz * (TOWN.z - s.z)) / away(s), along = (mouth.x - s.x) * ax + (mouth.z - s.z) * az;
+      if (gap(s, mouth) > 14 || found.length === 2) break;
+      if (facing < 0.45 || along * s.u < 0 || Math.max(Math.abs(s.x - TOWN.x) - 37, Math.abs(s.z - TOWN.z) - 31) > 0 || found.some((f) => f.u === s.u)) continue;
+      found.push({ x: s.x - s.u * 0.5 * ax, z: s.z - s.u * 0.5 * az, rot: s.rot, u: s.u, right: along > 0, color: trail.color, id: trail.id });
+    }
+    out.push(...found);
+  }
+  return out;
+}
+
 /** Šipka jako na stromech: barevná mezi dvěma bílými pruhy, hrot vpravo. Tvary leží v rovině xy se středem v nule. */
 const ARROW = [
   [WHITE, [[-0.2, 0.05], [0.03, 0.05], [0.03, 0.1], [-0.2, 0.1]]], [WHITE, [[-0.2, -0.1], [0.03, -0.1], [0.03, -0.05], [-0.2, -0.05]]],
@@ -195,21 +212,33 @@ export function createTrails(scene, { spruces, leafy }) {
     arrow(b, m.color, 0.02, (g) => g.rotateZ(m.right ? 0 : Math.PI).translate(0, h, m.tree ? m.r + 0.04 : 0.135));
   }
 
+  for (const m of gateways()) { // tabulka se šipkou na nároží, kudy trasa opouští náměstí
+    b.at(m.x, heightAt(m.x, m.z), m.z, m.rot).box(0.86, 0.5, 0.05, 0x5a3d28, 0, 2.86, 0.03);
+    arrow(b, m.color, 0.02, (g) => g.rotateZ(m.right ? 0 : Math.PI).scale(1.55, 1.55, 1).translate(0, 2.86, 0.07));
+  }
+
   // --- rozcestníky: ramena míří po cestě, popisky jsou v jedné textuře ---
-  const arms = POSTS.flatMap(([x, z, names]) => names.map((name, k) => ({ x, z, k, ...directions(x, z, name) })));
+  const arms = POSTS.flatMap(([x, z, names, stone]) => names.map((name, k) => ({ x, z, k, stone, ...directions(x, z, name) })));
   const rows = arms.length, canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = rows * 64;
   const g = canvas.getContext('2d'), planes = [];
   g.fillStyle = '#ffe4ad'; g.textBaseline = 'middle';
   const tip = new THREE.Shape([[0, -0.17], [1.86, -0.17], [2.08, 0], [1.86, 0.17], [0, 0.17]].map((p) => new THREE.Vector2(...p)));
-  for (const [x, z] of POSTS) {
+  for (const [x, z, , stone] of POSTS) {
     const y = heightAt(x, z);
+    if (stone) { // kamenný sloup s podstavcem a hlavicí
+      const S = 0xd9c9a4, T = 0xbfae8a, col = (r0, r1, h, at, c, n = 8) => b.add(new THREE.CylinderGeometry(r0, r1, h, n), c, 0, at, 0, 0, Math.PI / 8);
+      b.at(x, y, z); col(0.78, 0.82, 0.5, 0, T); col(0.52, 0.56, 0.42, 0.42, S); col(0.17, 0.21, 2.7, 1.9, S); col(0.32, 0.18, 0.2, 3.2, T); col(0.02, 0.3, 0.3, 3.44, S, 4);
+      b.add(new THREE.SphereGeometry(0.13, 8, 6), T, 0, 3.66, 0);
+      addSolid({ x, z, r: 0.6, top: y + 3, noStand: true });
+      continue;
+    }
     b.at(x, y, z).add(new THREE.CylinderGeometry(0.09, 0.12, 3.4, 8), 0x5a3d28, 0, 1.3, 0);
     addSolid({ x, z, r: 0.16, top: y + 3, noStand: true });
   }
-  arms.forEach(({ x, z, place, k, length, dx, dz, path }, i) => {
-    const y = heightAt(x, z) + 2.72 - k * 0.42, rot = Math.atan2(-dz, dx), color = colorOf(path);
-    b.at(x, y, z, rot).add(new THREE.ExtrudeGeometry(tip, { depth: 0.06, bevelEnabled: false }), k % 2 ? 0x70502f : 0x7b5638, 0, 0, -0.03);
+  arms.forEach(({ x, z, place, k, length, dx, dz, path, stone }, i) => {
+    const y = heightAt(x, z) + 2.72 - k * 0.42, rot = Math.atan2(-dz, dx), color = colorOf(path), off = stone ? 0.17 : 0; // od silnějšího sloupu dál
+    b.at(x + dx * off, y, z + dz * off, rot).add(new THREE.ExtrudeGeometry(tip, { depth: 0.06, bevelEnabled: false }), k % 2 ? 0x70502f : 0x7b5638, 0, 0, -0.03);
     if (color) arrow(b, color, 0.075, (g) => g.translate(1.66, 0, 0));
     const km = length < 950 ? `${Math.round(length / 50) * 50} m` : `${(length / 1000).toFixed(1).replace('.', ',')} km`;
     g.font = 'bold 40px serif'; g.textAlign = 'left'; g.fillText(place, 12, i * 64 + 33, 335);
@@ -217,7 +246,7 @@ export function createTrails(scene, { spruces, leafy }) {
     for (const s of [1, -1]) {
       const plane = new THREE.PlaneGeometry(1.3, 0.3), uv = plane.attributes.uv;
       for (let j = 0; j < 4; j++) uv.setY(j, 1 - (i + 1 - uv.getY(j)) / rows);
-      plane.rotateY(s < 0 ? Math.PI : 0).translate(0.74, 0, s * 0.036).rotateY(rot).translate(x, y, z);
+      plane.rotateY(s < 0 ? Math.PI : 0).translate(0.74, 0, s * 0.036).rotateY(rot).translate(x + dx * off, y, z + dz * off);
       planes.push(plane);
     }
   });

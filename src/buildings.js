@@ -133,7 +133,6 @@ export function createBuildings(scene, near = scene) {
   };
   sign(START.x - 6, START.z - 6.7, Math.PI / 2 - 0.22);
   sign(168, 23, Math.PI / 2);
-  sign(-103, 57.5, Math.PI / 2);
 
   const walls = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6 });
   const yards = createYards(near, b, fine, glow), details = createNearby(near, fine, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.6, side: THREE.DoubleSide }), 62);

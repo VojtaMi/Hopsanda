@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { createLod } from './lod.js';
 import { addSolid } from './solids.js';
-import { CHAPEL, COURT, NOOK, PLAZA, heightAt } from './terrain.js';
+import { CHAPEL, COURT, NOOK, PLAZA, TOWN, WORKYARD, heightAt } from './terrain.js';
 import { TOWN_PLAN, inside } from './town.js';
 import { rng } from './utils.js';
 
@@ -215,6 +215,38 @@ export function createYards(scene, b, fine, glow) {
     for (const u of [-0.75, 0.75]) b.box(0.1, 0.6, 0.4, 0x4a3a2c, u, 0.15, 0);
     addSolid({ ...seat, hw: 0.95, hd: 0.25, top: low + 0.5 });
     put(NOOK.tree, b); b.add(cyl(0.95, 1, 0.3, 10), 0x8f8576, 0, 0.03, 0).add(cyl(0.8, 0.8, 0.04, 10), 0x4a3220, 0, 0.19, 0);
+  }
+
+  // --- pracovní kout u Hradní: litinová pumpa nad korytem, vozík se senem, pytle a bedny ---
+  {
+    const p = WORKYARD.pump, y = put(p, b, fine), G = 0x1f4a38, L = 0x2a5c47, S = 0x9a9082;
+    // koryto podél zdi, voda sahá skoro po okraj
+    b.box(2.5, 0.75, 0.16, S, 1.7, 0.22, 0.42).box(2.5, 0.75, 0.16, S, 1.7, 0.22, -0.42).box(0.16, 0.75, 1, S, 0.5, 0.22, 0).box(0.16, 0.75, 1, S, 2.9, 0.22, 0).box(2.3, 0.05, 0.7, 0x4f8494, 1.7, 0.47, 0);
+    b.box(0.8, 0.55, 0.8, 0x8f8576, -0.25, 0.1, 0);
+    // pumpa: patka, válec, okraj, hubice s kolenem a zahnutá páka na opačné straně
+    b.add(cyl(0.24, 0.26, 0.1, 10), G, -0.25, 0.42, 0).add(cyl(0.12, 0.13, 0.5, 10), G, -0.25, 0.7, 0).add(cyl(0.145, 0.145, 0.05, 10), L, -0.25, 0.92, 0).add(cyl(0.17, 0.16, 0.5, 10), G, -0.25, 1.18, 0).add(cyl(0.21, 0.2, 0.05, 10), L, -0.25, 1.44, 0);
+    b.add(cyl(0.075, 0.1, 0.62, 8), G, 0.2, 1.17, 0, 0, 0, Math.PI / 2 - 0.12).add(cyl(0.07, 0.085, 0.2, 8), G, 0.53, 1.09, 0, 0, 0, 0.35).add(cyl(0.1, 0.1, 0.03, 8), L, 0.57, 0.99, 0);
+    b.box(0.05, 0.42, 0.07, L, -0.42, 1.62, 0, 0, 0, 0.35).add(cyl(0.018, 0.018, 0.5, 5), 0x8a908c, -0.25, 1.68, 0);
+    b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.23, 1.92], [-0.34, 2.02], [-0.5, 1.96], [-0.57, 1.76], [-0.6, 1.45], [-0.7, 1.15], [-0.73, 0.9], [-0.68, 0.72]].map(([u, v]) => new THREE.Vector3(u, v, 0))), 14, 0.032, 5), L);
+    fine.add(cyl(0.02, 0.035, 0.5, 5), 0xb9dde4, 0.58, 0.73, 0).add(cyl(0.2, 0.16, 0.34, 9), WOOD, 0.1, 0.17, 0.75);
+    addSolid({ x: p.x + 1.7, z: p.z, hw: 1.3, hd: 0.52, top: y + 0.6 }); addSolid({ x: p.x - 0.25, z: p.z, r: 0.42, top: y + 1.9, noStand: true });
+
+    const h = TOWN_PLAN.houses.reduce((q, o) => (Math.hypot(o.x - TOWN.x + 35.3, o.z - TOWN.z + 35.9) < Math.hypot(q.x - TOWN.x + 35.3, q.z - TOWN.z + 35.9) ? o : q));
+    const cart = inside(h, h.hw + 1.55, 0.9), cy = put(cart, b, fine);
+    b.box(1.25, 0.1, 2.3, 0x8a6440, 0, 0.78, 0);
+    for (const s of [-1, 1]) {
+      b.box(0.07, 0.42, 2.3, 0x7a5838, s * 0.66, 1, 0, 0, 0, -s * 0.18).box(0.08, 0.08, 1.7, WOOD, s * 0.45, 0.62, 1.85, 0.2);
+      b.add(new THREE.TorusGeometry(0.55, 0.06, 5, 14), 0x5a4030, s * 0.82, 0.55, -0.1, 0, Math.PI / 2);
+      for (let i = 0; i < 4; i++) fine.box(0.05, 1.05, 0.05, WOOD, s * 0.82, 0.55, -0.1, i * Math.PI / 4);
+    }
+    b.box(1.3, 0.4, 0.07, 0x7a5838, 0, 1, -1.15).add(cyl(0.05, 0.05, 1.7, 6), DARK, 0, 0.55, -0.1, 0, 0, Math.PI / 2);
+    b.add(new THREE.IcosahedronGeometry(0.75, 1).scale(0.85, 0.72, 1.4), 0xc9a94e, 0, 1.12, 0).add(new THREE.IcosahedronGeometry(0.45, 0).scale(1, 0.8, 1.2), 0xd6b85e, 0.12, 1.5, -0.3);
+    addSolid({ ...cart, hw: 0.9, hd: 1.25, top: cy + 1.4 });
+
+    const crate = inside(h, h.hw + 0.65, -2.1), k = put(crate, b, fine);
+    b.box(0.85, 0.65, 0.8, 0x94703f, 0, 0.3, 0).box(0.7, 0.55, 0.65, 0x84603c, 0.05, 0.9, 0.02, 0, 0.3).box(0.75, 0.6, 0.75, 0x8a6440, 0.02, 0.28, -0.95, 0, -0.15);
+    for (const [u, v, s] of [[0.75, 0.55, 1], [0.35, 0.95, 0.9]]) b.add(new THREE.IcosahedronGeometry(0.38 * s, 1).scale(0.85, 1.1, 0.75), 0xc4b089, u, 0.33, v, 0, u).add(cyl(0.06, 0.1, 0.14, 6), 0xb09a70, u, 0.76 * s, v);
+    addSolid({ ...crate, hw: 0.5, hd: 1.3, top: k + 1 });
   }
 
   // --- kaplička ---

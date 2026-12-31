@@ -7,7 +7,8 @@ const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n), cone = 
 const shape = (pts) => new THREE.Shape(pts.map((p) => new THREE.Vector2(...p)));
 const WALL = 0xd8c7a4, TRIM = 0xb7a27c, STONE = 0x8f8576, ROOF = 0x8a3f2c, SLATE = 0x45504f;
 /** Vysoké okno s obloukem, počátek dole uprostřed. */
-function arched(w, h) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); s.closePath(); return new THREE.ShapeGeometry(s, 5); }
+function arch(w, h) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); s.closePath(); return s; }
+const arched = (w, h) => new THREE.ShapeGeometry(arch(w, h), 5);
 
 export function createChurch(b, glow, fine) {
   const x = TOWN.x + 4, z = TOWN.z - 34, y = heightAt(x, z), W = 5.5, H = 10, RISE = 5.6, Z0 = -15.5, Z1 = 1.5;
@@ -16,9 +17,8 @@ export function createChurch(b, glow, fine) {
   b.box(9, 28, 9, WALL, 0, 12, 5).box(9.8, 0.7, 9.8, TRIM, 0, 18, 5).box(10, 0.8, 10, TRIM, 0, 26, 5);
   b.add(cone(6.4, 15, 4), SLATE, 0, 33.8, 5, 0, Math.PI / 4).add(new THREE.SphereGeometry(0.5, 8, 6), 0xe0b04a, 0, 41.6, 5);
   for (const [cx, cz] of [[-4, 1], [4, 1], [-4, 9], [4, 9]]) b.add(cone(1, 5, 6), SLATE, cx, 28.6, cz);
-  for (const s of [0, 1]) glow.box(s ? 0.1 : 1.6, 3.4, s ? 1.6 : 0.1, 0xffc070, s ? 4.52 : 0, 21.8, s ? 5 : 9.52);
-  glow.box(2, 4.5, 0.1, 0xffa850, 0, 9, 9.52);
-  b.box(2.6, 4, 0.2, 0x3e281c, 0, 2, 9.5);
+  front(b, glow, fine);
+  addSolid({ x, z: z + 10.2, hw: 2.4, hd: 0.8, top: y + 0.4 });
   addSolid({ x, z: z + 5, hw: 4.7, hd: 4.7, top: y + 26.4 });
 
   // loď se sedlovou střechou
@@ -51,6 +51,27 @@ export function createChurch(b, glow, fine) {
   addSolid({ x, z: z + Z0, r: R + 0.1, top: (t) => y + A + 0.4 + 2.5 * (1 - t) });
 
   yard(b, fine);
+}
+
+/** Průčelí věže: portál se schody, okna, nárožní kameny a hodiny na třech stranách. Souřadnice jsou od středu kostela, čelo je v z 9,5. */
+function front(b, glow, fine) {
+  const F = 9.5;
+  b.box(9.35, 1.7, 9.35, STONE, 0, 0, 5).box(5, 0.5, 1.7, 0xa79c8e, 0, -0.02, F + 0.85).box(4.2, 0.5, 1, 0xb8ad9c, 0, 0.22, F + 0.5);
+  b.add(new THREE.ExtrudeGeometry(arch(3.7, 5.3), { depth: 0.45, bevelEnabled: false, curveSegments: 6 }), TRIM, 0, 0.4, F).add(new THREE.ExtrudeGeometry(arch(3, 4.8), { depth: 0.06, bevelEnabled: false, curveSegments: 6 }), WALL, 0, 0.4, F + 0.45);
+  b.add(arched(2.4, 4.3), 0x4a2f20, 0, 0.45, F + 0.53);
+  fine.box(0.05, 4.2, 0.04, 0x24180f, 0, 2.55, F + 0.55);
+  for (const s of [-1, 1]) { for (const v of [1.2, 3]) fine.box(0.95, 0.09, 0.03, 0x24282a, s * 0.68, v, F + 0.55); fine.box(0.07, 0.24, 0.08, 0xc9a24a, s * 0.2, 2, F + 0.58); }
+  b.add(new THREE.CircleGeometry(1.15, 16), TRIM, 0, 7.9, F + 0.02); glow.add(new THREE.CircleGeometry(0.85, 16), 0xffb85c, 0, 7.9, F + 0.05);
+  for (let i = 0; i < 4; i++) fine.box(0.06, 1.7, 0.04, 0x5a4a3a, 0, 7.9, F + 0.07, 0, 0, i * Math.PI / 4);
+  b.add(arched(2.1, 5), TRIM, 0, 11, F + 0.02); glow.add(arched(1.5, 4.4), 0xffa850, 0, 11.3, F + 0.05); fine.box(0.07, 4.3, 0.04, 0x5a4a3a, 0, 13.4, F + 0.07).box(1.5, 0.07, 0.04, 0x5a4a3a, 0, 13, F + 0.07);
+  for (const s of [-1, 1]) for (let i = 0; i < 13; i++) { const w = i % 2 ? 0.7 : 1.15; b.box(w, 0.85, w, i % 2 ? 0xc4b089 : TRIM, s * (4.56 - w / 2), 1.4 + i * 1.26, F + 0.06 - w / 2); }
+  for (const [cx, cz, ry] of [[0, 4.5, 0], [4.5, 0, Math.PI / 2], [-4.5, 0, -Math.PI / 2]]) {
+    const c = Math.cos(ry), s = Math.sin(ry), at = (u, v, w) => [cx + u * c + w * s, v, 5 + cz - u * s + w * c, 0, ry], hand = (w, h, a) => new THREE.BoxGeometry(w, h, 0.04).translate(0, h / 2 - 0.08, 0).rotateZ(a);
+    b.add(arched(2, 3.5), TRIM, ...at(0, 18.8, 0.02)); glow.add(arched(1.4, 3), 0xffc070, ...at(0, 19, 0.05));
+    b.add(new THREE.CircleGeometry(1.3, 20), 0x5a3d28, ...at(0, 24.05, 0.02)); glow.add(new THREE.CircleGeometry(1.13, 20), 0xd8cba6, ...at(0, 24.05, 0.05));
+    b.add(hand(0.13, 0.7, 1.15), 0x2a2420, ...at(0, 24.05, 0.09)).add(hand(0.09, 1.02, -0.5), 0x2a2420, ...at(0, 24.05, 0.1));
+    for (let i = 0; i < 12; i++) b.add(new THREE.PlaneGeometry(0.08, 0.18).translate(0, 0.96, 0).rotateZ(i * Math.PI / 6), 0x2a2420, ...at(0, 24.05, 0.07));
+  }
 }
 
 /** Zídka s průchodem, kříž a pár náhrobků. Strom je mezi lesními ve vegetation.js. */

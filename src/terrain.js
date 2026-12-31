@@ -57,6 +57,8 @@ export const CHURCHYARD = {
 };
 /** Kout u Rybniční: dlážděný plácek se sochou u zdi, lavičkou a stromem. */
 export const NOOK = { x: TOWN.x - 51.6, z: TOWN.z + 37.4, half: 3.7, statue: { x: TOWN.x - 50.7, z: TOWN.z + 34.6, rot: -0.96 }, tree: { x: TOWN.x - 50.1, z: TOWN.z + 40.2, s: 0.7, sy: 0.75 } };
+/** Pracovní kout mezi domy u Hradní: koryto s pumpou, vozík a bedny. */
+export const WORKYARD = { x: TOWN.x - 27, z: TOWN.z - 35.5, half: 4.6, pump: { x: TOWN.x - 28.5, z: TOWN.z - 38.5 } };
 /** Jak moc je tráva u stolu vyšlapaná (0–1), okraj je nepravidelný. */
 const worn = (x, z) => { const d = Math.hypot(x - COURT.table.x, z - COURT.table.z); return d > 8 ? 0 : smooth(5.4, 2.2, d + (noise(x / 2.4 + 5, z / 2.4 + 9) - 0.5) * 4); };
 const PADS = [...HOMES, CHAPEL];
@@ -305,9 +307,9 @@ for (const street of STREETS) for (const p of street.pts) {
   }
 }
 
-for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { // plácek se sochou
-  const ci = Math.round((NOOK.x + HALF) / CELL) + i, cj = Math.round((NOOK.z + HALF) / CELL) + j, o = cj * W + ci;
-  SD[o] = Math.min(SD[o], Math.hypot(ci * CELL - HALF - NOOK.x, cj * CELL - HALF - NOOK.z) - NOOK.half);
+for (const q of [NOOK, WORKYARD]) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { // dlážděné kouty
+  const ci = Math.round((q.x + HALF) / CELL) + i, cj = Math.round((q.z + HALF) / CELL) + j, o = cj * W + ci;
+  SD[o] = Math.min(SD[o], Math.hypot(ci * CELL - HALF - q.x, cj * CELL - HALF - q.z) - q.half);
 }
 
 /**
@@ -559,7 +561,7 @@ export function createTerrain(scene, hills = 150) {
       float gap = smoothstep(0.38,0.49,max(cf.x,cf.y))*fd;
       vec3 cob = mix(vec3(0.17,0.15,0.15), vec3(0.29,0.26,0.24), th(floor(cb)))*(1.0-0.6*gap);
       diffuseColor.rgb = mix(diffuseColor.rgb, cob, vMask.y);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.62, vMask.y);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.93, vMask.y);');
   };
   group.add(brookGround(col, mask, geo.attributes.normal.array, mat));
   // pod jemnou sítí potoka hrubá není
