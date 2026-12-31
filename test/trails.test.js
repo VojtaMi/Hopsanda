@@ -43,7 +43,8 @@ test('Rozcestníky znají cestu ke všem cílům', () => {
   for (const [x, z, names] of POSTS) {
     assert.ok(pathDist(x, z) > 1.5, `rozcestník (${x}, ${z}) stojí v cestě`);
     for (const name of names) {
-      const { length, dx, dz } = directions(x, z, name);
+      const { length, dx, dz, path } = directions(x, z, name);
+      assert.ok(TRAILS.some((t) => t.parts.includes(pathPoints[path])), `${name} z (${x}, ${z}) ukazuje na neznačenou cestu`);
       assert.ok(length > 20 && length < 3000 && Math.abs(Math.hypot(dx, dz) - 1) < 1e-6, `${name} z (${x}, ${z}): ${length}`);
     }
   }

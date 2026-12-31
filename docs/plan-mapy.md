@@ -36,9 +36,9 @@ Sever je nahoře. Pilovité úseky náčrtu jsou prudké svahy, ve hře mají b�
 | Zelená | start – jižní lesy a louky – hráz rybníka – jihozápadní pole – město | 1,7 km | pohodová |
 | Žlutá | rozhledna – horský les – zřícenina, za ní se napojí na zelenou | 1,1 km | lesní, skoro rovná, na rychlou jízdu |
 
-K tomu **mlýnská cesta** z města rovnou k mlýnu, 0,3 km. Je to polní cesta pro povozy: širší než pěšiny, s vyjetými kolejemi, bez barevné značky, ale s rozcestníkem u mlýna. Se zelenou trasou dá kratší okruh město – mlýn – pole – město.
+K tomu **mlýnská cesta** z města rovnou k mlýnu, 0,3 km. Je to polní cesta pro povozy: širší než pěšiny, s vyjetými kolejemi, bez barevné značky a rozcestníky na ni neukazují. Se zelenou trasou dá kratší okruh město – mlýn – pole – město.
 
-A **spojka pod viaduktem** mezi červenou a zelenou, 0,2 km, skoro rovná. Vede podél jižní části viaduktu, je široká jako značené trasy, bez barevné značky a s rozcestníkem na jižním konci. Jižní okruh rozdělí na dva kratší: východní přes start a západní přes město a rybník.
+A **spojka pod viaduktem** mezi červenou a zelenou, 0,2 km, skoro rovná. Vede podél jižní části viaduktu, je široká jako značené trasy, bez barevné značky a rozcestníky na ni neukazují. Jižní okruh rozdělí na dva kratší: východní přes start a západní přes město a rybník.
 
 Trasy tvoří dva velké okruhy, aby se hráč nevracel stejnou cestou.
 

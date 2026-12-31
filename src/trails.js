@@ -12,14 +12,14 @@ export const PLACES = {
   Městečko: [TOWN.x, TOWN.z], Náměstí: [TOWN.x, TOWN.z], Hrad: [-339, -58], Rozhledna: [215, -235], Zřícenina: [293, 291],
   Rybník: [-187, 329], Mlýn: [-274, 300], 'Větrný mlýn': [-145, 300], Statky: [-388, -284], Viadukt: [-30, 72], 'Pole a sady': [-392, 300],
 };
-/** Rozcestníky: x, z, cíle. Směr, vzdálenost i barva se dopočítají ze sítě cest. Za dvojtečkou je trasa, po které ukazují. */
+/** Rozcestníky: x, z, cíle. Směr, vzdálenost i barva se dopočítají ze sítě cest. Na neznačené cesty neukazují. Za dvojtečkou je trasa, po které ukazují. */
 export const POSTS = [
   [211, -229, ['Statky', 'Zřícenina:zluta']],
   [288, 44.5, ['Rybník:zelena', 'Zřícenina', 'Městečko']],
   [361.5, 29.5, ['Rozhledna:zluta', 'Zřícenina']],
   [229, 191, ['Zřícenina', 'Rybník']],
-  [-36, 239.5, ['Větrný mlýn', 'Viadukt']],
-  [-268.5, 346, ['Městečko', 'Pole a sady', 'Větrný mlýn']],
+  [-36, 239.5, ['Větrný mlýn']],
+  [-268.5, 346, ['Pole a sady', 'Větrný mlýn']],
   [179.3, -98.4, ['Statky']], // stojí vpravo, ať je od startu čitelný; k rozhledně vedou jen trojúhelníky
   [-225.5, -103.5, ['Statky', 'Hrad', 'Městečko']],
   // ve městečku a na jeho kraji stojí jen tenhle kamenný na náměstí, jinak vedou značky na nárožích a lampách
