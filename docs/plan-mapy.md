@@ -90,7 +90,7 @@ Cíl žluté trasy, aby měl horský les na východě svůj důvod.
 - Z přízemí výhled není, brání mu les. Podle výpočtu je hrad vidět z očí 8 m nad zemí a město z 11 m, při stromech vysokých 12 m a vykáceném okruhu 25 m. Plošina věže proto musí být aspoň 11 m vysoko. Ověřit ve hře.
 - Podoba: pobořená věž s plošinou, zbytky hradeb, prázdné okno mířící na hrad, břečťan, mech a spadlé kameny.
 - Nahoru se musí dostat obě postavy: Včela po schodech nebo rampě kolem věže, Kobylka i skoky po zdech.
-- Objevení zříceniny může být další úkol, podobně jako vyhlídka na Ještěd.
+- Objevení zříceniny může být další úkol, podobně jako vyhlídka na Hvozd.
 
 ## 4. Rybník s mlýnem
 

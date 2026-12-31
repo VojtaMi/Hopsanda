@@ -52,7 +52,7 @@ export class Missions {
   update(pl, dt) {
     this.time += dt;
     const p = pl.pos, dist = (q) => Math.hypot(q.x - p.x, q.z - p.z);
-    if (!this.done[0] && dist(this.view) < 3 && Math.abs(p.y - this.view.y) < 1.5) this.finish(0, 'Vyhlídka nalezena', 'Na severu je vidět Ještěd');
+    if (!this.done[0] && dist(this.view) < 3 && Math.abs(p.y - this.view.y) < 1.5) this.finish(0, 'Vyhlídka nalezena', 'Na severu je vidět Hvozd');
     for (const q of this.parts) {
       if (q.got) continue;
       q.m.rotation.y += dt * 1.8; q.m.position.y = q.y + Math.sin(this.time * 2 + q.x) * 0.15;
@@ -67,7 +67,7 @@ export class Missions {
     if (path) { sfx.pickup(); this.hud.drawFootpath(path); this.hud.toast('Pěšina objevena', 'Najdeš ji na mapě', 2.6); }
     if (!this.all && this.done.every(Boolean)) { this.all = true; setTimeout(() => this.hud.toast('Všechno hotovo!', 'Zkus to s jinou postavou', 6), 4800); }
     this.hud.missions([
-      { text: this.done[0] ? 'Vyhlídka nalezena' : 'Najdi vyhlídku na Ještěd', done: this.done[0], dist: dist(this.view) },
+      { text: this.done[0] ? 'Vyhlídka nalezena' : 'Najdi vyhlídku na Hvozd', done: this.done[0], dist: dist(this.view) },
       { text: `Nasbírej materiál (${this.count}/5)`, done: this.done[1] },
     ]);
   }
