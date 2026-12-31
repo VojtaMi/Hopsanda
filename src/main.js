@@ -175,10 +175,13 @@ const head = new THREE.Vector3(), soon = new THREE.Vector3();
 /** Pohled z očí postavy a zpět za záda. */
 function toggleEyes() { cam.eyes = !cam.eyes; eyes.id = null; cam.pitch = cam.eyes ? 0 : 0.14; boom.arm.v = 0.3; boom.arm.vel = 0; }
 function choose(id) { player.setCharacter(id); hud.character(id); }
+/** Výměna postavy přímo ve hře. */
+function swap(id) { if (id === player.id) return; choose(id); puff(player.pos, 20, 2.4); }
 function lock() { if (TOUCH) return; try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* bez zámku myši jde kamera ovládat tažením */ } }
-function play() { playing = true; paused = false; document.body.classList.add('playing'); $('#menu').hidden = true; startAudio(); lock(); if (TOUCH) fillScreen(); checkTurn(); }
+function play() { playing = true; paused = false; document.body.classList.add('playing'); $('#menu').hidden = true; startAudio(); lock(); checkTurn(); }
 /** Telefon: celá obrazovka na šířku. iPhone to neumí, tam hráče vyzve #turn. */
 async function fillScreen() {
+  if (document.fullscreenElement) return;
   try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* hra běží i v okně */ }
 }
 const upright = matchMedia('(orientation: portrait) and (max-width: 600px)');
@@ -200,7 +203,6 @@ function openMenu() {
   $('#bigmap').hidden = true; $('#menu').hidden = false; $('#play').textContent = 'Pokračovat';
   suspendAudio(true);
   if (document.pointerLockElement) document.exitPointerLock();
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   checkTurn(); showOptions();
 }
 /** Velká mapa uvolní myš, aby na ni šlo kliknout. Hra běží dál. */
@@ -240,7 +242,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.code === 'Space') player.setJump(true, e.timeStamp / 1000);
   const id = { Digit1: 'kobylka', Digit2: 'vcela' }[e.code];
-  if (id && id !== player.id) { choose(id); puff(player.pos, 20, 2.4); }
+  if (id) swap(id);
   if (e.code === 'KeyP') showStats(stats.hidden);
   if (e.code === 'KeyG') toggleGraphics();
   if (e.code === 'KeyH') $('#hints').classList.toggle('expanded');
@@ -281,10 +283,11 @@ function turnCamera(yaw, pitch) { cam.yaw -= yaw; cam.pitch = clamp(cam.pitch + 
 const touch = TOUCH ? new Touch($('#touch'), {
   look: (dx, dy) => turnCamera(dx * 0.0056, dy * 0.0042),
   jump: (held, time) => player.setJump(held, time),
-  press: (act) => ({ menu: openMenu, map: () => toggleMap(true), path: toPath, eyes: toggleEyes })[act](),
+  press: (act) => ({ menu: openMenu, map: () => toggleMap(true), swap: () => swap(player.id === 'vcela' ? 'kobylka' : 'vcela'), eyes: toggleEyes })[act](),
 }) : null;
 if (TOUCH) {
   $('#bigmap p').textContent = 'Ťukni na místo, kam se chceš přenést';
+  $('#menu').addEventListener('click', fillScreen); // celou obrazovku prohlížeč dovolí až po ťuknutí
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // Safari: přiblížení dvěma prsty
 }
 $('#closemap').addEventListener('click', () => toggleMap(false));
