@@ -20,11 +20,10 @@ function picket() {
   far.add(new THREE.PlaneGeometry(PANEL, 0.36), 0x876440, 0, 0.32, 0).add(new THREE.PlaneGeometry(PANEL, 0.34), 0x8f6b45, 0, 0.82, 0);
   return [near.geometry(), far.geometry()];
 }
-/** Díl živého plotu. */
+/** Díl zastřiženého živého plotu, zblízka i zdálky stejný. Přesahuje, ať jsou rohy plné. */
 function hedgerow() {
-  const near = new Builder(), far = new Builder().box(PANEL, 1.15, 0.6, 0x4d6f2d, 0, 0.5, 0);
-  for (let i = 0; i < 4; i++) near.add(new THREE.IcosahedronGeometry(0.5, 1).scale(0.85, 1.15 + (i % 2) * 0.12, 0.72), [0x4a6d2c, 0x587d34, 0x426227][i % 3], (i - 1.5) * 0.62, 0.5, (i % 2) * 0.08, i, i);
-  return [near.geometry(), far.geometry()];
+  const g = new Builder().box(PANEL + 0.5, 1.1, 0.6, 0x4d6f2d, 0, 0.45, 0).box(PANEL + 0.5, 0.06, 0.6, 0x5d8236, 0, 1.03, 0).geometry();
+  return [g, g];
 }
 
 /** b: velké tvary, fine: drobnosti viditelné jen zblízka, glow: světla. */
