@@ -291,12 +291,14 @@ if (TOUCH) {
   document.addEventListener('gesturestart', (e) => e.preventDefault()); // Safari: přiblížení dvěma prsty
 }
 $('#closemap').addEventListener('click', () => toggleMap(false));
-/** Volby v menu na telefonu, kde nejsou klávesy G, N a P. */
+/** Nastavení pod ozubeným kolem v menu na telefonu, kde nejsou klávesy G, N a P. */
 function showOptions() {
-  $('[data-option="graphics"]').textContent = normal ? 'Grafika: úsporná' : 'Grafika: plná';
-  $('[data-option="sound"]').textContent = isMuted() ? 'Zvuk: vypnutý' : 'Zvuk: zapnutý';
-  $('[data-option="fps"]').textContent = stats.hidden ? 'FPS: skryté' : 'FPS: zobrazené';
+  const on = { graphics: !!normal, sound: !isMuted(), fps: !stats.hidden };
+  for (const id in on) $(`[data-option="${id}"]`).setAttribute('aria-checked', on[id]);
 }
+function toggleOptions(open) { $('#options').hidden = !open; $('#gear').setAttribute('aria-expanded', open); }
+$('#gear').addEventListener('click', () => { showOptions(); toggleOptions($('#options').hidden); });
+$('#menu').addEventListener('click', (e) => { if (!e.target.closest('#gear, #options')) toggleOptions(false); });
 $('#options').addEventListener('click', (e) => {
   const option = e.target.dataset.option;
   if (option === 'graphics') { manualGraphics = true; setSaver(!normal); }

@@ -18,10 +18,11 @@
       <button data-char="vcela" style="--c:#ffc53d"><b>Včela</b><small>Jednokolka</small><span>Nejrychlejší, na cestě se dobíjí</span></button>
     </div>
     <button id="play">Vyrazit</button>
-    <div id="options">
-      <button data-option="graphics"></button>
-      <button data-option="sound"></button>
-      <button data-option="fps"></button>
+    <button id="gear" aria-label="Nastavení" aria-expanded="false" aria-controls="options"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.6"/><path d="M12 1.5V6M12 18v4.5M1.5 12H6M18 12h4.5M4.6 4.6l3.2 3.2M16.2 16.2l3.2 3.2M4.6 19.4l3.2-3.2M16.2 7.8l3.2-3.2"/></svg></button>
+    <div id="options" hidden>
+      <button role="switch" data-option="graphics">Úsporná grafika</button>
+      <button role="switch" data-option="sound">Zvuk</button>
+      <button role="switch" data-option="fps">Ukazovat FPS</button>
     </div>
   </main>
   <div id="hud">
