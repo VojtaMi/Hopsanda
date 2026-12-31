@@ -194,6 +194,11 @@ export function townPlan() {
 export const TOWN_PLAN = townPlan();
 /** Žebřík opřený o strom v severním sadu: top je výška, foot a lean vzdálenost paty a vršku od kmene. stand je příčka, na které stojí dítě, baskets jsou košíky ve směru žebříku. */
 export const LADDER = { tree: TOWN_PLAN.orchard[2], rot: 0.9, top: 2.3 * TOWN_PLAN.orchard[2].s, foot: 1.15, lean: 0.3, rungs: 8, stand: 2, baskets: [[0.95, 1.2], [-0.8, 1.45], [1.4, 0.75]] };
+/** Kulatý kamenný truhlík s květinami vedle domu u pumpy. */
+export const FLOWERPOT = (() => {
+  const far = (o) => Math.hypot(o.x - TOWN.x + 35.3, o.z - TOWN.z + 35.9), h = TOWN_PLAN.houses.reduce((q, o) => (far(o) < far(q) ? o : q));
+  return inside(h, h.hw + 1.75, 0.6);
+})();
 /** Kam se ve městě dají namalovat turistické značky: lampy a přední nároží domů. Nároží má normálu rot a stranu u. */
 export const MARK_SPOTS = [
   ...TOWN_PLAN.lamps.map((p) => ({ ...p, r: 0.1, lamp: true })),

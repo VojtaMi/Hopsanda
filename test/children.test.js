@@ -36,12 +36,12 @@ test('Pokaždé je to jiné, ale vždy je někde aspoň jedna dvojice', () => {
   const plans = new Set(), ladder = [0, 0], chase = [0, 0], minder = [0, 0], c = world(4), hide = away(), pl = near();
   for (let k = 0; k < 150; k++) {
     const kids = c.out.filter((p) => p.kid);
-    assert.ok(kids.length >= 2 && kids.length <= 5 && c.out.length <= 6);
+    assert.ok(kids.length >= 2 && kids.length <= 5 && c.out.length <= 9);
     plans.add(c.plan.join()); ladder[+kids.some((p) => p.spot?.kind === 'žebřík')]++; chase[+!!c.chase]++; minder[+c.out.includes(c.minder)]++;
     const before = c.plan; c.update(DT, pl, true); assert.equal(c.plan, before, 'přeskupily se před hráčem');
     c.update(DT, hide, true); assert.notEqual(c.plan, before, 'zůstaly stejně');
   }
-  assert.ok(plans.size > 6); for (const two of [ladder, chase, minder]) assert.ok(Math.min(...two) > 20, two.join());
+  assert.ok(plans.size > 8); for (const two of [ladder, chase, minder]) assert.ok(Math.min(...two) > 20, two.join());
 });
 
 test('Děti si hrají, jedí a střídají místa, neprojdou překážkou a neuváznou', () => {
@@ -81,4 +81,38 @@ test('Před hráčem děti uhnou i při honičce', () => {
   run(c, pl, 30, (t) => { for (const p of c.chase.kids) { if (t > 1) least = Math.min(least, Math.hypot(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z)); assert.ok(free(p)); } });
   assert.ok(least > 0.6, `prošly hráčem na ${least.toFixed(2)} m`);
   assert.ok(c.chase.catches > 0, 'honička se zasekla');
+});
+
+test('Zahrady: na každé straně města je kde být a obsazují se pokaždé jiné', () => {
+  const c = world(3), used = new Map(), roles = new Map(); let rings = 0;
+  for (const side of ['západ', 'jih', 'východ']) for (const kind of ['prádlo', 'záhon', 'hřiště']) assert.ok(c.gardens.some((z) => z.side === side && z.spots.some((s) => s.kind === kind)), `${side}: ${kind}`);
+  for (const z of [c.pump, ...c.gardens]) {
+    for (const s of z.spots) assert.ok(z.isFree(s.x, s.z, 0.27), `${s.kind} (${(s.x - TOWN.x).toFixed(1)}, ${(s.z - TOWN.z).toFixed(1)}) stojí v překážce`);
+    if (z.ring) rings++;
+  }
+  assert.ok(rings > 3, `okruhů ${rings}`);
+  for (let k = 0; k < 120; k++) {
+    c.shuffle(); const busy = new Set(c.out.map((p) => p.zone).filter((z) => c.gardens.includes(z)));
+    assert.equal(new Set([...busy].map((z) => z.side)).size, busy.size);
+    for (const z of busy) used.set(z, (used.get(z) ?? 0) + 1);
+    c.gardeners.forEach((p, i) => { if (c.out.includes(p)) roles.set(i + p.spot.kind, 1); });
+  }
+  assert.ok(used.size > 15, `jen ${used.size} zahrad`); assert.ok(Math.max(...used.values()) < 32); assert.ok(roles.size >= 9);
+});
+
+test('Lidé v zahradách pracují, zůstanou ve své zahradě a neprojdou překážkou', () => {
+  const kinds = new Set(); let romps = 0;
+  for (let seed = 20; seed < 30; seed++) {
+    const c = world(seed), pl = player(TOWN.x - 90, TOWN.z); if (c.romp) romps++;
+    run(c, pl, 80, () => {
+      for (const p of c.out) {
+        assert.ok(Number.isFinite(p.pos.x + p.pose.lean + p.pose.armR + p.lift));
+        if (!c.gardens.includes(p.zone) && p.zone !== c.pump) continue;
+        if (p.arrived) kinds.add(p.spot.kind);
+        if (!p.chair) assert.ok(free(p), `${p.spot?.kind} v překážce (${(p.pos.x - TOWN.x).toFixed(1)}, ${(p.pos.z - TOWN.z).toFixed(1)})`);
+        assert.ok(Math.hypot(p.pos.x - p.zone.entry.x, p.pos.z - p.zone.entry.z) < 9, 'odešel ze zahrady');
+      }
+    });
+  }
+  assert.deepEqual([...kinds].sort(), ['hřiště', 'květiny', 'prádlo', 'pumpa', 'záhon']); assert.ok(romps > 0);
 });

@@ -8,7 +8,7 @@ export const HIP = 0.9;
 export const KID = { head: 1.36, leg: 0.8, arm: 0.88, wide: 0.9 };
 const KNEE = 0.48, SHOULDER = 1.37, ELBOW = 1.1, NECK = 1.46;
 /** Doplňky, každý má v masce svůj bit. */
-export const GEAR = { sukne: 1, zastera: 2, klobouk: 4, satek: 8, batoh: 16, ksiltovka: 32, vlasy: 64, culik: 128, vousy: 256, jablko: 512, kratasy: 1024 };
+export const GEAR = { sukne: 1, zastera: 2, klobouk: 4, satek: 8, batoh: 16, ksiltovka: 32, vlasy: 64, culik: 128, vousy: 256, jablko: 512, kratasy: 1024, konev: 2048, kbelik: 4096 };
 // Barevné sloty: 0 pevná barva, 1 vršek, 2 spodek, 3 vlasy, 4 nohavice nebo punčochy, 5 kůže, 6 doplněk
 const FIXED = 0, TOP = 1, BOTTOM = 2, HAIR = 3, LEGS = 4, SKIN = 5, EXTRA = 6;
 // Části: 0 tělo, 1 hlava, 2 a 3 levé stehno a lýtko, 4 a 5 pravé, 6 a 7 levá paže a předloktí, 8 a 9 pravá, 10 sukně
@@ -71,6 +71,12 @@ function model() {
   add(0, EXTRA, 'batoh', new THREE.BoxGeometry(0.24, 0.18, 0.07), SH, 0, 1.1, -0.33);
   add(0, FIXED, 'batoh', tube(0.065, 0.065, 0.34, 9), 0x59644a, 0, 1.46, -0.22, 0, 0, Math.PI / 2);
   add(9, FIXED, 'jablko', ball(0.062, 1, 0.92, 1, 1), 0xc8301f, -0.222, 0.8, 0.035);
+  // konev je v ruce rovně, když je předloktí skoro vodorovně, a při nižší ruce se nakloní a lije
+  const can = (geo, y, z, rx = 0) => add(9, FIXED, 'konev', geo.rotateX(rx).translate(0, y, z).rotateX(1), 0x5f7f78, -0.222, 0.86, 0);
+  can(tube(0.1, 0.11, 0.2, 9), -0.16, 0.02); can(tube(0.018, 0.026, 0.3, 5), -0.1, 0.23, 0.9); can(new THREE.TorusGeometry(0.09, 0.012, 4, 8, Math.PI).rotateY(Math.PI / 2), -0.07, 0.02);
+  add(9, FIXED, 'kbelik', new THREE.CylinderGeometry(0.15, 0.115, 0.26, 10, 1), 0x8a6a48, -0.24, 0.58, 0);
+  add(9, FIXED, 'kbelik', tube(0.153, 0.15, 0.025, 10), 0x4a4a4c, -0.24, 0.69, 0);
+  add(9, FIXED, 'kbelik', new THREE.TorusGeometry(0.14, 0.009, 4, 8, Math.PI), 0x4a4a4c, -0.24, 0.7, 0);
   return mergeGeometries(parts);
 }
 

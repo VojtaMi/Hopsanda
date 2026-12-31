@@ -4,7 +4,7 @@ import { CASTLE, TOWN, evenly, heightAt } from './terrain.js';
 import { BENCHES, STALLS } from './landmarks.js';
 import { addSolid, collide, groundAt } from './solids.js';
 import { GEAR, HIP, KID, createFolk } from './folk.js';
-import { CHILDREN, Children, MINDER } from './children.js';
+import { CHILDREN, Children, GARDENERS, MINDER } from './children.js';
 import { Group, PARTIES } from './tourists.js';
 import { angleDiff, clamp, damp, lerp, rng, smooth } from './utils.js';
 
@@ -83,7 +83,8 @@ export function castleZone() {
 }
 
 const STAY = { pult: [9, 14], lavička: [40, 80], kašna: [8, 16], výhled: [12, 25],
-  košík: [10, 15], tráva: [35, 50], strom: [25, 40], stůl: [30, 45], zeď: [25, 40], žebřík: [1e9, 0], dohled: [1e9, 0] };
+  košík: [10, 15], tráva: [35, 50], strom: [25, 40], stůl: [30, 45], zeď: [25, 40], žebřík: [1e9, 0], dohled: [1e9, 0],
+  prádlo: [30, 30], záhon: [25, 30], hřiště: [40, 40], pumpa: [20, 12], květiny: [10, 10] };
 const REST = { thighL: 0, kneeL: 0.04, thighR: 0, kneeR: 0.04, armL: 0, elbowL: 0.18, armR: 0, elbowR: 0.18, turn: 0, nod: 0, lean: 0, side: 0.09 };
 
 /** Úhly stehna a kolena, aby chodidlo bylo o ahead před kyčlí a o down pod ní. leg je délka nohou proti dospělému. */
@@ -109,9 +110,9 @@ export class Person {
     this.take(spot); this.chair = null; this.way = []; this.arrived = true; this.wait *= this.rand(); this.put(spot.x, spot.z, spot.face);
     if (spot.seat) { this.chair = spot; this.seated = true; this.sit = 1; if (spot.solid) spot.solid.off = false; this.pos.x = spot.seat.x; this.pos.z = spot.seat.z; } else this.sit = 0;
   }
-  /** Volná zastávka, raději jiného druhu než ta poslední. Na místa far si nikdo nesedá před hráčem. */
+  /** Volná zastávka, raději jiného druhu než ta poslední. Na místa far si nikdo nesedá před hráčem, kids říká, jestli je místo jen pro děti, nebo jen pro dospělé. */
   choose() {
-    const open = this.zone.spots.filter((s) => !s.who && !s.far), fresh = open.filter((s) => s.kind !== this.last), list = fresh.length ? fresh : open;
+    const open = this.zone.spots.filter((s) => !s.who && !s.far && (s.kids ?? this.kid) === this.kid), fresh = open.filter((s) => s.kind !== this.last), list = fresh.length ? fresh : open;
     return list[Math.floor(this.rand() * list.length)];
   }
   /** Pobyt na náměstí nebo nádvoří: dojde na místo, chvíli tam je a jde jinam. */
@@ -283,8 +284,8 @@ export function createPeople(scene, { seed = Math.random() * 2 ** 32, barricades
   const groups = PARTIES.map((party) => new Group(party.map(([l, o]) => new Person(look(...l), rand, o)), zones, rand, barricades));
   const walkers = WALKERS.map(([l, o], k) => new Walker(l, rand, o, k));
   const kids = CHILDREN.map(([l, o]) => new Person(look(...l), rand, { ...o, kid: true })), minder = new Person(look(...MINDER[0]), rand, MINDER[1]);
-  const children = new Children(kids, minder, rand);
-  const everyone = [...town.sellers, ...town.people, ...walkers, ...groups.flatMap((g) => g.members), ...kids, minder];
+  const gardeners = GARDENERS.map(([l, o]) => new Person(look(...l), rand, o)), children = new Children(kids, minder, gardeners, rand);
+  const everyone = [...town.sellers, ...town.people, ...walkers, ...groups.flatMap((g) => g.members), ...kids, minder, ...gardeners];
   // kdo sedí vedle druhého nebo s ním stojí u pultu, dívá se na něj
   for (const p of everyone) p.mate ??= () => {
     if (p.stall != null) return town.zone.spots.find((s) => s.stall === p.stall && s.who?.arrived)?.who.pos;
