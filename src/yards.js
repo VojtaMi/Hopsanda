@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder } from './builder.js';
 import { createLod } from './lod.js';
 import { addSolid } from './solids.js';
-import { CHAPEL, PLAZA, heightAt } from './terrain.js';
+import { CHAPEL, COURT, PLAZA, heightAt } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { rng } from './utils.js';
 
@@ -163,6 +163,20 @@ export function createYards(scene, b, fine, glow) {
     b.at(t.x + 1.7, ty, t.z, Math.PI / 2).box(1.8, 0.08, 0.45, 0x8a6440, 0, 0.46, 0).box(1.8, 0.36, 0.06, 0x8a6440, 0, 0.8, -0.22);
     for (const s of [-0.7, 0.7]) b.box(0.1, 0.46, 0.42, 0x4a3a2c, s, 0.22, 0);
     addSolid({ x: t.x + 1.7, z: t.z, rot: Math.PI / 2, hw: 0.9, hd: 0.25, top: ty + 0.5 });
+  }
+
+  // --- společný dvorek na konci Hradní: dlouhý stůl s lavicemi a lavička u zdi ---
+  {
+    const y = put(COURT.table, b, fine), q = put(TOWN_PLAN.seat, b);
+    b.at(COURT.table.x, y, COURT.table.z, COURT.table.rot).box(3.2, 0.08, 0.85, 0x8a6a44, 0, 0.78, 0);
+    for (const u of [-1.2, 1.2]) b.box(0.1, 0.9, 0.7, DARK, u, 0.32, 0);
+    for (const s of [-1, 1]) { b.box(3, 0.07, 0.32, 0x7d5c3a, 0, 0.46, s * 0.82); for (const u of [-1.2, 1.2]) b.box(0.1, 0.6, 0.28, DARK, u, 0.15, s * 0.82); }
+    fine.add(cyl(0.11, 0.09, 0.26, 8), 0xb9c6cf, 0.3, 0.95, 0.05).add(cyl(0.19, 0.12, 0.1, 9), 0xd8c8a0, -0.4, 0.87, -0.1);
+    for (const [u, v] of [[-0.9, 0.25], [0.8, -0.24], [0.1, 0.28]]) fine.add(cyl(0.05, 0.05, 0.12, 7), 0xf0ead8, u, 0.88, v);
+    addSolid({ ...COURT.table, hw: 1.65, hd: 1, top: y + 0.8 });
+    b.at(TOWN_PLAN.seat.x, q, TOWN_PLAN.seat.z, TOWN_PLAN.seat.rot).box(1.9, 0.08, 0.42, 0x8a6440, 0, 0.46, 0);
+    for (const u of [-0.7, 0.7]) b.box(0.1, 0.6, 0.36, 0x4a3a2c, u, 0.15, 0);
+    addSolid({ ...TOWN_PLAN.seat, hw: 0.95, hd: 0.22, top: q + 0.5 });
   }
 
   // --- kaplička ---

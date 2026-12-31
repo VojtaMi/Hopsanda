@@ -46,6 +46,10 @@ export const HOMES = [
 ].map(([x, z, tx, tz, w, d]) => ({ x: TOWN.x + x, z: TOWN.z + z, rot: Math.atan2(tx - x, tz - z), w, d, hw: w / 2, hd: d / 2 }));
 /** Kaplička, kde se polní cesta z městečka napojí na zelenou. */
 export const CHAPEL = { x: TOWN.x - 101, z: TOWN.z + 61, rot: 1.4, hw: 1.9, hd: 2.3 };
+/** Společný dvorek za domy na konci Hradní ulice: stůl a velký strom. */
+export const COURT = { table: { x: TOWN.x - 38.2, z: TOWN.z - 59, rot: 1.66 }, tree: { x: TOWN.x - 41.8, z: TOWN.z - 55.6, s: 1.35, sy: 1.5 } };
+/** Jak moc je tráva u stolu vyšlapaná (0–1), okraj je nepravidelný. */
+const worn = (x, z) => { const d = Math.hypot(x - COURT.table.x, z - COURT.table.z); return d > 8 ? 0 : smooth(5.4, 2.2, d + (noise(x / 2.4 + 5, z / 2.4 + 9) - 0.5) * 4); };
 const PADS = [...HOMES, CHAPEL];
 /** Pole nebo sad hned za domkem. */
 const behind = (home, kind, hw, hd) => { const { x, z, rot } = HOMES[home], k = HOMES[home].hd + hd + 1.5; return { kind, home, x: x - Math.sin(rot) * k, z: z - Math.cos(rot) * k, hw, hd, rot }; };
@@ -387,7 +391,7 @@ const meadow = (x, z) => {
 };
 /** Výška trávy pro vykreslení, v lese a na pasece nižší. */
 function turf(x, z, pd, paved, forest, needles) {
-  const mown = lerp(0.35, 1, smooth(80, 98, townDist(x, z))); // mezi domy je posekáno
+  const mown = lerp(0.35, 1, smooth(80, 98, townDist(x, z))) * (1 - worn(x, z) * 0.9); // mezi domy je posekáno
   return mown * smooth(1.6, 3.6, pd) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * (1 - paved) * (1 - forest * 0.55 - needles * 0.35) * (1 - gladeAt(x, z) * 0.6 * noise(x / 4 + 7, z / 4)) * (1 - screeAt(x, z));
 }
 /** Totéž s břehem potoka, jen uvnitř jemné sítě. */
@@ -444,6 +448,7 @@ export function colorAt(x, z, h, out) {
   if (soil && inside > -1) out.lerp(shade.setRGB(...soil), smooth(-1, 1.5, inside) * 0.92);
   out.lerp(SHADES[1], smooth(17, 9, farmDist(x, z)) * 0.8); // udusaný dvůr
   out.lerp(SHADES[2], smooth(5, 2.5, Math.hypot(x - SHELTER.x, z - SHELTER.z)) * 0.8); // ušlapáno u altánku
+  out.lerp(SHADES[2], worn(x, z) * 0.75);
   out.lerp(SHADES[3], gladeAt(x, z) * 0.75); // na pasece mech
   out.lerp(SHADES[4], forestAt(x, z) * 0.8);
   out.lerp(SHADES[5], screeAt(x, z) * 0.95);

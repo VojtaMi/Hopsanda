@@ -1,6 +1,6 @@
 // Půdorys městečka: domy stojí v řadách podél ulic, průčelím k nim, zahrady mají vzadu.
 import { rng } from './utils.js';
-import { CHAPEL, FIELDS, HOMES, LANES, PLAZA, TOWN, heightAt, pathDist, pathPoints, pavedStreet, STREETS } from './terrain.js';
+import { CHAPEL, COURT, FIELDS, HOMES, LANES, PLAZA, TOWN, heightAt, pathDist, pathPoints, pavedStreet, STREETS } from './terrain.js';
 
 const CHURCH = { x: TOWN.x + 4, z: TOWN.z - 37, hw: 7, hd: 13, rot: 0 }, HALL = { x: TOWN.x + 2, z: TOWN.z + 33, hw: 9.5, hd: 6.5, rot: 0 };
 /** Kde na hranách náměstí stojí průčelí, měřeno od středu. */
@@ -68,7 +68,7 @@ const alongStreet = (a, b) => [1, 2, 3, 4, 5].filter((i) => {
  * Vybavení dvorků. Do ulice nekouká plot, ale nízké stavení (barns) nebo zeď s vraty (walls: { a, b, gate }).
  * Místa u { x, z, rot } jsou už ve světě.
  */
-function furnish(yards) {
+function furnish(yards, court) {
   const rand = rng(61), fences = [], walls = [], barns = [], sheds = [], beds = [], trees = [], piles = [], lines = [];
   const fence = (pts, hedge) => pts.slice(1).forEach((b, i) => {
     const a = pts[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 2.4)), on = (k) => ({ x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n });
@@ -105,7 +105,13 @@ function furnish(yards) {
     if (rand() < 0.4) piles.push(at(side * (hw - 1.4), front - 0.5));
     if (d > 7 && rand() < 0.4) lines.push(at(side * (hw - 2.3), front - 3.4));
   });
-  return { fences, walls, barns, sheds, beds, trees, piles, lines };
+  // společný dvorek: záhony, dřevo a prádlo u zdí okolních domů, uprostřed zůstane místo
+  const [end, next, mid, east, north] = court, wall = (h, u, v) => inside(h, u, -h.hd - v);
+  beds.push({ ...wall(next, 0.8, 0.8), w: 2.6, d: 0.85, green: true }, { ...wall(mid, -1.2, 0.8), w: 2.6, d: 0.85, green: false }, { ...wall(north, 1.6, 0.8), w: 2.6, d: 0.85, green: false });
+  piles.push(wall(end, 0.6, 0.5), wall(north, -1.6, 0.5));
+  lines.push(wall(mid, 1.8, 3.2));
+  const seat = { ...wall(east, 0, 0.45), rot: east.rot + Math.PI };
+  return { fences, walls, barns, sheds, beds, trees, piles, lines, seat };
 }
 
 /** Domy { x, z, rot, w, d, h } a lampy podél ulic. */
@@ -155,11 +161,17 @@ export function townPlan() {
     }
   }
   for (const h of HOMES) houses.push({ ...h, h: 3.4 + (h.w > 8 ? 2.4 : 0) });
+  // konec Hradní ulice: k poslednímu domu je přilepený nízký domek, za nimi mají sousedé společný dvorek
+  const by = (x, z) => houses.reduce((b, h) => (Math.hypot(h.x - TOWN.x - x, h.z - TOWN.z - z) < Math.hypot(b.x - TOWN.x - x, b.z - TOWN.z - z) ? h : b));
+  const last = by(-55, -52), low = { ...inside(last, -last.hw - 2.85, 0), hw: 2.6, hd: 3.6, w: 5.2, d: 7.2, h: 2.9 };
+  for (let v = 1.3; v > -2; v -= 0.1) { Object.assign(low, inside(last, -last.hw - 2.85, v)); if (offRoad(low, 1.2)) break; }
+  houses.push(low); taken.push(low);
+  const court = [low, last, by(-49, -46), by(-28, -57), by(-29, -64)];
   // hospoda kouká na východní stranu náměstí
   houses.filter((h) => Math.abs(h.rot + Math.PI / 2) < 0.1 && h.x - TOWN.x < 44).reduce((b, h) => (Math.abs(h.z - TOWN.z - 14) < Math.abs(b.z - TOWN.z - 14) ? h : b)).kind = 'hospoda';
-  const yards = yardsBehind(houses, [...taken, ...HOMES, CHAPEL, ...FIELDS]);
+  const yards = yardsBehind(houses, [...taken, ...HOMES, CHAPEL, ...FIELDS, { x: TOWN.x - 42, z: TOWN.z - 57, rot: 0, hw: 11, hd: 9.5 }]); // společný dvorek se nedělí na zahrady
   lamps.unshift(...SQUARE_LAMPS.map(([x, z]) => ({ x: TOWN.x + x, z: TOWN.z + z })), { x: PLAZA.x + 6.2, z: PLAZA.z + 2.6 });
-  return { houses, lamps, yards, ...furnish(yards) };
+  return { houses, lamps, yards, ...furnish(yards, court) };
 }
 export const TOWN_PLAN = townPlan();
 /** Kam se ve městě dají namalovat turistické značky: lampy a přední nároží domů. Nároží má normálu rot a stranu u. */

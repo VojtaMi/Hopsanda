@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { HOMES, PLAZA, LANES, STREETS, TOWN, heightAt, pathDist, pathPoints } from '../src/terrain.js';
+import { COURT, HOMES, PLAZA, LANES, STREETS, TOWN, heightAt, pathDist, pathPoints } from '../src/terrain.js';
 import { TOWN_PLAN, apart } from '../src/town.js';
 import { createYards } from '../src/yards.js';
 import { Builder } from '../src/builder.js';
@@ -55,6 +55,12 @@ test('Hospoda kouká na náměstí a kovárna na náměstíčko', () => {
   const by = (kind) => houses.filter((h) => h.kind === kind);
   assert.equal(by('hospoda').length, 1); assert.equal(by('kovarna').length, 1);
   const [s] = by('kovarna'); assert.ok(near(s, [PLAZA]) < PLAZA.half + 8);
+});
+test('Společný dvorek je volný, koruna stromu neleze do domů a stůl je stranou od cesty', () => {
+  const { tree, table } = COURT;
+  for (const h of houses) { assert.ok(apart({ ...tree, rot: 0, hw: 3.2, hd: 3.2 }, h, 0)); assert.ok(apart({ ...table, hw: 1.65, hd: 1 }, h, 0.5)); }
+  for (const y of TOWN_PLAN.yards) assert.ok(apart({ ...table, hw: 3, hd: 3 }, y, 0));
+  assert.ok(Math.hypot(tree.x - table.x, tree.z - table.z) > 3 && near(table, pathPoints.flat()) > 20);
 });
 test('Červená i zelená jsou ve městě vyznačené', () => {
   const marks = blazes([]).filter((m) => m.lamp || m.wall);
