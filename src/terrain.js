@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 import { BEZDEZ, lowerDist } from './bezdez.js';
-import { createHvozd, hvozdRise } from './hvozd.js';
+import { createHvozd, hvozdRise, onHvozd } from './hvozd.js';
+import { createFarWoods, paintWoods, woodland } from './farwoods.js';
 import { BED, bankDist, bankGrass, bedHeight, bedSize, brookDist, digBrook, inBed, waterwayDist } from './brookbed.js';
 export { BROOK, FLUME, waterwayDist } from './brookbed.js';
 
@@ -610,8 +611,7 @@ export function createTerrain(scene, hills = 150) {
   };
 
   // vzdálené kopce: hrubá síť, pod hratelnou plochou zapuštěná
-  const grove = new THREE.Color(0.03, 0.06, 0.035);
-  const paint = (x, z, h, out) => { colorAt(x, z, h, out); if (fbm(x / 260, z / 260, 3) > 0.48) out.lerp(grove, 0.75); };
+  const paint = (x, z, h, out) => paintWoods(x, z, woodland(x, z), 0.8, colorAt(x, z, h, out));
   const far = new THREE.PlaneGeometry(6000, 6000, hills, hills).rotateX(-Math.PI / 2);
   const fp = far.attributes.position, fc = new Float32Array(fp.count * 3);
   for (let k = 0; k < fp.count; k++) {
@@ -622,6 +622,7 @@ export function createTerrain(scene, hills = 150) {
   }
   far.setAttribute('color', new THREE.BufferAttribute(fc, 3));
   far.computeVertexNormals();
+  group.add(createFarWoods(far, 6000, hills, onHvozd));
   group.add(createHvozd(far, 6000, hills, rawHeight, paint));
   group.add(new THREE.Mesh(far, new THREE.MeshLambertMaterial({ vertexColors: true })));
   scene.add(group);

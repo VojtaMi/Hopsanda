@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PlaneGeometry, Vector3 } from 'three';
-import { HVOZD, LODGE, TOWER, createHvozd, hvozdHeight } from '../src/hvozd.js';
-import { rawHeight } from '../src/terrain.js';
+import { Matrix4, PlaneGeometry, Vector3 } from 'three';
+import { HVOZD, LODGE, TOWER, createHvozd, hvozdHeight, onHvozd } from '../src/hvozd.js';
+import { createFarWoods } from '../src/farwoods.js';
+import { HALF, rawHeight } from '../src/terrain.js';
 
 /** Hrubé kopce jako ve hře. */
 function hills(cells) {
@@ -33,4 +34,13 @@ test('Hvozd na okraji navazuje na okolní kopce', () => {
     const x = HVOZD.x + Math.cos(a) * 461, z = HVOZD.z + Math.sin(a) * 386;
     assert.equal(hvozdHeight(x, z, rawHeight), rawHeight(x, z));
   }
+});
+test('Vzdálené stromky nerostou v hratelné krajině ani na Hvozdu', () => {
+  const m = new Matrix4(), v = new Vector3();
+  let count = 0;
+  for (const mesh of createFarWoods(hills(150), 6000, 150, onHvozd).children) for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, m); v.setFromMatrixPosition(m); count++;
+    assert.ok(Number.isFinite(v.y) && Math.max(Math.abs(v.x), Math.abs(v.z)) > HALF && !onHvozd(v.x, v.z));
+  }
+  assert.ok(count > 1000 && count < 6000, `${count} stromků`);
 });

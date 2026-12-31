@@ -1,6 +1,7 @@
 // Hvozd na obzoru: široký zalesněný kopec se dvěma vrcholy, na západním stojí kamenná rozhledna s chatou, na východním horská bouda.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
+import { paintWoods, plant, sapling, woodland } from './farwoods.js';
 import { lerp, smooth, fbm, noise, rng } from './utils.js';
 
 export const HVOZD = { x: 90, z: -1350 };
@@ -35,20 +36,18 @@ export function hvozdHeight(x, z, raw) {
   return h;
 }
 
-/** Kolik lesa roste na svahu, 0–1. Před stavbami je vykácený výhled. */
-function woods(dx, dz) {
+/** Kus krajiny s vlastní sítí a lesem. */
+export const onHvozd = (x, z) => Math.abs(x - HVOZD.x) < REACH.side && z - HVOZD.z > -REACH.north && z - HVOZD.z < REACH.south;
+/** Kolik lesa roste na svahu, 0–1. Před stavbami je vykácený výhled, k okraji les přechází do řídkého lesa okolních kopců. */
+function woods(dx, dz, sparse) {
   let open = 0;
   for (const p of [TOWER, LODGE]) open = Math.max(open, smooth(44, 32, Math.hypot(dx - p.x - p.yard, (dz - p.z) * (dz > p.z ? 0.6 : 1))));
-  return (1 - open) * smooth(0.2, 0.27, fbm(dx / 60 + 80, dz / 60 + 12, 3)) * smooth(1, 0.82, Math.hypot(dx / REACH.side, dz / REACH.south));
+  const own = smooth(0.2, 0.27, fbm(dx / 60 + 80, dz / 60 + 12, 3));
+  return (1 - open) * lerp(woodland(dx + HVOZD.x, dz + HVOZD.z) * sparse, own, smooth(0.95, 0.42, Math.hypot(dx / REACH.side, dz / REACH.south)));
 }
-/** Podíl listnáčů: hlavně na hřebeni a v pruzích na svahu. */
-const leafy = (dx, dz) => smooth(0.5, 0.64, fbm(dx / 75 + 15, dz / 45 + 33, 3) + 0.16 * smooth(90, 20, dz));
-
-const GRASS = new THREE.Color(0.14, 0.17, 0.05), WOOD = new THREE.Color(0.03, 0.055, 0.028), LEAF = new THREE.Color(0.075, 0.08, 0.028);
 function tint(x, z, base, out) {
   const dx = x - HVOZD.x, dz = z - HVOZD.z;
-  const own = GRASS.clone().lerp(WOOD.clone().lerp(LEAF, leafy(dx, dz)), woods(dx, dz) * 0.92);
-  return out.copy(base).lerp(own, inside(dx, dz));
+  return paintWoods(x, z, woods(dx, dz, 1), inside(dx, dz), out.copy(base));
 }
 
 /** Sedlová střecha: hřeben vede podél x. */
@@ -84,25 +83,14 @@ function buildings(height) {
   return b.geometry();
 }
 
-/** Les z jehličnanů a listnáčů. Kopec je vždy daleko, stačí nejjednodušší tvary. */
+/** Les je na hřebeni hustý a dolů řídne. */
 function forest(height) {
-  const random = rng(749), step = 10.5, kinds = [[], []];
+  const random = rng(749), step = 10.5, spots = [];
   for (let dz = -45; dz < REACH.south; dz += step) for (let dx = -REACH.side; dx < REACH.side; dx += step) {
-    const x = dx + (random() - 0.5) * step, z = dz + (random() - 0.5) * step, s = 0.75 + random() * 0.55, turn = random() * 6, shade = 0.7 + random() * 0.7;
-    if (random() > woods(x, z)) continue;
-    kinds[random() < leafy(x, z) ? 1 : 0].push({ x: x + HVOZD.x, z: z + HVOZD.z, s, turn, shade });
+    const x = dx + (random() - 0.5) * step, z = dz + (random() - 0.5) * step;
+    if (random() < woods(x, z, 0.12)) spots.push(sapling(random, x + HVOZD.x, height(x + HVOZD.x, z + HVOZD.z), z + HVOZD.z));
   }
-  const shapes = [new THREE.ConeGeometry(4.3, 15, 5, 1, true).translate(0, 6, 0), new THREE.SphereGeometry(5.4, 5, 2, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(1, 1.15, 1).translate(0, 4.5, 0)];
-  const colors = [[0.045, 0.085, 0.04], [0.1, 0.125, 0.035]], m = new THREE.Matrix4(), c = new THREE.Color(), size = new THREE.Vector3();
-  return kinds.map((spots, k) => {
-    const mesh = new THREE.InstancedMesh(shapes[k], new THREE.MeshLambertMaterial(), spots.length);
-    spots.forEach((p, i) => {
-      mesh.setMatrixAt(i, m.makeRotationY(p.turn).scale(size.setScalar(p.s)).setPosition(p.x, height(p.x, p.z), p.z));
-      mesh.setColorAt(i, c.setRGB(...colors[k]).multiplyScalar(p.shade));
-    });
-    mesh.computeBoundingSphere();
-    return mesh;
-  });
+  return plant(spots);
 }
 
 /**
