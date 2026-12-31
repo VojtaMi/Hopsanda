@@ -12,6 +12,14 @@ float thicken(float d, float r) { return clamp(0.5*uPixel*d - r, 0.0, 0.1); }
 float calm(float d) { return 1.0 - smoothstep(40.0, 80.0, d); }
 `;
 
+/** Drobnosti, které stačí kreslit zblízka: malé dílce, dál než reach metrů zmizí. Stín nevrhají. */
+export function createNearby(scene, builder, mat, reach, size = 45) {
+  const group = builder.tiles(mat, size);
+  for (const m of group.children) { m.castShadow = false; m.geometry.computeBoundingSphere(); }
+  scene.add(group);
+  return { group, update({ position: p }) { for (const m of group.children) { const { center: c, radius } = m.geometry.boundingSphere; m.visible = Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) - radius < reach; } } };
+}
+
 /** detail, distant: geometrie, matrices: místa, swap: vzdálenost výměny. */
 export function createLod(scene, detail, distant, mat, matrices, swap, shadow = true) {
   const [near, far] = [detail, distant].map((geo) => {

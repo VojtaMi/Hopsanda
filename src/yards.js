@@ -1,0 +1,138 @@
+// Život kolem domů v městečku: dvorky s ploty, zahrádky, hospoda, kovárna a kaplička.
+import * as THREE from 'three';
+import { Builder } from './builder.js';
+import { createLod } from './lod.js';
+import { addSolid } from './solids.js';
+import { CHAPEL, heightAt } from './terrain.js';
+import { TOWN_PLAN } from './town.js';
+import { rng } from './utils.js';
+
+const PANEL = 2.4, WOOD = 0x7a5838, DARK = 0x5a3d28;
+const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
+const BLOOMS = [0xd8433a, 0xe8b23a, 0xd76aa0, 0xf0ead8];
+
+/** Díl laťkového plotu dlouhý PANEL metrů, latě jsou jen plochy. Do dálky zbudou dva pruhy. */
+function picket() {
+  const near = new Builder(), far = new Builder(), lath = new THREE.ShapeGeometry(new THREE.Shape([[-0.055, 0.1], [0.055, 0.1], [0.055, 0.98], [0, 1.08], [-0.055, 0.98]].map((p) => new THREE.Vector2(...p))));
+  near.box(0.12, 1.3, 0.12, DARK, -PANEL / 2, 0.45, 0);
+  for (const y of [0.32, 0.8]) near.add(new THREE.PlaneGeometry(PANEL, 0.09), WOOD, 0, y, 0.03);
+  for (let i = 0; i < 9; i++) near.add(lath, i % 3 ? 0x957048 : 0x8a6641, -PANEL / 2 + 0.2 + i * 0.255, 0, 0.05);
+  far.add(new THREE.PlaneGeometry(PANEL, 0.36), 0x876440, 0, 0.32, 0).add(new THREE.PlaneGeometry(PANEL, 0.34), 0x8f6b45, 0, 0.82, 0);
+  return [near.geometry(), far.geometry()];
+}
+/** Díl živého plotu. */
+function hedgerow() {
+  const near = new Builder(), far = new Builder().box(PANEL, 1.15, 0.6, 0x4d6f2d, 0, 0.5, 0);
+  for (let i = 0; i < 4; i++) near.add(new THREE.IcosahedronGeometry(0.5, 1).scale(0.85, 1.15 + (i % 2) * 0.12, 0.72), [0x4a6d2c, 0x587d34, 0x426227][i % 3], (i - 1.5) * 0.62, 0.5, (i % 2) * 0.08, i, i);
+  return [near.geometry(), far.geometry()];
+}
+
+/** b: velké tvary, fine: drobnosti viditelné jen zblízka, glow: světla. */
+export function createYards(scene, b, fine, glow) {
+  const rand = rng(388), put = (p, ...more) => { const y = heightAt(p.x, p.z); for (const q of more) q.at(p.x, y, p.z, p.rot ?? 0); return y; };
+
+  // --- ploty ---
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.5, side: THREE.DoubleSide });
+  const fences = [picket(), hedgerow()].map(([near, far], k) => {
+    const places = TOWN_PLAN.fences.filter((f) => f.hedge === (k === 1)).map(({ a, b: e }) => {
+      const ha = heightAt(a.x, a.z), hb = heightAt(e.x, e.z), dx = e.x - a.x, dz = e.z - a.z, l = Math.hypot(dx, dz);
+      addSolid({ x: (a.x + e.x) / 2, z: (a.z + e.z) / 2, rot: Math.atan2(-dz, dx), hw: l / 2, hd: k ? 0.24 : 0.1, top: Math.max(ha, hb) + 1.05, noStand: true });
+      // zkosí se podle svahu, latě zůstanou svisle
+      return new THREE.Matrix4().makeBasis(new THREE.Vector3(dx / PANEL, (hb - ha) / PANEL, dz / PANEL), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dz / l, 0, dx / l)).setPosition((a.x + e.x) / 2, (ha + hb) / 2, (a.z + e.z) / 2);
+    });
+    return createLod(scene, near, far, mat, places, k ? 24 : 30, false);
+  });
+
+  // --- co stojí na dvorku ---
+  for (const s of TOWN_PLAN.sheds) {
+    const y = put(s, b, fine), c = [0x7a5434, 0x6d5138, 0x84603c][Math.floor(rand() * 3)];
+    b.box(s.w, 2.3, s.d, c, 0, 0.85, 0).box(s.w + 0.5, 0.12, s.d + 0.6, 0x6b4a38, 0, 2.1, 0, 0.2);
+    fine.box(0.85, 1.7, 0.06, DARK, 0, 0.88, s.d / 2 + 0.02).box(0.06, 0.16, 0.06, 0x2c2a28, 0.3, 0.9, s.d / 2 + 0.06);
+    addSolid({ ...s, hw: s.w / 2, hd: s.d / 2, top: y + 2.2 });
+  }
+  for (const p of TOWN_PLAN.beds) {
+    put(p, fine); fine.box(p.w, 0.3, p.d, 0x4a3220, 0, 0.02, 0);
+    if (p.green) for (let i = 0; i < 5; i++) fine.add(new THREE.IcosahedronGeometry(0.24, 0).scale(1, 0.75, 1), i % 2 ? 0x6d9a4e : 0x7fa655, -1.02 + i * 0.51, 0.27, (rand() - 0.5) * 0.12, 0, i);
+    else for (let i = 0; i < 6; i++) fine.add(new THREE.IcosahedronGeometry(0.17, 0), i % 2 ? 0x5d7f35 : BLOOMS[Math.floor(rand() * 4)], -1.05 + i * 0.42, 0.28, (rand() - 0.5) * 0.4, i, i);
+  }
+  for (const p of TOWN_PLAN.piles) {
+    const y = put(p, fine);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 6 - r; i++) fine.add(cyl(0.13, 0.13, 0.7, 5), (r + i) % 2 ? 0x9a734a : 0x84603c, (i - (5 - r) / 2) * 0.27, 0.13 + r * 0.23, 0, Math.PI / 2);
+    addSolid({ ...p, hw: 0.8, hd: 0.35, top: y + 0.7 });
+  }
+  for (const p of TOWN_PLAN.lines) {
+    put(p, fine);
+    for (const v of [-1.7, 1.7]) fine.box(0.09, 2, 0.09, DARK, 0, 0.95, v);
+    fine.box(0.02, 0.02, 3.4, 0xd8d0c0, 0, 1.85, 0);
+    for (let i = 0; i < 4; i++) fine.add(new THREE.PlaneGeometry(0.62, 0.6 + (i % 2) * 0.3), [0xf0ead8, 0x7f9cb8, 0xf0ead8, 0xc8685a][i], 0, 1.52 - (i % 2) * 0.15, -1.15 + i * 0.76, 0, Math.PI / 2);
+  }
+
+  // --- před průčelím je jen metr: záhonek, lavička nebo sud ---
+  for (const h of TOWN_PLAN.houses) {
+    const u = h.w * 0.2, v = h.hd + 0.42, at = (a, c) => ({ x: h.x + a * Math.cos(h.rot) + c * Math.sin(h.rot), z: h.z - a * Math.sin(h.rot) + c * Math.cos(h.rot), rot: h.rot }), roll = rand(), y = heightAt(h.x, h.z);
+    const foot = at(u, v), low = heightAt(foot.x, foot.z), kind = h.kind || Math.abs(low - y) > 0.5 ? 1 : roll;
+    fine.at(h.x, low, h.z, h.rot);
+    if (kind < 0.4) {
+      fine.box(2.8, 0.34, 0.6, 0x8f8576, u, 0.1, v).box(2.6, 0.06, 0.44, 0x4a3220, u, 0.28, v);
+      const bloom = BLOOMS[Math.floor(rand() * 4)];
+      for (let i = 0; i < 9; i++) fine.add(new THREE.IcosahedronGeometry(0.13 + rand() * 0.05, 0), i % 3 ? bloom : 0x55722f, u - 1.15 + i * 0.29, 0.42 + rand() * 0.1, v + (rand() - 0.5) * 0.24, i, i);
+    } else if (kind < 0.62) {
+      fine.box(1.7, 0.08, 0.42, 0x8a6440, u, 0.46, v).box(1.7, 0.34, 0.06, 0x8a6440, u, 0.78, v - 0.2);
+      for (const s of [-0.65, 0.65]) fine.box(0.09, 0.46, 0.4, 0x4a3a2c, u + s, 0.22, v);
+      addSolid({ ...at(u, v), hw: 0.85, hd: 0.22, top: low + 0.5 });
+    } else if (kind < 0.76) {
+      fine.add(cyl(0.3, 0.27, 0.85, 9), 0x7a5536, h.w / 2 - 0.5, 0.42, v).add(cyl(0.31, 0.31, 0.05, 9), 0x4a4644, h.w / 2 - 0.5, 0.62, v);
+      addSolid({ ...at(h.w / 2 - 0.5, v), r: 0.32, top: low + 0.85 });
+    }
+    if (h.kind === 'hospoda') pub(h, y, at);
+    if (h.kind === 'kovarna') smithy(h, y, at);
+  }
+
+  /** Vývěsní štít s korbelem, stoly a sudy na náměstí. */
+  function pub(h, y, at) {
+    for (const q of [b, glow, fine]) q.at(h.x, y, h.z, h.rot);
+    const f = h.hd, u = -h.w / 2 + 2.6;
+    b.box(0.09, 0.09, 1.7, 0x24282a, u, 3.55, f + 0.85).box(0.07, 0.07, 1.1, 0x24282a, u, 3.2, f + 0.45, -0.75).box(0.12, 1.15, 1.15, 0x4b2f1e, u, 2.85, f + 1.05).box(0.16, 0.95, 0.95, 0xe9d29a, u, 2.85, f + 1.05);
+    for (const s of [-1, 1]) b.box(0.05, 0.5, 0.36, 0xc98a2c, u + s * 0.1, 2.76, f + 1.05).box(0.06, 0.16, 0.42, 0xfffaf0, u + s * 0.1, 3.06, f + 1.05).box(0.05, 0.3, 0.07, 0x8a5a2c, u + s * 0.1, 2.76, f + 1.32);
+    glow.add(new THREE.SphereGeometry(0.16, 8, 6), 0xffc878, u + 1.1, 2.75, f + 0.3);
+    for (const [a, c] of [[-1.4, 2.4], [2, 2.6]]) {
+      b.box(1.9, 0.08, 0.8, 0x94703f, a, 0.78, f + c).box(0.12, 0.76, 0.6, DARK, a - 0.7, 0.38, f + c).box(0.12, 0.76, 0.6, DARK, a + 0.7, 0.38, f + c);
+      for (const s of [-1, 1]) b.box(1.9, 0.07, 0.3, 0x8a6440, a, 0.45, f + c + s * 0.75).box(0.1, 0.44, 0.26, DARK, a - 0.75, 0.22, f + c + s * 0.75).box(0.1, 0.44, 0.26, DARK, a + 0.75, 0.22, f + c + s * 0.75);
+      for (const s of [-0.5, 0.35]) fine.add(cyl(0.07, 0.08, 0.2, 7), 0xd9a040, a + s, 0.92, f + c + s * 0.3).add(cyl(0.075, 0.075, 0.05, 7), 0xfffaf0, a + s, 1.03, f + c + s * 0.3);
+      addSolid({ ...at(a, f + c), hw: 1, hd: 0.95, top: y + 0.8 });
+    }
+    for (const [a, r] of [[h.w / 2 - 0.4, 0.42], [h.w / 2 - 1.25, 0.36]]) {
+      b.add(cyl(r, r * 0.9, r * 2.3, 10), 0x7a5536, a, r * 1.15, f + 0.55).add(cyl(r * 1.04, r * 1.04, 0.06, 10), 0x4a4644, a, r * 1.7, f + 0.55);
+      addSolid({ ...at(a, f + 0.55), r, top: y + r * 2.3 });
+    }
+  }
+
+  /** Přístřešek s výhní a kovadlinou vedle domu, nad dveřmi podkova. */
+  function smithy(h, y, at) {
+    b.at(h.x, y, h.z, h.rot); glow.at(h.x, y, h.z, h.rot);
+    const u = h.hw + 2, R = 0x5a4038;
+    for (const v of [-2.4, 2.4]) b.box(0.2, 2.7, 0.2, DARK, u + 1.7, 1.25, v);
+    b.box(4.4, 0.16, 5.8, R, u, 2.95, 0, 0, 0, -0.17).box(0.16, 0.2, 5.2, DARK, u + 1.7, 2.6, 0);
+    b.box(1.5, 1, 1.5, 0x7d746a, h.hw + 0.8, 0.45, -1.7).box(0.8, 2.6, 0.8, 0x7d746a, h.hw + 0.5, 2.1, -1.9); glow.box(0.95, 0.1, 0.95, 0xff7a2c, h.hw + 0.95, 0.96, -1.6);
+    b.add(cyl(0.3, 0.36, 0.55, 8), 0x6b4a2f, u + 0.5, 0.27, 0.2).box(0.62, 0.22, 0.28, 0x33363a, u + 0.5, 0.68, 0.2).add(new THREE.ConeGeometry(0.12, 0.4, 6), 0x33363a, u + 0.98, 0.72, 0.2, 0, 0, -Math.PI / 2);
+    b.add(new THREE.TorusGeometry(0.62, 0.07, 5, 14), WOOD, h.hw + 0.22, 0.66, 1.6, 0, Math.PI / 2 + 0.2);
+    for (let i = 0; i < 4; i++) b.box(0.07, 1.2, 0.07, WOOD, h.hw + 0.22, 0.66, 1.6, i * Math.PI / 4, 0.2);
+    b.add(new THREE.TorusGeometry(0.42, 0.1, 5, 12, 4.3).rotateZ(-0.58 - Math.PI / 2 + Math.PI), 0x3a3d42, -h.w / 2 + 1.7, 3.1, h.hd + 0.14);
+    addSolid({ ...at(h.hw + 0.8, -1.7), hw: 0.75, hd: 0.75, top: y + 1 }); addSolid({ ...at(u + 0.6, 0.2), r: 0.4, top: y + 0.8 });
+    for (const v of [-2.4, 2.4]) addSolid({ ...at(u + 1.7, v), r: 0.14, top: y + 2.6, noStand: true });
+    addSolid({ ...at(u, 0), hw: 2.2, hd: 2.9, top: (lx) => y + 3 - lx * 0.17, bottom: y + 2.4 });
+  }
+
+  // --- kaplička ---
+  {
+    const c = CHAPEL, y = put(c, b, glow, fine), P = 0xf0e4cc, w = c.hw, d = c.hd;
+    b.add(new THREE.ExtrudeGeometry(new THREE.Shape([[-w, -2], [w, -2], [w, 2.9], [0, 4.7], [-w, 2.9]].map((p) => new THREE.Vector2(...p))), { depth: d * 2, bevelEnabled: false }), P, 0, 0, -d);
+    for (const s of [-1, 1]) b.box(2.85, 0.16, d * 2 + 0.6, 0x9c4a30, s * 1.08, 3.85, 0, 0, 0, -s * 0.755);
+    b.box(w * 2 + 0.2, 0.5, d * 2 + 0.2, 0x8f8576, 0, 0.05, 0).box(0.9, 1.1, 0.9, P, 0, 4.9, d - 0.7).add(new THREE.ConeGeometry(0.85, 1.5, 4), 0x45504f, 0, 6.2, d - 0.7, 0, Math.PI / 4).add(new THREE.SphereGeometry(0.12, 6, 5), 0xe0b04a, 0, 7, d - 0.7);
+    b.box(1.3, 2.1, 0.1, 0x4b3021, 0, 1.25, d + 0.03).box(1.6, 0.18, 0.6, 0xa79c8e, 0, 0.12, d + 0.35);
+    glow.add(new THREE.CircleGeometry(0.34, 10), 0xffc070, 0, 3.2, d + 0.02); for (const s of [-1, 1]) glow.box(0.08, 1.2, 0.6, 0xffb85c, s * w, 1.9, 0);
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) fine.add(new THREE.IcosahedronGeometry(0.16, 0), i % 2 ? 0x55722f : BLOOMS[i], s * (1.1 + i * 0.2), 0.42, d + 0.35 + (i % 2) * 0.15, i, i);
+    addSolid({ ...c, hw: w + 0.1, hd: d + 0.1, top: (lx) => y + 4.9 - Math.abs(lx) * 0.95 });
+  }
+  return { fences, update(camera) { for (const f of fences) f.update(camera); } };
+}

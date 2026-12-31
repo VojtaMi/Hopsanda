@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
 import { addSolid } from './solids.js';
+import { MARK_SPOTS } from './town.js';
 import { CASTLE, SPRING_TRAIL, TOWN, TRAILS, VIADUCT, heightAt, pathDist, pathPoints } from './terrain.js';
 
 const WHITE = 0xf2efe6, WOOD = 0x6b4a2f, SPACING = 42, STRIPE = 0.065;
 
 export const PLACES = {
-  Městečko: [TOWN.x, TOWN.z], Hrad: [-339, -58], Rozhledna: [215, -235], Zřícenina: [293, 291],
+  Městečko: [TOWN.x, TOWN.z], Náměstí: [TOWN.x, TOWN.z], Hrad: [-339, -58], Rozhledna: [215, -235], Zřícenina: [293, 291],
   Rybník: [-187, 329], Mlýn: [-274, 300], 'Větrný mlýn': [-145, 300], Statky: [-388, -284], Viadukt: [-30, 72], 'Pole a sady': [-392, 300],
 };
 /** Rozcestníky: x, z, cíle. Směr, vzdálenost i barva se dopočítají ze sítě cest. Za dvojtečkou je trasa, po které ukazují. */
@@ -23,6 +24,10 @@ export const POSTS = [
   [-268.5, 346, ['Městečko', 'Pole a sady', 'Větrný mlýn']],
   [179.3, -98.4, ['Statky']], // stojí vpravo, ať je od startu čitelný; k rozhledně vedou jen trojúhelníky
   [-225.5, -103.5, ['Statky', 'Hrad', 'Městečko']],
+  // ve městečku: hlavní na náměstí a dva u okružní ulice, na východě stojí starší v buildings.js
+  [TOWN.x + 1.5, TOWN.z + 4.6, ['Hrad', 'Rozhledna', 'Rybník:zelena', 'Mlýn']],
+  [TOWN.x - 47.5, TOWN.z - 40, ['Hrad', 'Náměstí']],
+  [TOWN.x - 40, TOWN.z + 52.6, ['Rybník:zelena', 'Mlýn', 'Náměstí']],
 ];
 
 // --- síť cest: body cest jsou uzly, křižovatka spojí blízké body různých cest ---
@@ -91,9 +96,15 @@ export function blazes(trees) {
     const aside = spring ? 1.9 : 3; // odbočka je úzká
     for (let i = 1; i < pts.length - 2; i++) {
       run += gap(pts[i], pts[i - 1]);
-      if (run < every) continue;
+      const town = Math.max(Math.abs(pts[i].x - TOWN.x), Math.abs(pts[i].z - TOWN.z)) < 66;
+      if (run < (town ? 18 : every)) continue;
       const p = pts[i], q = pts[i + 1], l = gap(p, q), dx = (q.x - p.x) / l, dz = (q.z - p.z) / l;
-      if (Math.max(Math.abs(p.x - TOWN.x), Math.abs(p.z - TOWN.z)) < 48 || Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 30) continue;
+      if (Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 30) continue;
+      if (town) { // mezi domy jsou značky na lampách a nárožích
+        const spot = MARK_SPOTS.filter((s) => !used.has(s) && gap(s, p) < 9.5).reduce((b, s) => (!b || gap(s, p) < gap(b, p) ? s : b), null);
+        if (spot) { used.add(spot); out.push({ ...spot, id, color, dx, dz, peak, spring, tree: true }); run = 0; }
+        continue;
+      }
       let best = null, bd = 7.5;
       for (const t of trees) { const d = gap(t, p); if (d < bd && !used.has(t)) { bd = d; best = t; } }
       if (best) { used.add(best); out.push({ ...best, id, color, dx, dz, peak, spring, tree: true }); }
@@ -157,6 +168,11 @@ export function createTrails(scene, { spruces, leafy }) {
     if (!m.tree) {
       b.add(new THREE.CylinderGeometry(0.07, 0.085, 2.1, 7), WOOD, 0, 0.7, 0);
       addSolid({ x: m.x, z: m.z, r: 0.1, top: y + 1.7, noStand: true });
+    }
+    if (m.wall) { // na nároží zahýbá přes roh, takže je vidět z ulice i zboku
+      b.at(m.x, y, m.z, m.rot);
+      [WHITE, m.color, WHITE].forEach((c, i) => b.box(0.34, STRIPE * 1.7, 0.34, c, -m.u * 0.145, 1.95 + (1 - i) * STRIPE * 1.7, -0.145));
+      continue;
     }
     // značka je vidět z obou směrů chůze
     if (m.peak || m.spring) {

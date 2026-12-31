@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, STREETS, WINDMILL, BROOK, SPRING_TRAIL } from './terrain.js';
+import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, LANES, STREETS, pavedStreet, WINDMILL, BROOK, SPRING_TRAIL } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { MILL } from './pond.js';
 import { CHARACTERS } from './characters.js';
@@ -27,7 +27,8 @@ export class Hud {
     g.lineCap = 'round';
     g.strokeStyle = '#8b7a6a'; g.lineWidth = 3; g.beginPath(); g.moveTo(...P(VIADUCT.x, VIADUCT.z0)); g.lineTo(...P(VIADUCT.x, VIADUCT.z1)); g.stroke();
     for (const pts of pathPoints) { const trail = pts === pathPoints[CASTLE_TRAIL]; g.strokeStyle = trail ? '#c99a5c' : '#e9b765'; g.lineWidth = trail ? 1.1 : 2.2; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
-    g.strokeStyle = '#a9a3a0'; for (const { pts, half } of STREETS) { g.lineWidth = half * 0.8; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
+    g.strokeStyle = '#d9b47c'; g.lineWidth = 1.4; for (const pts of [...LANES, ...STREETS.filter((s) => s.side).map((s) => s.pts)]) { g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
+    g.strokeStyle = '#a9a3a0'; for (const street of STREETS) { g.lineWidth = street.half * 0.8; g.beginPath(); street.pts.filter((p) => pavedStreet(street, p)).forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.fillStyle = '#a9a3a0'; g.fillRect(...P(TOWN.x - 36, TOWN.z - 29), 36, 29);
     g.strokeStyle = '#588aa4'; g.lineWidth = 1.4; g.beginPath(); BROOK.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke();
     for (const { color, parts } of TRAILS) for (const pts of parts) for (const [style, width] of [['#f4ecd8', 3.4], [`#${color.toString(16).padStart(6, '0')}`, 1.9]]) {

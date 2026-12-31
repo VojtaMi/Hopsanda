@@ -6,6 +6,7 @@ import { scatter } from './vegetation.js';
 import { createLod } from './lod.js';
 import { rng } from './utils.js';
 import { SUN_DIR } from './sky.js';
+import { TOWN_PLAN } from './town.js';
 import { FARMS, FIELDS, heightAt, pathDist } from './terrain.js';
 
 const toWorld = (f, x, z) => { const c = Math.cos(f.rot), s = Math.sin(f.rot); return { x: f.x + x * c + z * s, z: f.z - x * s + z * c }; };
@@ -170,14 +171,14 @@ export function createFields(scene, uTime) {
   const lights = glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.3, 1.1) }));
   lights.castShadow = false; scene.add(lights);
 
-  const trees = orchard(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, envMapIntensity: 0.5 }), up = new THREE.Vector3(0, 1, 0);
+  const trees = [...orchard(), ...TOWN_PLAN.trees], mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, envMapIntensity: 0.5 }), up = new THREE.Vector3(0, 1, 0);
   const apples = [0xc8301f, 0xd9b53a].map((ripe, k) => {
     const list = trees.filter((_, i) => (i % 3 === 0) === (k === 1));
     const places = list.map(({ x, z, s, rot }) => {
       addSolid({ x, z, r: 0.24 * s, top: heightAt(x, z) + 3 * s, noStand: true, tree: true });
       return new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - 0.05, z), new THREE.Quaternion().setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s));
     });
-    return createLod(scene, appleTree(ripe), appleFar(), mat, places, 70);
+    return createLod(scene, appleTree(ripe), appleFar(), mat, places, 42);
   });
   const plants = scatter(scene, cropModels(), crops(), uTime, { swap: 19, fade: [130, 180], sway: true });
   return { update(camera) { plants.update(camera); for (const a of apples) a.update(camera); } };

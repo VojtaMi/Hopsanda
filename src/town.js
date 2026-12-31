@@ -1,6 +1,6 @@
 // Půdorys městečka: domy stojí v řadách podél ulic, průčelím k nim.
 import { rng } from './utils.js';
-import { TOWN, heightAt, pathDist, pathPoints, STREETS } from './terrain.js';
+import { CHAPEL, FARMS, FIELDS, HOMES, LANES, TOWN, heightAt, pathDist, pathPoints, STREETS } from './terrain.js';
 
 const CHURCH = { x: TOWN.x + 4, z: TOWN.z - 37, hw: 7, hd: 13, rot: 0 }, HALL = { x: TOWN.x + 2, z: TOWN.z + 33, hw: 9.5, hd: 6.5, rot: 0 };
 /** Kde na hranách náměstí stojí průčelí, měřeno od středu. */
@@ -18,6 +18,62 @@ export function apart(a, b, gap = 0.3) {
     const ux = Math.cos(r), uz = -Math.sin(r), p = A.map(([x, z]) => x * ux + z * uz), q = B.map(([x, z]) => x * ux + z * uz);
     return Math.min(...p) > Math.max(...q) + gap || Math.min(...q) > Math.max(...p) + gap;
   });
+}
+
+/** Lampy na náměstí. */
+const SQUARE_LAMPS = [[-20, -18], [20, -18], [-20, 16], [20, 16], [-8, 18], [9, 18]];
+
+/** Dvorky a zahrady za domy, jak hluboko to jde. Vrací { x, z, rot, w, d, hw, hd }, dům je na straně +z. */
+function yardsBehind(houses, taken) {
+  const ways = [...STREETS.map((s) => [s.pts, s.half]), ...LANES.map((p) => [p, 2]), ...pathPoints.map((p) => [p, 2.4])]
+    .map(([pts, half]) => [pts.filter((p) => Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < 140), half]);
+  const free = (o, gap, near) => near.every(([pts, half]) => pts.every((p) => {
+    const dx = p.x - o.x, dz = p.z - o.z, c = Math.cos(o.rot), s = Math.sin(o.rot);
+    return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - o.hw), Math.max(0, Math.abs(dx * s + dz * c) - o.hd)) > half + gap;
+  }));
+  const yards = [], farm = { ...FARMS[2], hw: 17, hd: 17 };
+  houses.forEach((h, i) => {
+    const near = ways.map(([pts, half]) => [pts.filter((p) => Math.hypot(p.x - h.x, p.z - h.z) < 26), half]), around = taken.filter((o) => o !== h && Math.hypot(o.x - h.x, o.z - h.z) < 26 + Math.hypot(o.hw, o.hd));
+    for (let d = 13; d >= 3; d -= 0.5) {
+      const k = h.hd + d / 2 + 0.05, w = h.w + 0.3, y = { x: h.x - Math.sin(h.rot) * k, z: h.z - Math.cos(h.rot) * k, rot: h.rot, w, d, hw: w / 2, hd: d / 2, house: i };
+      if (corners(y).some(([x, z]) => Math.abs(x - TOWN.x) < 36.6 && Math.abs(z - TOWN.z) < 29.6)) continue;
+      if (around.some((o) => !apart(y, o, 0.1)) || !apart(y, farm, 0) || yards.some((o) => !apart(y, o, -0.4)) || !free(y, 0.5, near)) continue;
+      const ys = corners(y).map(([x, z]) => heightAt(x, z));
+      if (Math.max(...ys) - Math.min(...ys) > d * 0.3) continue;
+      yards.push(y); break;
+    }
+  });
+  return yards;
+}
+
+/** Vybavení dvorků: ploty, kůlny, záhony, stromy. Místa u { x, z, rot } jsou už ve světě. */
+function furnish(yards) {
+  const rand = rng(61), fences = [], sheds = [], beds = [], trees = [], piles = [], lines = [];
+  const fence = (pts, hedge) => pts.slice(1).forEach((b, i) => {
+    const a = pts[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 2.4)), on = (k) => ({ x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n });
+    for (let k = 0; k < n; k++) {
+      const p = on(k), q = on(k + 1), x = (p.x + q.x) / 2, z = (p.z + q.z) / 2;
+      if (pathDist(x, z) > 2.2 && !fences.some((f) => Math.hypot(f.x - x, f.z - z) < 1.1)) fences.push({ x, z, a: p, b: q, hedge }); // společný plot jen jednou
+    }
+  });
+  // zahrady samostatných domků: plot vede od domu kolem celého sadu, obilí je volné
+  for (const f of FIELDS) if (f.home !== undefined && f.kind !== 'obili') {
+    const h = HOMES[f.home], c = Math.cos(h.rot), s = Math.sin(h.rot), at = (u, v) => ({ x: h.x + u * c + v * s, z: h.z - u * s + v * c }), back = -h.hd - f.hd * 2 - 2.2, w = f.hw + 0.8;
+    fence([at(-h.hw, 1), at(-w, 1), at(-w, back), at(w, back), at(w, 1), at(h.hw, 1)], false);
+  }
+  for (const y of yards) {
+    const c = Math.cos(y.rot), s = Math.sin(y.rot), at = (u, v) => ({ x: y.x + u * c + v * s, z: y.z - u * s + v * c, rot: y.rot });
+    const hedge = rand() < 0.22, open = y.d > 6 && rand() < 0.15; // některé zahrady plot nemají
+    const { hw, hd } = y;
+    if (!open) fence([at(-hw, hd), at(-hw, -hd), at(hw, -hd), at(hw, hd)], hedge);
+    const side = rand() < 0.5 ? 1 : -1;
+    if (y.d > 4.6 && rand() < 0.6) sheds.push({ ...at(side * (hw - 1.45), -hd + 1.35), w: 2.2, d: 1.8 });
+    if (y.d > 5.5 && rand() < 0.65) { const p = at(-side * (hw - 2), -hd + 2.1); trees.push({ x: p.x, z: p.z, s: 0.62 + rand() * 0.25, rot: rand() * 6.28 }); }
+    if (y.d > 3.6) for (let k = 0, n = Math.min(4, Math.floor((y.d - 2.6) / 1.5)); k < n; k++) if (rand() < 0.8) beds.push({ ...at(-side * (hw - 1.9), hd - 1.3 - k * 1.5), w: 2.6, d: 0.85, green: rand() < 0.7 });
+    if (rand() < 0.4) piles.push(at(side * (hw - 1.4), hd - 0.5));
+    if (y.d > 7 && rand() < 0.4) lines.push(at(side * (hw - 2.3), hd - 3.4));
+  }
+  return { fences, sheds, beds, trees, piles, lines };
 }
 
 /** Domy { x, z, rot, w, d, h } a lampy podél ulic. */
@@ -59,6 +115,15 @@ export function townPlan() {
       if (clear && Math.max(Math.abs(x - TOWN.x), Math.abs(z - TOWN.z)) > 38) lamps.push({ x, z });
     }
   }
-  return { houses, lamps };
+  for (const h of HOMES) houses.push({ ...h, h: 3.4 + (h.w > 8 ? 2.4 : 0) });
+  for (const [kind, x, z] of [['hospoda', 40.5, 8.1], ['kovarna', -55.8, -54]]) houses.reduce((b, h) => (Math.hypot(h.x - TOWN.x - x, h.z - TOWN.z - z) < Math.hypot(b.x - TOWN.x - x, b.z - TOWN.z - z) ? h : b)).kind = kind;
+  const yards = yardsBehind(houses, [CHURCH, HALL, ...houses, CHAPEL, ...FIELDS]);
+  lamps.unshift(...SQUARE_LAMPS.map(([x, z]) => ({ x: TOWN.x + x, z: TOWN.z + z })));
+  return { houses, lamps, yards, ...furnish(yards) };
 }
 export const TOWN_PLAN = townPlan();
+/** Kam se ve městě dají namalovat turistické značky: lampy a přední nároží domů. Nároží má normálu rot a stranu u. */
+export const MARK_SPOTS = [
+  ...TOWN_PLAN.lamps.map((p) => ({ ...p, r: 0.1, lamp: true })),
+  ...TOWN_PLAN.houses.flatMap((h) => [-1, 1].map((u) => ({ x: h.x + u * h.hw * Math.cos(h.rot) + h.hd * Math.sin(h.rot), z: h.z - u * h.hw * Math.sin(h.rot) + h.hd * Math.cos(h.rot), rot: h.rot, u, r: 0.1, wall: true }))),
+].filter((p) => pathDist(p.x, p.z) > 1.51);

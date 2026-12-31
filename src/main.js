@@ -84,7 +84,7 @@ await stage('Sázím lesy…', 0.35);
 const veg = createVegetation(scene, dataTex, uTime);
 await stage('Stavím město a hrad…', 0.6);
 const world = new THREE.Group(); scene.add(world); // pevné stavby
-const barricades = createBuildings(world);
+const buildings = createBuildings(world, scene), { barricades } = buildings;
 createTrails(scene, veg);
 createRuin(world);
 const scree = createScree(scene, uTime);
@@ -478,7 +478,7 @@ function step(dt) {
   pond.update(dt, camera); windmill.update(dt);
   veg.update(camera, player.pos.x + Math.sin(cam.yaw) * 20, player.pos.z + Math.cos(cam.yaw) * 20, normal ? 65 : 110);
   terrain.update(camera, normal ? 150 : Infinity);
-  updateTwins?.(camera);
+  updateTwins?.(camera); buildings.update(camera);
   scree.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null;
   lizards.update(dt, player.pos, view); birds.update(dt, player.pos, view); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
@@ -505,4 +505,4 @@ renderer.setAnimationLoop((t) => {
   adapt(Math.min(raw, 0.1)); const from = performance.now(); step(Math.min(raw, 0.1)); if (warmup <= 0) busy += performance.now() - from;
 });
 $('#loading').remove(); document.body.classList.remove('loading'); performance.mark('hotovo');
-if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, saver: () => !!normal, manual: (v) => { manual = v; } };
