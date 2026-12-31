@@ -10,7 +10,7 @@ import { scatter } from './vegetation.js';
 const GREY = [0x6c7674, 0x59625f, 0x7d8580, 0x505a5a];
 
 /** Hranatý blok z prstenců bodů [výška, poloměr], dole tmavší. */
-function block(rings, sides, color, rand, rough = 0.16) {
+export function block(rings, sides, color, rand, rough = 0.16) {
   const pts = [], turn = rand() * 6.28;
   for (const [y, r] of rings) for (let i = 0; i < sides; i++) {
     const a = turn + ((i + (rand() - 0.5) * 0.5) / sides) * 6.28, q = r * (1 + (rand() - 0.5) * rough * 2);
