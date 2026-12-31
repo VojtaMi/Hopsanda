@@ -114,8 +114,8 @@ function furnish(yards, court) {
   return { fences, walls, barns, sheds, beds, trees, piles, lines, seat };
 }
 
-/** Volný ovocný sad na severním kraji: posun od středu města a velikost. U domů hustší, k lesu řidší. */
-const ORCHARD = [[-2, -75.5, 0.9], [8.6, -77.5, 0.8], [-8.5, -81.5, 1.05], [17.5, -75.6, 0.85], [2.6, -82.5, 1], [13.8, -84.5, 0.95], [21, -81, 1.05], [-27.5, -84.5, 0.9], [-19.5, -87, 1], [4.5, -91.5, 1.1], [25.5, -88, 0.9], [15.5, -94, 0.85], [35.5, -87.5, 1], [-6, -90.5, 0.8]];
+/** Volný ovocný sad na severním kraji: posun od středu města, velikost a případně natočení (strom se žebříkem má k němu mezeru v koruně). U domů hustší, k lesu řidší. */
+const ORCHARD = [[-2, -75.5, 0.9], [8.6, -77.5, 0.8], [-8.5, -81.5, 1.05, -1.38], [17.5, -75.6, 0.85], [2.6, -82.5, 1], [13.8, -84.5, 0.95], [21, -81, 1.05], [-27.5, -84.5, 0.9], [-19.5, -87, 1], [4.5, -91.5, 1.1], [25.5, -88, 0.9], [15.5, -94, 0.85], [35.5, -87.5, 1], [-6, -90.5, 0.8]];
 /** Severní zahrady, které se otevřely do sadu. */
 const opened = (y) => y.z - TOWN.z < -75 && y.x - TOWN.x < 24;
 
@@ -187,11 +187,18 @@ export function townPlan() {
   const open = yards.filter(opened), kept = yards.filter((y) => !opened(y)), over = (list, p, m) => list.some((y) => !apart({ ...p, rot: 0, hw: 0.05, hd: 0.05 }, y, m));
   for (const k of ['fences', 'sheds', 'trees']) stuff[k] = stuff[k].filter((p) => !over(open, p, 0.4) || over(kept, p, 0.4));
   stuff.beds = stuff.beds.filter((p) => !open.some((y) => over([y], p, 0) && p.z - y.z < y.hd - 1.5));
-  const orchard = ORCHARD.map(([x, z, s], i) => ({ x: TOWN.x + x, z: TOWN.z + z, s, rot: i * 2.4 }));
+  const orchard = ORCHARD.map(([x, z, s, rot], i) => ({ x: TOWN.x + x, z: TOWN.z + z, s, rot: rot ?? i * 2.4 }));
   stuff.trees.push(...orchard);
   return { houses, lamps, yards: kept.filter(clear), passages: [pass], orchard, ...stuff };
 }
 export const TOWN_PLAN = townPlan();
+/** Žebřík opřený o strom v severním sadu: top je výška, foot a lean vzdálenost paty a vršku od kmene. stand je příčka, na které stojí dítě, baskets jsou košíky ve směru žebříku. */
+export const LADDER = { tree: TOWN_PLAN.orchard[2], rot: 0.9, top: 2.3 * TOWN_PLAN.orchard[2].s, foot: 1.15, lean: 0.3, rungs: 8, stand: 2, baskets: [[0.95, 1.2], [-0.8, 1.45], [1.4, 0.75]] };
+/** Kulatý kamenný truhlík s květinami vedle domu u pumpy. */
+export const FLOWERPOT = (() => {
+  const far = (o) => Math.hypot(o.x - TOWN.x + 35.3, o.z - TOWN.z + 35.9), h = TOWN_PLAN.houses.reduce((q, o) => (far(o) < far(q) ? o : q));
+  return inside(h, h.hw + 1.75, 0.6);
+})();
 /** Kam se ve městě dají namalovat turistické značky: lampy a přední nároží domů. Nároží má normálu rot a stranu u. */
 export const MARK_SPOTS = [
   ...TOWN_PLAN.lamps.map((p) => ({ ...p, r: 0.1, lamp: true })),

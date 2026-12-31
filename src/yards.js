@@ -4,7 +4,7 @@ import { Builder } from './builder.js';
 import { createLod } from './lod.js';
 import { addSolid } from './solids.js';
 import { CHAPEL, COURT, NOOK, PLAZA, TOWN, WORKYARD, heightAt } from './terrain.js';
-import { TOWN_PLAN, inside } from './town.js';
+import { FLOWERPOT, LADDER, TOWN_PLAN, inside } from './town.js';
 import { rng } from './utils.js';
 
 const PANEL = 2.4, WOOD = 0x7a5838, DARK = 0x5a3d28;
@@ -90,7 +90,9 @@ export function createYards(scene, b, fine, glow) {
   const LOADS = [[0, 0, 3], [1, 1, 2, 4], [3, 3, 5, 5, 5, 5, 1], [2, 1, 4, 4], [0, 3, 3, 3], [4, 4, 5, 5, 2], [1, 0]];
   TOWN_PLAN.lines.forEach((p, i) => {
     const load = LOADS[i % LOADS.length].map((k) => ITEMS[k]()), used = load.reduce((s, [w]) => s + w, 0), half = Math.min(2, Math.max(1.5, used / 2 + 0.25 + wash() * 0.3)), h = 1.75 + wash() * 0.2;
-    put({ ...p, rot: (p.rot ?? 0) + (i % 3 === 1 ? Math.PI / 2 : 0) + (wash() - 0.5) * 0.5 }, fine);
+    Object.assign(p, { along: (p.rot ?? 0) + (i % 3 === 1 ? Math.PI / 2 : 0) + (wash() - 0.5) * 0.5, half }); // podle toho se k ní postaví ten, kdo věší
+    put({ ...p, rot: p.along }, fine);
+    fine.add(cyl(0.26, 0.2, 0.26, 9), 0xa8824c, 0.62, 0.13, half - 0.1).add(cyl(0.22, 0.2, 0.08, 7), 0xe6e2da, 0.62, 0.27, half - 0.1);
     for (const v of [-half, half]) fine.box(0.09, h + 0.2, 0.09, DARK, 0, h / 2 - 0.05, v);
     fine.box(0.02, 0.02, half * 2, 0xd8d0c0, 0, h, 0);
     let v = -half + 0.15 + wash() * Math.max(0, half * 2 - 0.3 - used); // volný kus šňůry je pokaždé jinde
@@ -238,8 +240,7 @@ export function createYards(scene, b, fine, glow) {
     fine.add(cyl(0.02, 0.035, 0.5, 5), 0xb9dde4, 0.58, 0.73, 0).add(cyl(0.2, 0.16, 0.34, 9), WOOD, 0.1, 0.17, 0.75);
     addSolid({ x: p.x + 1.7, z: p.z, hw: 1.3, hd: 0.52, top: y + 0.6 }); addSolid({ x: p.x - 0.25, z: p.z, r: 0.42, top: y + 1.9, noStand: true });
 
-    const h = TOWN_PLAN.houses.reduce((q, o) => (Math.hypot(o.x - TOWN.x + 35.3, o.z - TOWN.z + 35.9) < Math.hypot(q.x - TOWN.x + 35.3, q.z - TOWN.z + 35.9) ? o : q));
-    const pot = inside(h, h.hw + 1.75, 0.6), py = put(pot, b, fine);
+    const pot = FLOWERPOT, py = put(pot, b, fine);
     b.add(cyl(1.02, 1.1, 0.22, 16), 0xa79c8e, 0, 0.06, 0).add(cyl(1.12, 0.86, 0.62, 16), 0xb8ad9c, 0, 0.44, 0).add(cyl(1.22, 1.16, 0.14, 16), 0xcabfad, 0, 0.8, 0).add(cyl(1.06, 1.06, 0.06, 16), 0x4a3220, 0, 0.86, 0);
     b.add(new THREE.IcosahedronGeometry(0.98, 1).scale(1, 0.34, 1), 0x4d6f2d, 0, 0.92, 0).add(new THREE.IcosahedronGeometry(0.5, 1).scale(1, 0.95, 1), 0x587f33, 0, 1.3, 0);
     for (let i = 0; i < 26; i++) { // květy: venku červené, uprostřed bílé a růžové
@@ -251,14 +252,14 @@ export function createYards(scene, b, fine, glow) {
 
   // --- ovocný sad na severním kraji: žebřík opřený o strom a košíky jablek ---
   {
-    const t = TOWN_PLAN.orchard[2], y = put({ ...t, rot: 0.9 }, b, fine), top = 2.3 * t.s, foot = 1.15, tilt = -Math.atan2(foot - 0.3, top), L = Math.hypot(foot - 0.3, top) + 0.35;
+    const { tree: t, rot, top, foot, baskets } = LADDER, y = put({ ...t, rot }, b, fine), tilt = -Math.atan2(foot - 0.3, top), L = Math.hypot(foot - 0.3, top) + 0.35;
     for (const s of [-1, 1]) b.box(0.07, L, 0.07, 0x8f6b45, s * 0.24, top / 2, (foot + 0.3) / 2, tilt);
     for (let i = 1; i < 8; i++) fine.box(0.46, 0.045, 0.045, WOOD, 0, top * i / 8, foot - (foot - 0.3) * i / 8);
-    for (const [u, v] of [[0.95, 1.2], [-0.8, 1.45], [1.4, 0.75]]) {
+    for (const [u, v] of baskets) {
       fine.add(cyl(0.3, 0.22, 0.34, 9), 0xa8824c, u, 0.15, v).add(cyl(0.32, 0.32, 0.05, 9), 0x8a6640, u, 0.32, v);
       for (let i = 0; i < 6; i++) fine.add(new THREE.IcosahedronGeometry(0.09, 0), i % 3 ? 0xc8301f : 0xd9b53a, u + Math.cos(i * 1.26) * (i ? 0.16 : 0), i ? 0.37 : 0.42, v + Math.sin(i * 1.26) * (i ? 0.16 : 0));
     }
-    addSolid({ x: t.x + Math.sin(0.9) * 0.8, z: t.z + Math.cos(0.9) * 0.8, r: 0.35, top: y + 1.6, noStand: true });
+    addSolid({ x: t.x + Math.sin(rot) * 0.8, z: t.z + Math.cos(rot) * 0.8, r: 0.35, top: y + 1.6, noStand: true });
   }
 
   // --- kaplička ---
