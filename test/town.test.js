@@ -56,6 +56,13 @@ test('Hospoda kouká na náměstí a kovárna na náměstíčko', () => {
   assert.equal(by('hospoda').length, 1); assert.equal(by('kovarna').length, 1);
   const [s] = by('kovarna'); assert.ok(near(s, [PLAZA]) < PLAZA.half + 8);
 });
+test('Průjezd stojí mezi domy a ulička jím prochází volně', () => {
+  for (const p of TOWN_PLAN.passages) {
+    const at = (u) => ({ x: p.x + u * Math.cos(p.rot), z: p.z - u * Math.sin(p.rot) });
+    for (const s of [-1, 1]) assert.ok(houses.some((h) => !apart({ ...at(s * (p.w / 2 + 0.2)), rot: p.rot, hw: 0.2, hd: 0.2 }, h, 0.1)), 'nedoléhá k domu');
+    assert.ok(Math.abs(p.open) + 2.6 <= p.w / 2 + 0.1 && Math.min(...STREETS.filter((s) => !s.main).map((s) => near(at(p.open), s.pts))) < 1.2, 'oblouk není nad uličkou');
+  }
+});
 test('Společný dvorek je volný, koruna stromu neleze do domů a stůl je stranou od cesty', () => {
   const { tree, table } = COURT;
   for (const h of houses) { assert.ok(apart({ ...tree, rot: 0, hw: 3.2, hd: 3.2 }, h, 0)); assert.ok(apart({ ...table, hw: 1.65, hd: 1 }, h, 0.5)); }

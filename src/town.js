@@ -37,7 +37,7 @@ const offRoad = (o, gap) => {
   }));
 };
 /** Bod v souřadnicích domu nebo dvorku: u doprava, v dopředu. */
-const inside = (o, u, v) => ({ x: o.x + u * Math.cos(o.rot) + v * Math.sin(o.rot), z: o.z - u * Math.sin(o.rot) + v * Math.cos(o.rot), rot: o.rot });
+export const inside = (o, u, v) => ({ x: o.x + u * Math.cos(o.rot) + v * Math.sin(o.rot), z: o.z - u * Math.sin(o.rot) + v * Math.cos(o.rot), rot: o.rot });
 /** Přístřešek kovárny na boku domu. */
 export const awning = (h) => ({ ...inside(h, h.hw + 2.1, 0), hw: 2.2, hd: 2.95 });
 
@@ -167,11 +167,15 @@ export function townPlan() {
   for (let v = 1.3; v > -2; v -= 0.1) { Object.assign(low, inside(last, -last.hw - 2.85, v)); if (offRoad(low, 1.2)) break; }
   houses.push(low); taken.push(low);
   const court = [low, last, by(-49, -46), by(-28, -57), by(-29, -64)];
+  // průjezd se stříškou nad začátkem východní uličky, od domu k domu
+  const [west, east] = [by(47, -7), by(63, -7)], pa = inside(west, west.hw, 2.25), pb = inside(east, -east.hw, 2.25); // celé zakryje krajní boční okna
+  const pass = { x: (pa.x + pb.x) / 2, z: (pa.z + pb.z) / 2, rot: Math.atan2(pa.z - pb.z, pb.x - pa.x), w: Math.hypot(pb.x - pa.x, pb.z - pa.z), d: 3.1 };
+  pass.open = TOWN.x + 56 - pass.x; // kde je osa uličky
   // hospoda kouká na východní stranu náměstí
   houses.filter((h) => Math.abs(h.rot + Math.PI / 2) < 0.1 && h.x - TOWN.x < 44).reduce((b, h) => (Math.abs(h.z - TOWN.z - 14) < Math.abs(b.z - TOWN.z - 14) ? h : b)).kind = 'hospoda';
   const yards = yardsBehind(houses, [...taken, ...HOMES, CHAPEL, ...FIELDS, { x: TOWN.x - 42, z: TOWN.z - 57, rot: 0, hw: 11, hd: 9.5 }]); // společný dvorek se nedělí na zahrady
   lamps.unshift(...SQUARE_LAMPS.map(([x, z]) => ({ x: TOWN.x + x, z: TOWN.z + z })), { x: PLAZA.x + 6.2, z: PLAZA.z + 2.6 });
-  return { houses, lamps, yards, ...furnish(yards, court) };
+  return { houses, lamps, yards, passages: [pass], ...furnish(yards, court) };
 }
 export const TOWN_PLAN = townPlan();
 /** Kam se ve městě dají namalovat turistické značky: lampy a přední nároží domů. Nároží má normálu rot a stranu u. */

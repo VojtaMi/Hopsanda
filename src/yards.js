@@ -4,7 +4,7 @@ import { Builder } from './builder.js';
 import { createLod } from './lod.js';
 import { addSolid } from './solids.js';
 import { CHAPEL, COURT, PLAZA, heightAt } from './terrain.js';
-import { TOWN_PLAN } from './town.js';
+import { TOWN_PLAN, inside } from './town.js';
 import { rng } from './utils.js';
 
 const PANEL = 2.4, WOOD = 0x7a5838, DARK = 0x5a3d28;
@@ -176,6 +176,28 @@ export function createYards(scene, b, fine, glow) {
     b.at(TOWN_PLAN.seat.x, q, TOWN_PLAN.seat.z, TOWN_PLAN.seat.rot).box(1.9, 0.08, 0.42, 0x8a6440, 0, 0.46, 0);
     for (const u of [-0.7, 0.7]) b.box(0.1, 0.6, 0.36, 0x4a3a2c, u, 0.15, 0);
     addSolid({ ...TOWN_PLAN.seat, hw: 0.95, hd: 0.22, top: q + 0.5 });
+  }
+
+  // --- průjezd mezi domy: zeď s obloukem, nad ním stříška, dlažba pokračuje pod ní ---
+  for (const p of TOWN_PLAN.passages) {
+    const y = put(p, b, glow, fine), W = p.w / 2 + 0.1, R = 2.6, h = 4.4, rise = 1.2, D = p.d / 2, u = p.open;
+    const s = new THREE.Shape([[-W, -1], [u - R, -1], [u - R, 2.3]].map((q) => new THREE.Vector2(...q)));
+    s.absellipse(u, 2.3, R, 1.2, Math.PI, 0, true); s.lineTo(u + R, -1); s.lineTo(W, -1); s.lineTo(W, h); s.lineTo(-W, h); s.closePath();
+    b.add(new THREE.ExtrudeGeometry(s, { depth: p.d, bevelEnabled: false, curveSegments: 7 }), 0xd9c9a4, 0, 0, -D);
+    const roof = new THREE.Shape([[-D - 0.4, h - 0.1], [0, h + rise], [D + 0.4, h - 0.1], [D + 0.4, h + 0.18], [0, h + rise + 0.3], [-D - 0.4, h + 0.18]].map((q) => new THREE.Vector2(...q)));
+    b.add(new THREE.ExtrudeGeometry(roof, { depth: W * 2, bevelEnabled: false }).translate(0, 0, -W).rotateY(Math.PI / 2), 0x9c4a30);
+    for (const v of [-1, 1]) { // trám nad obloukem, podezdívka a lucerna
+      b.box(W * 2, 0.2, 0.1, DARK, 0, 4.1, v * (D + 0.04));
+      for (const [l, r] of [[-W, u - R], [u + R, W]]) if (r - l > 0.2) b.box(r - l + 0.12, 0.7, p.d + 0.16, 0x8f8576, (l + r) / 2, 0, 0);
+    }
+    const left = u - R + W, m = -W + left / 2;
+    if (left > 2) { // širší pilíř má dvířka a sud
+      b.box(1.1, 2, 0.08, 0x6b4a2f, m, 1.05, D + 0.05).box(1.3, 0.16, 0.14, DARK, m, 2.12, D + 0.06);
+      fine.add(cyl(0.3, 0.27, 0.85, 9), 0x7a5536, m + 1.05, 0.42, D + 0.42).add(cyl(0.31, 0.31, 0.05, 9), 0x4a4644, m + 1.05, 0.62, D + 0.42);
+    }
+    b.box(0.05, 0.3, 0.05, 0x24282a, u, 3.4, 0); glow.add(new THREE.SphereGeometry(0.16, 8, 6), 0xffc878, u, 3.16, 0);
+    for (const [l, r] of [[-W, u - R], [u + R, W]]) if (r - l > 0.2) addSolid({ ...inside(p, (l + r) / 2, 0), hw: (r - l) / 2, hd: D, top: y + h });
+    addSolid({ ...p, hw: W, hd: D + 0.3, top: (_, v) => y + h + 0.3 + rise * (1 - Math.min(1, Math.abs(v) / D)), bottom: y + 3.2 });
   }
 
   // --- kaplička ---

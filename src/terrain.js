@@ -281,12 +281,15 @@ for (const pts of FOOTPATHS) for (let k = 1; k < pts.length; k++) {
 }
 
 // ulice: vzdálenost od okraje dlažby, pro postavy a trávu platí jako cesta
-const SD = new Float32Array(W * W).fill(99);
+// SD sahá na hlavních ulicích a nárožích až ke zdem, GD je ušlapaná hlína podél domů v zadních uličkách
+const SD = new Float32Array(W * W).fill(99), GD = PD.slice(), mainPts = STREETS.filter((s) => s.main).flatMap((s) => s.pts);
 for (const street of STREETS) for (const p of street.pts) {
   const half = street.half, paved = pavedStreet(street, p), ci = Math.round((p.x + HALF) / CELL), cj = Math.round((p.z + HALF) / CELL);
-  for (let j = cj - 4; j <= cj + 4; j++) for (let i = ci - 4; i <= ci + 4; i++) {
+  const corner = smooth(12, 7, Math.min(...mainPts.map((q) => Math.hypot(q.x - p.x, q.z - p.z)))) * 3.4;
+  const wide = (street.main || street.plaza || street.end ? Math.max(1.8, street.main ? 0 : corner) : corner) * smooth(92, 80, townDist(p.x, p.z));
+  for (let j = cj - 5; j <= cj + 5; j++) for (let i = ci - 5; i <= ci + 5; i++) {
     const o = j * W + i, d = Math.hypot(i * CELL - HALF - p.x, j * CELL - HALF - p.z);
-    if (paved) SD[o] = Math.min(SD[o], d - half);
+    if (paved) { SD[o] = Math.min(SD[o], d - half - wide); GD[o] = Math.min(GD[o], Math.max(0, d - half + 0.3)); }
     PD[o] = Math.min(PD[o], Math.max(0, d - half + 1.9));
   }
 }
@@ -330,7 +333,7 @@ function pavedAt(x, z) {
   return Math.max(square, castle, smooth(1.5, -0.2, sampleGrid(SD, x, z)));
 }
 export function grassAt(x, z) {
-  return smooth(1.6, 3.6, sampleGrid(PD, x, z)) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z)) * (1 - screeAt(x, z));
+  return smooth(1.6, 3.6, Math.min(sampleGrid(PD, x, z), sampleGrid(GD, x, z))) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z)) * (1 - screeAt(x, z));
 }
 export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
@@ -481,9 +484,9 @@ export function createTerrain(scene, hills = 150) {
     colorAt(x, z, h, c).toArray(col, k * 3);
     const paved = pavedAt(x, z);
     const forest = forestAt(x, z), needles = forest * needleShare(x, z), scree = screeAt(x, z);
-    mask.set([PD[k], paved, needles * (1 - scree), lerp(forest - needles, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
+    mask.set([Math.min(PD[k], GD[k]), paved, needles * (1 - scree), lerp(forest - needles, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(turf(x, z, PD[k], paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
+    tex[k * 4 + 1] = half(turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     spur.set(x < -385 || x > -316 || z < 202 || z > 269 ? [99, 99] : springAxis(x, z), k * 2); // jinde pěšina ke studánce není
     tex[k * 4 + 3] = half(1);

@@ -37,7 +37,7 @@ export class Hud {
     }
     for (const [style, width] of [['#f4ecd8', 2.2], ['#1c9440', 1.1]]) { g.strokeStyle = style; g.lineWidth = width; g.beginPath(); SPRING_TRAIL.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.fillStyle = '#d9785a'; g.strokeStyle = '#8a3f2c'; g.lineWidth = 0.4;
-    for (const { x, z, rot, w, d } of [...TOWN_PLAN.houses, ...TOWN_PLAN.barns]) { g.save(); g.translate(...P(x, z)); g.rotate(-rot); g.fillRect(-w / 4, -d / 4, w / 2, d / 2); g.strokeRect(-w / 4, -d / 4, w / 2, d / 2); g.restore(); }
+    for (const { x, z, rot, w, d } of [...TOWN_PLAN.houses, ...TOWN_PLAN.barns, ...TOWN_PLAN.passages]) { g.save(); g.translate(...P(x, z)); g.rotate(-rot); g.fillRect(-w / 4, -d / 4, w / 2, d / 2); g.strokeRect(-w / 4, -d / 4, w / 2, d / 2); g.restore(); }
     g.fillStyle = '#ddd2c0'; const [cx, cy] = P(CASTLE.x, CASTLE.z); g.fillRect(cx - 9, cy - 7, 18, 14); g.fillRect(cx - 2, cy - 13, 7, 9);
     const house = (x, z, wall, roof) => {
       const [u, v] = P(x, z);
