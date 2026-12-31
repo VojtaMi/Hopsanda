@@ -65,7 +65,7 @@ kbd { font: inherit; min-width: 74px; text-align: center; border: 1px solid rgb(
 @media (max-width: 1030px) { #performance { bottom: 115px; max-width: 40vw; } }
 
 /* --- telefon a tablet --- */
-#touch, #options, #closemap, #turn { display: none; }
+#touch, #gear, #options, #closemap, #turn { display: none; }
 #lost { position: fixed; inset: 0; z-index: 4; display: grid; place-content: center; justify-items: center; gap: 12px; background: #1b1812; }
 #lost b, #turn b { font-size: 24px; } #lost button { padding: 12px 26px; background: #f6f1e6; color: #1b1812; text-shadow: none; }
 .touch { --l: max(14px, env(safe-area-inset-left) + 10px); --r: max(14px, env(safe-area-inset-right)); --b: max(14px, env(safe-area-inset-bottom)); position: fixed; inset: 0; height: auto; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -92,7 +92,14 @@ kbd { font: inherit; min-width: 74px; text-align: center; border: 1px solid rgb(
 .touch #performance { top: 50px; bottom: auto; padding: 4px 8px; font-size: 9px; }
 .touch #bigmap { gap: 6px; grid-template-columns: auto auto; align-items: center; column-gap: 18px; } .touch #bigmap canvas { grid-row: 1 / 3; height: min(94vh, 62vw); }
 .touch #bigmap p { max-width: 150px; align-self: end; } .touch #closemap { display: block; align-self: start; padding: 12px 18px; background: #f6f1e6; color: #1b1812; text-shadow: none; }
-.touch #options { display: flex; flex-wrap: wrap; gap: 8px; } #options button { padding: 9px 12px; font-size: 14px; background: rgb(0 0 0 / .4); }
+.touch #menu > #gear { display: grid; place-content: center; position: absolute; top: 12px; right: var(--r); width: 48px; height: 48px; background: rgb(18 20 16 / .62); }
+#gear svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 3.6; pointer-events: none; }
+.touch #menu > #gear[aria-expanded="true"] { background: #f6f1e6; color: #1b1812; }
+.touch #menu > #options { display: block; position: absolute; z-index: 1; top: 68px; right: var(--r); width: 250px; padding: 4px 16px; border-radius: 6px; background: rgb(18 20 16 / .92); }
+#options button { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 48px; background: none; border-radius: 0; }
+#options button + button { border-top: 1px solid #ffdc9044; }
+#options button::after { content: ''; width: 42px; height: 24px; border-radius: 12px; background: radial-gradient(circle at 12px, #fff 8.5px, transparent 9.5px) rgb(255 255 255 / .25); }
+#options button[aria-checked="true"]::after { background: radial-gradient(circle at 30px, #fff 8.5px, transparent 9.5px) #6d9c1f; }
 .touch #menu { padding-left: max(6vw, env(safe-area-inset-left)); }
 .touch.upright #turn { display: grid; position: fixed; inset: 0; z-index: 3; place-content: center; justify-items: center; gap: 18px; background: #1b1812; }
 #turn svg { width: 96px; fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
