@@ -103,7 +103,7 @@ function furnish(yards, court) {
     if (d > 5.5 && rand() < (open ? 0.9 : 0.65)) { const p = at(-side * (hw - 2), back + 2.1); trees.push({ x: p.x, z: p.z, s: 0.62 + rand() * 0.25, rot: rand() * 6.28 }); }
     if (d > 3.6) for (let k = 0, n = Math.min(open ? 2 : 4, Math.floor((d - 2.6) / 1.5)); k < n; k++) if (rand() < 0.8) beds.push({ ...at(-side * (hw - 1.9), front - 1.3 - k * 1.5), w: 2.6, d: 0.85, green: rand() < 0.7 });
     if (rand() < 0.4) piles.push(at(side * (hw - 1.4), front - 0.5));
-    if (d > 7 && rand() < 0.4) lines.push(at(side * (hw - 2.3), front - 3.4));
+    if (d > 7 && rand() < 0.4) { const p = at(side * (hw - 2.3), front - 3.4); if (lines.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 9)) lines.push(p); } // ne u sousedů vedle sebe
   });
   // společný dvorek: záhony, dřevo a prádlo u zdí okolních domů, uprostřed zůstane místo
   const [end, next, mid, east, north] = court, wall = (h, u, v) => inside(h, u, -h.hd - v);

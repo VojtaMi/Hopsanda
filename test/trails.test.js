@@ -112,7 +112,7 @@ for (const id of ['kobylka', 'vcela']) test(`Neoficiální pěšiny projde ${id}
 
 test('Ve městě je jediný rozcestník a značky jen na domech a lampách', () => {
   const near = (x, z) => Math.max(Math.abs(x - TOWN.x), Math.abs(z - TOWN.z)) < 80;
-  assert.equal(POSTS.filter(([x, z]) => Math.hypot(x - TOWN.x, z - TOWN.z) < 75).length, 1);
+  assert.equal(POSTS.filter(([x, z]) => Math.hypot(x - TOWN.x, z - TOWN.z) < 125).length, 1);
   const marks = blazes([]).filter((m) => near(m.x, m.z));
   assert.ok(marks.length > 8 && marks.every((m) => m.wall || m.lamp));
 });

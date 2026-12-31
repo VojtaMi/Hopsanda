@@ -19,12 +19,10 @@ export const POSTS = [
   [361.5, 29.5, ['Rozhledna:zluta', 'Zřícenina']],
   [229, 191, ['Zřícenina', 'Rybník']],
   [-36, 239.5, ['Větrný mlýn', 'Viadukt']],
-  [-49.5, 75.5, ['Rybník', 'Městečko']],
-  [-237.5, 114.5, ['Mlýn', 'Pole a sady', 'Městečko']],
   [-268.5, 346, ['Městečko', 'Pole a sady', 'Větrný mlýn']],
   [179.3, -98.4, ['Statky']], // stojí vpravo, ať je od startu čitelný; k rozhledně vedou jen trojúhelníky
   [-225.5, -103.5, ['Statky', 'Hrad', 'Městečko']],
-  // ve městečku stojí jen tenhle kamenný na náměstí, jinak vedou značky na nárožích a lampách
+  // ve městečku a na jeho kraji stojí jen tenhle kamenný na náměstí, jinak vedou značky na nárožích a lampách
   [TOWN.x + 1.5, TOWN.z + 4.6, ['Hrad', 'Rozhledna', 'Rybník:zelena', 'Mlýn'], true],
 ];
 

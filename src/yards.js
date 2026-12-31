@@ -79,12 +79,23 @@ export function createYards(scene, b, fine, glow) {
     for (let r = 0; r < 3; r++) for (let i = 0; i < 6 - r; i++) fine.add(cyl(0.13, 0.13, 0.7, 5), (r + i) % 2 ? 0x9a734a : 0x84603c, (i - (5 - r) / 2) * 0.27, 0.13 + r * 0.23, 0, Math.PI / 2);
     addSolid({ ...p, hw: 0.8, hd: 0.35, top: y + 0.7 });
   }
-  for (const p of TOWN_PLAN.lines) {
-    put(p, fine);
-    for (const v of [-1.7, 1.7]) fine.box(0.09, 2, 0.09, DARK, 0, 0.95, v);
-    fine.box(0.02, 0.02, 3.4, 0xd8d0c0, 0, 1.85, 0);
-    for (let i = 0; i < 4; i++) fine.add(new THREE.PlaneGeometry(0.62, 0.6 + (i % 2) * 0.3), [0xf0ead8, 0x7f9cb8, 0xf0ead8, 0xc8685a][i], 0, 1.52 - (i % 2) * 0.15, -1.15 + i * 0.76, 0, Math.PI / 2);
-  }
+  // --- prádlo: každá šňůra je jinak dlouhá, jinak natočená a visí na ní něco jiného ---
+  const cloth = (pts) => new THREE.ShapeGeometry(new THREE.Shape(pts.map((q) => new THREE.Vector2(...q)))); // visí od nuly dolů
+  const sheet = (w, h) => cloth([[-w / 2, -h], [w / 2, -h], [w / 2, 0], [-w / 2, 0]]);
+  const shirt = (s) => cloth([[-0.24, -0.72], [0.24, -0.72], [0.24, -0.24], [0.42, -0.34], [0.5, -0.18], [0.2, 0], [-0.2, 0], [-0.5, -0.18], [-0.42, -0.34], [-0.24, -0.24]].map(([u, v]) => [u * s, v * s]));
+  const trousers = (s) => cloth([[-0.22, 0], [0.22, 0], [0.27, -0.95], [0.06, -0.95], [0, -0.32], [-0.06, -0.95], [-0.27, -0.95]].map(([u, v]) => [u * s, v * s]));
+  const WHITES = [0xf0ead8, 0xe6e2da, 0xf4f0e6], COLORS = [0x7f9cb8, 0xc8685a, 0xd9b45c, 0x7d9a6a, 0x9a7fa6, 0x4f6a8a, 0xb98a6a, 0xd9a0a8], wash = rng(515), pick = (list) => list[Math.floor(wash() * list.length)];
+  // [šířka, tvar, barva]: povlečení, košile, kalhoty, ručníky, dětské věci a ponožky
+  const ITEMS = [() => [1.35, sheet(1.25, 1.05), pick(WHITES)], () => [0.95, shirt(0.95), pick([...WHITES, ...COLORS])], () => [0.65, trousers(1), pick([0x4f6a8a, 0x6a5a4a, 0x7f9cb8])], () => [0.55, sheet(0.45, 0.75), pick(COLORS)], () => [0.62, shirt(0.6), pick(COLORS)], () => [0.24, sheet(0.13, 0.32), pick([...WHITES, 0x4a4a55])]];
+  const LOADS = [[0, 0, 3], [1, 1, 2, 4], [3, 3, 5, 5, 5, 5, 1], [2, 1, 4, 4], [0, 3, 3, 3], [4, 4, 5, 5, 2], [1, 0]];
+  TOWN_PLAN.lines.forEach((p, i) => {
+    const load = LOADS[i % LOADS.length].map((k) => ITEMS[k]()), used = load.reduce((s, [w]) => s + w, 0), half = Math.min(2, Math.max(1.5, used / 2 + 0.25 + wash() * 0.3)), h = 1.75 + wash() * 0.2;
+    put({ ...p, rot: (p.rot ?? 0) + (i % 3 === 1 ? Math.PI / 2 : 0) + (wash() - 0.5) * 0.5 }, fine);
+    for (const v of [-half, half]) fine.box(0.09, h + 0.2, 0.09, DARK, 0, h / 2 - 0.05, v);
+    fine.box(0.02, 0.02, half * 2, 0xd8d0c0, 0, h, 0);
+    let v = -half + 0.15 + wash() * Math.max(0, half * 2 - 0.3 - used); // volný kus šňůry je pokaždé jinde
+    for (const [w, geo, c] of load) { fine.add(geo, c, 0, h, v + w / 2, 0, Math.PI / 2 + (wash() - 0.5) * 0.12); v += w; }
+  });
 
   // --- před průčelím je jen metr: záhonek, lavička nebo sud ---
   for (const h of TOWN_PLAN.houses) {
