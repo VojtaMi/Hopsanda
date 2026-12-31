@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 import { BEZDEZ, lowerDist } from './bezdez.js';
+import { createBeside, createHvozd, hvozdRise, hvozdShade } from './hvozd.js';
+import { farHeight, paintWoods, woodland } from './farwoods.js';
 import { BED, bankDist, bankGrass, bedHeight, bedSize, brookDist, digBrook, inBed, waterwayDist } from './brookbed.js';
 export { BROOK, FLUME, waterwayDist } from './brookbed.js';
 
@@ -184,7 +186,7 @@ export function rawHeight(x, z, natural = false) {
   h += 58 * (0.35 * smooth(10, 250, x) + 0.65 * clamp((x - 5) / 250));
   h += 24 * Math.exp(-(((x - LOOKOUT.x) ** 2 + (z - LOOKOUT.z) ** 2) / 70 ** 2));
   h += smooth(430, 1500, r) * (fbm(x / 520 + 9, z / 520 + 3, 4) * 300 - 60);
-  h += 330 * Math.exp(-Math.hypot(x - 90, z + 1350) / 330); // Ještěd na obzoru
+  h += hvozdRise(x, z); // Hvozd na obzoru
   if (natural) return h;
   h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
   h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
@@ -608,25 +610,23 @@ export function createTerrain(scene, hills = 150) {
     for (const { mesh, far } of parts) mesh.visible = !(far.visible = mesh.geometry.boundingBox.distanceToPoint(camera.position) > range);
   };
 
-  // vzdálené kopce: hrubá síť, pod hratelnou plochou zapuštěná
+  // vzdálené kopce: hrubá síť, pod hratelnou plochou zapuštěná. U okraje jen málo, jinak by za ním byl tmavý příkop.
+  const paint = (x, z, h, out) => paintWoods(x, z, Math.max(woodland(x, z), hvozdShade(x, z)), 0.8 * smooth(HALF + 20, HALF + 380, Math.max(Math.abs(x), Math.abs(z))), colorAt(x, z, h, out));
   const far = new THREE.PlaneGeometry(6000, 6000, hills, hills).rotateX(-Math.PI / 2);
   const fp = far.attributes.position, fc = new Float32Array(fp.count * 3);
   for (let k = 0; k < fp.count; k++) {
-    const x = fp.getX(k), z = fp.getZ(k), h = rawHeight(x, z), inside = Math.max(Math.abs(x), Math.abs(z)) < HALF - 1;
-    fp.setY(k, inside ? h - 40 : h);
-    colorAt(x, z, h, c);
-    if (fbm(x / 260, z / 260, 3) > 0.48) c.lerp(new THREE.Color(0.03, 0.06, 0.035), 0.75);
+    const x = fp.getX(k), z = fp.getZ(k), h = rawHeight(x, z);
+    fp.setY(k, h);
+    paint(x, z, h, c);
     c.toArray(fc, k * 3);
   }
   far.setAttribute('color', new THREE.BufferAttribute(fc, 3));
-  far.computeVertexNormals();
-  group.add(new THREE.Mesh(far, new THREE.MeshLambertMaterial({ vertexColors: true })));
-
-  // vysílač na Ještědu
-  const prof = [[17, 0], [12, 10], [8, 24], [5, 44], [3, 66], [1.6, 82], [0.5, 100], [0, 112]].map(([r, y]) => new THREE.Vector2(r, y));
-  const tower = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), new THREE.MeshLambertMaterial({ color: 0xb9b4bd }));
-  tower.position.set(90, rawHeight(90, -1350) - 4, -1350);
-  group.add(tower);
+  far.computeVertexNormals(); // ještě před zapuštěním, ať okraj navazuje i stínem
+  for (let k = 0; k < fp.count; k++) { const d = HALF - Math.max(Math.abs(fp.getX(k)), Math.abs(fp.getZ(k))); if (d > 1) fp.setY(k, fp.getY(k) - (d > 70 ? 40 : 1800 / hills)); }
+  const horizon = new THREE.Group();
+  horizon.add(createBeside(farHeight(far, 6000, hills)), createHvozd(far, 6000, hills, rawHeight, paint), new THREE.Mesh(far, new THREE.MeshLambertMaterial({ vertexColors: true })));
+  horizon.traverse((o) => { o.renderOrder = 2; }); // až po všem blízkém, zakryté pixely se pak nepočítají
+  group.add(horizon);
   scene.add(group);
 
   const dataTex = new THREE.DataTexture(tex, W, W, THREE.RGBAFormat, THREE.HalfFloatType);
