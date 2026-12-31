@@ -82,6 +82,15 @@ test('Společný dvorek je volný, koruna stromu neleze do domů a stůl je stra
   for (const y of TOWN_PLAN.yards) assert.ok(apart({ ...table, hw: 3, hd: 3 }, y, 0));
   assert.ok(Math.hypot(tree.x - table.x, tree.z - table.z) > 3 && near(table, pathPoints.flat()) > 20);
 });
+test('Severní sad je rozházený mimo domy, zahrady i cesty', () => {
+  const { orchard, yards, lines } = TOWN_PLAN;
+  assert.ok(orchard.length >= 12);
+  orchard.forEach((t, i) => {
+    for (const o of [...houses, ...yards]) assert.ok(apart({ ...t, rot: 0, hw: 1.5, hd: 1.5 }, o, 0), `strom ${i}`);
+    assert.ok(pathDist(t.x, t.z) > 6 && near(t, lines) > 2.4, `strom ${i} překáží`);
+    assert.ok(near(t, orchard.filter((o) => o !== t)) > 5);
+  });
+});
 test('Červená i zelená jsou ve městě vyznačené', () => {
   const marks = blazes([]).filter((m) => m.lamp || m.wall);
   for (const id of ['cervena', 'zelena']) assert.ok(marks.filter((m) => m.id === id).length >= 3, id);

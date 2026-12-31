@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { PathFinder } from '../src/missions.js';
 import { BROOK, CELL, FARMS, FOOTPATHS, HALF, SPRING_TRAIL, springAxis, TRAILS, forestAt, heightAt, pathDist, pathPoints, TOWN } from '../src/terrain.js';
-import { FORK, POSTS, blazes, directions, gateways, turns } from '../src/trails.js';
+import { FORK, POSTS, blazes, directions, turns } from '../src/trails.js';
 import { Player } from '../src/player.js';
 
 const added = pathPoints.slice(4);
@@ -110,8 +110,9 @@ for (const id of ['kobylka', 'vcela']) test(`Neoficiální pěšiny projde ${id}
   }
 });
 
-test('Z náměstí ukazují tabulky k hradu, k rybníku i na východ a ve městě je jediný rozcestník', () => {
-  const marks = gateways(), rel = (m) => [m.x - TOWN.x, m.z - TOWN.z], from = (id, side) => marks.filter((m) => m.id === id && side(...rel(m)));
-  assert.ok(from('cervena', (x) => x < 0).length && from('cervena', (x) => x > 0).length && from('zelena', (x, z) => x < 0 && z > 0).length);
+test('Ve městě je jediný rozcestník a značky jen na domech a lampách', () => {
+  const near = (x, z) => Math.max(Math.abs(x - TOWN.x), Math.abs(z - TOWN.z)) < 80;
   assert.equal(POSTS.filter(([x, z]) => Math.hypot(x - TOWN.x, z - TOWN.z) < 75).length, 1);
+  const marks = blazes([]).filter((m) => near(m.x, m.z));
+  assert.ok(marks.length > 8 && marks.every((m) => m.wall || m.lamp));
 });

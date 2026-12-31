@@ -561,7 +561,9 @@ export function createTerrain(scene, hills = 150) {
       float gap = smoothstep(0.38,0.49,max(cf.x,cf.y))*fd;
       vec3 cob = mix(vec3(0.17,0.15,0.15), vec3(0.29,0.26,0.24), th(floor(cb)))*(1.0-0.6*gap);
       diffuseColor.rgb = mix(diffuseColor.rgb, cob, vMask.y);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.93, vMask.y);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.93, vMask.y);')
+      // dlažba se vůbec neleskne, proti nízkému slunci by vypadala jako mokrá
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 1.0 - vMask.y; reflectedLight.indirectSpecular *= 1.0 - vMask.y;');
   };
   group.add(brookGround(col, mask, geo.attributes.normal.array, mat));
   // pod jemnou sítí potoka hrubá není

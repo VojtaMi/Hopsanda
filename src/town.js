@@ -114,6 +114,11 @@ function furnish(yards, court) {
   return { fences, walls, barns, sheds, beds, trees, piles, lines, seat };
 }
 
+/** Volný ovocný sad na severním kraji: posun od středu města a velikost. U domů hustší, k lesu řidší. */
+const ORCHARD = [[-2, -75.5, 0.9], [8.6, -77.5, 0.8], [-8.5, -81.5, 1.05], [17.5, -75.6, 0.85], [2.6, -82.5, 1], [13.8, -84.5, 0.95], [21, -81, 1.05], [-27.5, -84.5, 0.9], [-19.5, -87, 1], [4.5, -91.5, 1.1], [25.5, -88, 0.9], [15.5, -94, 0.85], [35.5, -87.5, 1], [-6, -90.5, 0.8]];
+/** Severní zahrady, které se otevřely do sadu. */
+const opened = (y) => y.z - TOWN.z < -75 && y.x - TOWN.x < 24;
+
 /** Domy { x, z, rot, w, d, h } a lampy podél ulic. */
 export function townPlan() {
   const rand = rng(6), houses = [], lamps = [], taken = [CHURCH, HALL];
@@ -178,11 +183,17 @@ export function townPlan() {
   // dvorek, který by zasahoval na hřbitůvek, zmizí i s vybavením
   const clear = (p) => apart({ ...p, rot: 0, hw: 0.1, hd: 0.1 }, CHURCHYARD.area, 0), stuff = furnish(yards, court);
   for (const k of ['fences', 'sheds', 'beds', 'trees', 'piles', 'lines']) stuff[k] = stuff[k].filter(clear);
-  return { houses, lamps, yards: yards.filter(clear), passages: [pass], ...stuff };
+  // severní zahrady se otevřely do sadu: zbylo v nich prádlo, dřevo a záhon u zdi, ploty jen k sousedům
+  const open = yards.filter(opened), kept = yards.filter((y) => !opened(y)), over = (list, p, m) => list.some((y) => !apart({ ...p, rot: 0, hw: 0.05, hd: 0.05 }, y, m));
+  for (const k of ['fences', 'sheds', 'trees']) stuff[k] = stuff[k].filter((p) => !over(open, p, 0.4) || over(kept, p, 0.4));
+  stuff.beds = stuff.beds.filter((p) => !open.some((y) => over([y], p, 0) && p.z - y.z < y.hd - 1.5));
+  const orchard = ORCHARD.map(([x, z, s], i) => ({ x: TOWN.x + x, z: TOWN.z + z, s, rot: i * 2.4 }));
+  stuff.trees.push(...orchard);
+  return { houses, lamps, yards: kept.filter(clear), passages: [pass], orchard, ...stuff };
 }
 export const TOWN_PLAN = townPlan();
 /** Kam se ve městě dají namalovat turistické značky: lampy a přední nároží domů. Nároží má normálu rot a stranu u. */
 export const MARK_SPOTS = [
   ...TOWN_PLAN.lamps.map((p) => ({ ...p, r: 0.1, lamp: true })),
   ...TOWN_PLAN.houses.flatMap((h) => [-1, 1].map((u) => ({ x: h.x + u * h.hw * Math.cos(h.rot) + h.hd * Math.sin(h.rot), z: h.z - u * h.hw * Math.sin(h.rot) + h.hd * Math.cos(h.rot), rot: h.rot, u, r: 0.1, wall: true }))),
-].filter((p) => pathDist(p.x, p.z) > 1.51);
+].filter((p) => pathDist(p.x, p.z) > 1.6); // roh těsně u cesty ne, značka by koukala do zdi

@@ -11,14 +11,10 @@ const PANEL = 2.4, WOOD = 0x7a5838, DARK = 0x5a3d28;
 const cyl = (a, b, h, n = 8, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open);
 const BLOOMS = [0xd8433a, 0xe8b23a, 0xd76aa0, 0xf0ead8];
 
-/** Díl laťkového plotu dlouhý PANEL metrů, latě jsou jen plochy. Do dálky zbudou dva pruhy. */
-function picket() {
-  const near = new Builder(), far = new Builder(), lath = new THREE.ShapeGeometry(new THREE.Shape([[-0.055, 0.1], [0.055, 0.1], [0.055, 0.98], [0, 1.08], [-0.055, 0.98]].map((p) => new THREE.Vector2(...p))));
-  near.box(0.12, 1.3, 0.12, DARK, -PANEL / 2, 0.45, 0);
-  for (const y of [0.32, 0.8]) near.add(new THREE.PlaneGeometry(PANEL, 0.09), WOOD, 0, y, 0.03);
-  for (let i = 0; i < 9; i++) near.add(lath, i % 3 ? 0x957048 : 0x8a6641, -PANEL / 2 + 0.2 + i * 0.255, 0, 0.05);
-  far.add(new THREE.PlaneGeometry(PANEL, 0.36), 0x876440, 0, 0.32, 0).add(new THREE.PlaneGeometry(PANEL, 0.34), 0x8f6b45, 0, 0.82, 0);
-  return [near.geometry(), far.geometry()];
+/** Díl plotu ze dvou vodorovných prken dlouhý PANEL metrů, zblízka i zdálky stejný, aby nepřeskakoval. */
+function planks() {
+  const g = new Builder().box(0.13, 1.35, 0.13, DARK, -PANEL / 2, 0.42, 0).box(PANEL, 0.24, 0.05, 0x8a6641, 0, 0.36, 0.08).box(PANEL, 0.24, 0.05, 0x957048, 0, 0.8, 0.08).geometry();
+  return [g, g];
 }
 /** Díl zastřiženého živého plotu, zblízka i zdálky stejný. Přesahuje, ať jsou rohy plné. */
 function hedgerow() {
@@ -32,11 +28,11 @@ export function createYards(scene, b, fine, glow) {
 
   // --- ploty ---
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.5, side: THREE.DoubleSide });
-  const fences = [picket(), hedgerow()].map(([near, far], k) => {
+  const fences = [planks(), hedgerow()].map(([near, far], k) => {
     const places = TOWN_PLAN.fences.filter((f) => f.hedge === (k === 1)).map(({ a, b: e }) => {
       const ha = heightAt(a.x, a.z), hb = heightAt(e.x, e.z), dx = e.x - a.x, dz = e.z - a.z, l = Math.hypot(dx, dz);
       addSolid({ x: (a.x + e.x) / 2, z: (a.z + e.z) / 2, rot: Math.atan2(-dz, dx), hw: l / 2, hd: k ? 0.24 : 0.1, top: Math.max(ha, hb) + 1.05, noStand: true });
-      // zkosí se podle svahu, latě zůstanou svisle
+      // zkosí se podle svahu, sloupky zůstanou svisle
       return new THREE.Matrix4().makeBasis(new THREE.Vector3(dx / PANEL, (hb - ha) / PANEL, dz / PANEL), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dz / l, 0, dx / l)).setPosition((a.x + e.x) / 2, (ha + hb) / 2, (a.z + e.z) / 2);
     });
     return createLod(scene, near, far, mat, places, k ? 24 : 30, false);
@@ -217,7 +213,7 @@ export function createYards(scene, b, fine, glow) {
     put(NOOK.tree, b); b.add(cyl(0.95, 1, 0.3, 10), 0x8f8576, 0, 0.03, 0).add(cyl(0.8, 0.8, 0.04, 10), 0x4a3220, 0, 0.19, 0);
   }
 
-  // --- pracovní kout u Hradní: litinová pumpa nad korytem, vozík se senem, pytle a bedny ---
+  // --- pracovní kout u Hradní: litinová pumpa nad korytem a kamenný truhlík s květinami ---
   {
     const p = WORKYARD.pump, y = put(p, b, fine), G = 0x1f4a38, L = 0x2a5c47, S = 0x9a9082;
     // koryto podél zdi, voda sahá skoro po okraj
@@ -232,21 +228,26 @@ export function createYards(scene, b, fine, glow) {
     addSolid({ x: p.x + 1.7, z: p.z, hw: 1.3, hd: 0.52, top: y + 0.6 }); addSolid({ x: p.x - 0.25, z: p.z, r: 0.42, top: y + 1.9, noStand: true });
 
     const h = TOWN_PLAN.houses.reduce((q, o) => (Math.hypot(o.x - TOWN.x + 35.3, o.z - TOWN.z + 35.9) < Math.hypot(q.x - TOWN.x + 35.3, q.z - TOWN.z + 35.9) ? o : q));
-    const cart = inside(h, h.hw + 1.55, 0.9), cy = put(cart, b, fine);
-    b.box(1.25, 0.1, 2.3, 0x8a6440, 0, 0.78, 0);
-    for (const s of [-1, 1]) {
-      b.box(0.07, 0.42, 2.3, 0x7a5838, s * 0.66, 1, 0, 0, 0, -s * 0.18).box(0.08, 0.08, 1.7, WOOD, s * 0.45, 0.62, 1.85, 0.2);
-      b.add(new THREE.TorusGeometry(0.55, 0.06, 5, 14), 0x5a4030, s * 0.82, 0.55, -0.1, 0, Math.PI / 2);
-      for (let i = 0; i < 4; i++) fine.box(0.05, 1.05, 0.05, WOOD, s * 0.82, 0.55, -0.1, i * Math.PI / 4);
+    const pot = inside(h, h.hw + 1.75, 0.6), py = put(pot, b, fine);
+    b.add(cyl(1.02, 1.1, 0.22, 16), 0xa79c8e, 0, 0.06, 0).add(cyl(1.12, 0.86, 0.62, 16), 0xb8ad9c, 0, 0.44, 0).add(cyl(1.22, 1.16, 0.14, 16), 0xcabfad, 0, 0.8, 0).add(cyl(1.06, 1.06, 0.06, 16), 0x4a3220, 0, 0.86, 0);
+    b.add(new THREE.IcosahedronGeometry(0.98, 1).scale(1, 0.34, 1), 0x4d6f2d, 0, 0.92, 0).add(new THREE.IcosahedronGeometry(0.5, 1).scale(1, 0.95, 1), 0x587f33, 0, 1.3, 0);
+    for (let i = 0; i < 26; i++) { // květy: venku červené, uprostřed bílé a růžové
+      const ring = i < 15 ? 0 : 1, a = (i - ring * 15) / (ring ? 11 : 15) * 6.283 + ring * 0.2;
+      b.add(new THREE.IcosahedronGeometry(0.15 + rand() * 0.05, 0), ring ? [0xf0ead8, 0xd76aa0][i % 2] : [0xd8433a, 0xc93430, 0xe0584a][i % 3], Math.cos(a) * (ring ? 0.62 : 0.94), ring ? 1.24 : 1.03, Math.sin(a) * (ring ? 0.62 : 0.94), i, i);
     }
-    b.box(1.3, 0.4, 0.07, 0x7a5838, 0, 1, -1.15).add(cyl(0.05, 0.05, 1.7, 6), DARK, 0, 0.55, -0.1, 0, 0, Math.PI / 2);
-    b.add(new THREE.IcosahedronGeometry(0.75, 1).scale(0.85, 0.72, 1.4), 0xc9a94e, 0, 1.12, 0).add(new THREE.IcosahedronGeometry(0.45, 0).scale(1, 0.8, 1.2), 0xd6b85e, 0.12, 1.5, -0.3);
-    addSolid({ ...cart, hw: 0.9, hd: 1.25, top: cy + 1.4 });
+    addSolid({ x: pot.x, z: pot.z, r: 1.15, top: py + 0.95 });
+  }
 
-    const crate = inside(h, h.hw + 0.65, -2.1), k = put(crate, b, fine);
-    b.box(0.85, 0.65, 0.8, 0x94703f, 0, 0.3, 0).box(0.7, 0.55, 0.65, 0x84603c, 0.05, 0.9, 0.02, 0, 0.3).box(0.75, 0.6, 0.75, 0x8a6440, 0.02, 0.28, -0.95, 0, -0.15);
-    for (const [u, v, s] of [[0.75, 0.55, 1], [0.35, 0.95, 0.9]]) b.add(new THREE.IcosahedronGeometry(0.38 * s, 1).scale(0.85, 1.1, 0.75), 0xc4b089, u, 0.33, v, 0, u).add(cyl(0.06, 0.1, 0.14, 6), 0xb09a70, u, 0.76 * s, v);
-    addSolid({ ...crate, hw: 0.5, hd: 1.3, top: k + 1 });
+  // --- ovocný sad na severním kraji: žebřík opřený o strom a košíky jablek ---
+  {
+    const t = TOWN_PLAN.orchard[2], y = put({ ...t, rot: 0.9 }, b, fine), top = 2.3 * t.s, foot = 1.15, tilt = -Math.atan2(foot - 0.3, top), L = Math.hypot(foot - 0.3, top) + 0.35;
+    for (const s of [-1, 1]) b.box(0.07, L, 0.07, 0x8f6b45, s * 0.24, top / 2, (foot + 0.3) / 2, tilt);
+    for (let i = 1; i < 8; i++) fine.box(0.46, 0.045, 0.045, WOOD, 0, top * i / 8, foot - (foot - 0.3) * i / 8);
+    for (const [u, v] of [[0.95, 1.2], [-0.8, 1.45], [1.4, 0.75]]) {
+      fine.add(cyl(0.3, 0.22, 0.34, 9), 0xa8824c, u, 0.15, v).add(cyl(0.32, 0.32, 0.05, 9), 0x8a6640, u, 0.32, v);
+      for (let i = 0; i < 6; i++) fine.add(new THREE.IcosahedronGeometry(0.09, 0), i % 3 ? 0xc8301f : 0xd9b53a, u + Math.cos(i * 1.26) * (i ? 0.16 : 0), i ? 0.37 : 0.42, v + Math.sin(i * 1.26) * (i ? 0.16 : 0));
+    }
+    addSolid({ x: t.x + Math.sin(0.9) * 0.8, z: t.z + Math.cos(0.9) * 0.8, r: 0.35, top: y + 1.6, noStand: true });
   }
 
   // --- kaplička ---

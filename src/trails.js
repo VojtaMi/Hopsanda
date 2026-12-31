@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder.js';
 import { addSolid } from './solids.js';
-import { MARK_SPOTS, TOWN_PLAN, inside } from './town.js';
-import { CASTLE, SPRING_TRAIL, STREETS, TOWN, TRAILS, VIADUCT, heightAt, pathDist, pathPoints } from './terrain.js';
+import { MARK_SPOTS } from './town.js';
+import { CASTLE, SPRING_TRAIL, TOWN, TRAILS, VIADUCT, heightAt, pathDist, pathPoints } from './terrain.js';
 
 const WHITE = 0xf2efe6, WOOD = 0x6b4a2f, SPACING = 42, STRIPE = 0.065;
 
@@ -24,7 +24,7 @@ export const POSTS = [
   [-268.5, 346, ['Městečko', 'Pole a sady', 'Větrný mlýn']],
   [179.3, -98.4, ['Statky']], // stojí vpravo, ať je od startu čitelný; k rozhledně vedou jen trojúhelníky
   [-225.5, -103.5, ['Statky', 'Hrad', 'Městečko']],
-  // ve městečku stojí jen tenhle kamenný na náměstí, jinak vedou značky a tabulky na domech
+  // ve městečku stojí jen tenhle kamenný na náměstí, jinak vedou značky na nárožích a lampách
   [TOWN.x + 1.5, TOWN.z + 4.6, ['Hrad', 'Rozhledna', 'Rybník:zelena', 'Mlýn'], true],
 ];
 
@@ -94,7 +94,7 @@ export function blazes(trees) {
     const aside = spring ? 1.9 : 3; // odbočka je úzká
     for (let i = 1; i < pts.length - 2; i++) {
       run += gap(pts[i], pts[i - 1]);
-      const town = Math.max(Math.abs(pts[i].x - TOWN.x), Math.abs(pts[i].z - TOWN.z)) < 66;
+      const town = Math.max(Math.abs(pts[i].x - TOWN.x), Math.abs(pts[i].z - TOWN.z)) < 82;
       if (run < (town ? 18 : every)) continue;
       const p = pts[i], q = pts[i + 1], l = gap(p, q), dx = (q.x - p.x) / l, dz = (q.z - p.z) / l;
       if (Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) < 30) continue;
@@ -135,25 +135,6 @@ export function turns(trees) {
       out.push({ ...spot, id, color, dx, dz, right: bend > 0, tree: !!tree });
       last = i;
     }
-  }
-  return out;
-}
-
-/** Kde značené trasy opouštějí náměstí: nároží po obou stranách ulice a šipka do ní. */
-export function gateways() {
-  // přední nároží domů: průčelí i boční stěna, u je strana, na které roh v té stěně leží
-  const corners = TOWN_PLAN.houses.flatMap((h) => [-1, 1].flatMap((u) => { const p = inside(h, u * h.hw, h.hd); return [{ x: p.x, z: p.z, rot: h.rot, u }, { x: p.x, z: p.z, rot: h.rot + u * Math.PI / 2, u: -u }]; })), out = [];
-  for (const { pts } of STREETS.filter((s) => s.main)) {
-    const trail = TRAILS.find((t) => t.parts.some((q) => q.includes(pts[0]))); if (!trail) continue;
-    const away = (p) => Math.hypot(p.x - TOWN.x, p.z - TOWN.z), mouth = pts.reduce((b, p) => (away(p) < away(b) ? p : b)), found = [];
-    for (const s of [...corners].sort((a, b) => gap(a, mouth) - gap(b, mouth))) {
-      const nx = Math.sin(s.rot), nz = Math.cos(s.rot), ax = Math.cos(s.rot), az = -Math.sin(s.rot);
-      const facing = (nx * (TOWN.x - s.x) + nz * (TOWN.z - s.z)) / away(s), along = (mouth.x - s.x) * ax + (mouth.z - s.z) * az;
-      if (gap(s, mouth) > 14 || found.length === 2) break;
-      if (facing < 0.45 || along * s.u < 0 || Math.max(Math.abs(s.x - TOWN.x) - 37, Math.abs(s.z - TOWN.z) - 31) > 0 || found.some((f) => f.u === s.u)) continue;
-      found.push({ x: s.x - s.u * 0.5 * ax, z: s.z - s.u * 0.5 * az, rot: s.rot, u: s.u, right: along > 0, color: trail.color, id: trail.id });
-    }
-    out.push(...found);
   }
   return out;
 }
@@ -212,13 +193,13 @@ export function createTrails(scene, { spruces, leafy }) {
     arrow(b, m.color, 0.02, (g) => g.rotateZ(m.right ? 0 : Math.PI).translate(0, h, m.tree ? m.r + 0.04 : 0.135));
   }
 
-  for (const m of gateways()) { // tabulka se šipkou na nároží, kudy trasa opouští náměstí
-    b.at(m.x, heightAt(m.x, m.z), m.z, m.rot).box(0.86, 0.5, 0.05, 0x5a3d28, 0, 2.86, 0.03);
-    arrow(b, m.color, 0.02, (g) => g.rotateZ(m.right ? 0 : Math.PI).scale(1.55, 1.55, 1).translate(0, 2.86, 0.07));
-  }
-
   // --- rozcestníky: ramena míří po cestě, popisky jsou v jedné textuře ---
-  const arms = POSTS.flatMap(([x, z, names, stone]) => names.map((name, k) => ({ x, z, k, stone, ...directions(x, z, name) })));
+  const arms = POSTS.flatMap(([x, z, names, stone]) => {
+    const own = names.map((name, k) => ({ x, z, k, stone, ...directions(x, z, name) }));
+    // na kamenném sloupu jsou ramena mířící jinam ve stejné výšce, hned pod hlavicí
+    if (stone) own.forEach((a, i) => { a.k = 0; while (own.slice(0, i).some((o) => o.k === a.k && o.dx * a.dx + o.dz * a.dz > 0.5)) a.k++; });
+    return own;
+  });
   const rows = arms.length, canvas = document.createElement('canvas');
   canvas.width = 512; canvas.height = rows * 64;
   const g = canvas.getContext('2d'), planes = [];
