@@ -101,3 +101,9 @@ kbd { font: inherit; min-width: 74px; text-align: center; border: 1px solid rgb(
   .touch #cards { grid-template-columns: 1fr 1fr; max-width: none; } .touch #cards small { display: none; } .touch #cards span { font-size: 13px; }
   .touch #menu > #play { padding: 11px 34px; }
 }
+@media (min-width: 700px) and (min-height: 600px) { /* tablet */
+  .touch #missions { transform: scale(.96); } .touch #status { transform: translateX(-50%) scale(.96); }
+  .touch #mini { width: 118px; } #openmap { width: 130px; height: 130px; } #tools { right: calc(var(--r) + 132px); grid-template-columns: 56px; gap: 8px; }
+  #tools button { height: 56px; } #tools svg { width: 30px; } #tools [data-act="swap"] svg { width: 46px; }
+  #jump { width: 124px; height: 124px; } #jump svg { width: 46px; } #jump span { font-size: 14px; max-width: 96px; }
+}
