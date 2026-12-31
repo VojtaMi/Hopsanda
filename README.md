@@ -43,7 +43,7 @@ Pak otevři v prohlížeči adresu, kterou příkaz vypíše.
 | H | Nápověda |
 | N | Zvuk |
 | G | Režim grafiky |
-| P | Výkon a FPS |
+| P | Výkon, FPS a souřadnice |
 | Esc | Hlavní menu |
 
 ### Na telefonu a tabletu
