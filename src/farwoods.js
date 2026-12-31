@@ -1,6 +1,6 @@
 // Lesy na vzdálených kopcích: společné barvy a nejjednodušší stromky, ať k sobě obzor ladí.
 import * as THREE from 'three';
-import { lerp, smooth, fbm, rng } from './utils.js';
+import { smooth, fbm, rng } from './utils.js';
 
 const MEADOW = new THREE.Color(0.14, 0.17, 0.05), WOOD = new THREE.Color(0.03, 0.055, 0.028), LEAF = new THREE.Color(0.06, 0.072, 0.028);
 /** Kde na vzdálených kopcích roste les, 0–1. */
@@ -32,10 +32,13 @@ export function plant(spots) {
 /** Náhodný stromek na místě x, z. */
 export const sapling = (random, x, y, z) => ({ x, y, z, s: 0.75 + random() * 0.55, turn: random() * 6, shade: 0.8 + random() * 0.45, leaf: random() < leafy(x, z) });
 
-const NEAR = 560, FAR = 1750, STEP = 21, SECTORS = 8;
-/** Řídké stromky na hrubých kopcích far, nejvíc na hřebenech, kde kreslí obrys. skip(x, z) vynechá místa s vlastním lesem. */
-export function createFarWoods(far, span, cells, skip) {
-  const p = far.attributes.position, cell = span / cells, random = rng(260), sectors = Array.from({ length: SECTORS }, () => []);
+const NEAR = 850, FAR = 2300, TURN = Math.PI * 2, RAYS = 1500, SECTORS = 8;
+/**
+ * Les na obrysu hrubých kopců far: z každého místa views najde, kde se země stýká s oblohou, a tam vysadí hustý pás smrků.
+ * Na svazích žádné stromky nejsou, jednotlivě by vypadaly jako rozsypané tečky. skip(x, z) vynechá místa s vlastním lesem.
+ */
+export function createSkyline(far, span, cells, views, skip) {
+  const p = far.attributes.position, cell = span / cells, random = rng(260), sectors = Array.from({ length: SECTORS }, () => []), taken = new Set();
   const at = (i, j) => p.getY(j * (cells + 1) + i);
   /** Výška přesně na trojúhelníku hrubé sítě. */
   const ground = (x, z) => {
@@ -43,17 +46,19 @@ export function createFarWoods(far, span, cells, skip) {
     return u + v <= 1 ? at(i, j) + (at(i + 1, j) - at(i, j)) * u + (at(i, j + 1) - at(i, j)) * v
       : at(i + 1, j + 1) + (at(i, j + 1) - at(i + 1, j + 1)) * (1 - u) + (at(i + 1, j) - at(i + 1, j + 1)) * (1 - v);
   };
-  for (let gz = -FAR; gz < FAR; gz += STEP) for (let gx = -FAR; gx < FAR; gx += STEP) {
-    const x = gx + random() * STEP, z = gz + random() * STEP, luck = random(), r = Math.hypot(x, z);
-    if (Math.max(Math.abs(x), Math.abs(z)) < NEAR || r > FAR || skip(x, z)) continue;
-    const woods = woodland(x, z);
-    if (luck > woods) continue;
-    const y = ground(x, z), ridge = y - (ground(x - 90, z) + ground(x + 90, z) + ground(x, z - 90) + ground(x, z + 90)) / 4;
-    if (luck > woods * lerp(0.22, 0.9, smooth(0, 9, ridge))) continue;
-    const tree = sapling(random, x, y - 1, z);
-    tree.shade *= lerp(2, 1, smooth(650, 1150, r)); // blíž je méně oparu, barva musí navázat na stromy ve hře
-    if (r < 950) tree.leaf = false;
-    sectors[Math.floor((Math.atan2(z, x) / (Math.PI * 2) + 0.5) * SECTORS) % SECTORS].push(tree);
+  for (const view of views) for (let k = 0; k < RAYS; k++) {
+    const a = k / RAYS * TURN, dx = Math.cos(a), dz = Math.sin(a);
+    let best = -Infinity, reach = 0;
+    for (let r = 400; r < FAR; r += 20) {
+      const slope = (ground(view.x + dx * r, view.z + dz * r) - view.y) / r;
+      if (slope > best) { best = slope; reach = r; }
+    }
+    for (let row = 0; row < 2; row++) {
+      const r = reach + (random() - 0.6) * 26, x = view.x + dx * r, z = view.z + dz * r, spot = Math.round(x / 7) + ',' + Math.round(z / 7);
+      if (Math.hypot(x, z) < NEAR || skip(x, z) || taken.has(spot) || random() > smooth(0.4, 0.46, fbm(x / 170 + 7, z / 170 + 3, 2))) continue;
+      taken.add(spot);
+      sectors[Math.floor((Math.atan2(z, x) / TURN + 0.5) * SECTORS) % SECTORS].push({ ...sapling(random, x, ground(x, z) - 1, z), leaf: false });
+    }
   }
   const group = new THREE.Group();
   for (const spots of sectors) if (spots.length) group.add(...plant(spots)); // po výsečích, ať se mimo záběr nekreslí

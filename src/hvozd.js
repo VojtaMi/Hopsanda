@@ -1,7 +1,7 @@
 // Hvozd na obzoru: široký zalesněný kopec se dvěma vrcholy, na západním stojí kamenná rozhledna s chatou, na východním horská bouda.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
-import { paintWoods, plant, sapling, woodland } from './farwoods.js';
+import { paintWoods, plant, sapling } from './farwoods.js';
 import { lerp, smooth, fbm, noise, rng } from './utils.js';
 
 export const HVOZD = { x: 90, z: -1350 };
@@ -38,16 +38,19 @@ export function hvozdHeight(x, z, raw) {
 
 /** Kus krajiny s vlastní sítí a lesem. */
 export const onHvozd = (x, z) => Math.abs(x - HVOZD.x) < REACH.side && z - HVOZD.z > -REACH.north && z - HVOZD.z < REACH.south;
-/** Kolik lesa roste na svahu, 0–1. Před stavbami je vykácený výhled, k okraji les přechází do řídkého lesa okolních kopců. */
-function woods(dx, dz, sparse) {
+/** Vzdálenost od středu kopce, 1 je na okraji vlastní sítě. Okraj lesa je nepravidelný. */
+const rim = (dx, dz) => Math.hypot(dx / REACH.side, dz / REACH.south) + (fbm(dx / 110 + 4, dz / 110 + 9, 3) - 0.5) * 0.4;
+/** Tmavá země kolem lesa, 0–1. Přesahuje na sousední kopce, ať na sebe plynule navazují. */
+export const hvozdShade = (x, z) => smooth(1.4, 0.95, rim(x - HVOZD.x, z - HVOZD.z));
+/** Kolik lesa roste na svahu, 0–1. Hustý je až po okraj, jen před stavbami je vykácený výhled. */
+function woods(dx, dz) {
   let open = 0;
   for (const p of [TOWER, LODGE]) open = Math.max(open, smooth(44, 32, Math.hypot(dx - p.x - p.yard, (dz - p.z) * (dz > p.z ? 0.6 : 1))));
-  const own = smooth(0.2, 0.27, fbm(dx / 60 + 80, dz / 60 + 12, 3));
-  return (1 - open) * lerp(woodland(dx + HVOZD.x, dz + HVOZD.z) * sparse, own, smooth(0.95, 0.42, Math.hypot(dx / REACH.side, dz / REACH.south)));
+  return (1 - open) * smooth(0.2, 0.27, fbm(dx / 60 + 80, dz / 60 + 12, 3)) * smooth(0.97, 0.9, rim(dx, dz)) * smooth(1, 0.96, Math.hypot(dx / REACH.side, dz / REACH.south));
 }
 function tint(x, z, base, out) {
   const dx = x - HVOZD.x, dz = z - HVOZD.z;
-  return paintWoods(x, z, woods(dx, dz, 1), inside(dx, dz), out.copy(base));
+  return paintWoods(x, z, Math.max(woods(dx, dz), hvozdShade(x, z) * smooth(0.75, 0.95, rim(dx, dz))), inside(dx, dz), out.copy(base));
 }
 
 /** Sedlová střecha: hřeben vede podél x. */
@@ -83,12 +86,11 @@ function buildings(height) {
   return b.geometry();
 }
 
-/** Les je na hřebeni hustý a dolů řídne. */
 function forest(height) {
   const random = rng(749), step = 10.5, spots = [];
   for (let dz = -45; dz < REACH.south; dz += step) for (let dx = -REACH.side; dx < REACH.side; dx += step) {
     const x = dx + (random() - 0.5) * step, z = dz + (random() - 0.5) * step;
-    if (random() < woods(x, z, 0.12)) spots.push(sapling(random, x + HVOZD.x, height(x + HVOZD.x, z + HVOZD.z), z + HVOZD.z));
+    if (random() < woods(x, z)) spots.push(sapling(random, x + HVOZD.x, height(x + HVOZD.x, z + HVOZD.z), z + HVOZD.z));
   }
   return plant(spots);
 }
