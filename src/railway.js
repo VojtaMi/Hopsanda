@@ -103,11 +103,16 @@ function portal(b, dark, s, into) {
   put(0, -3, { hw: R + 0.2, hd: 3, top: Y + H, bottom: Y + 5.3 });
 }
 
-/** Přejezd, kde trať kříží modrou: dřevěné desky a výstražné kříže. */
-function crossing(b) {
+/** Přejezd, kde trať kříží modrou. */
+export const CROSSING = (() => {
   let at = null;
   for (const pts of pathPoints) for (const p of pts) if (p.z < VIADUCT.z0 && Math.abs(p.x - VIADUCT.x) < (at ? Math.abs(at.x - VIADUCT.x) : 6)) at = p;
-  const { z } = at;
+  return { z: at.z, s: at.z - RAIL[0].z };
+})();
+
+/** Dřevěné desky přejezdu a výstražné kříže. */
+function crossing(b) {
+  const { z } = CROSSING;
   b.at(VIADUCT.x, Y, z);
   for (const [x, w] of [[0, 1.26], [-1.45, 1.1], [1.45, 1.1]]) for (let k = 0; k < 9; k++) b.box(w, 0.1, 0.46, k % 2 ? 0x6b5038 : 0x5f4631, x, 0.13, (k - 4) * 0.5);
   for (const side of [-1, 1]) {

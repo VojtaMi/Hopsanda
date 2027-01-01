@@ -5,13 +5,14 @@ import { VIADUCT, heightAt, pathPoints } from '../src/terrain.js';
 import { MOUTHS, RAIL, RAIL_Y as Y, railAt } from '../src/railplan.js';
 import { collide, groundAt } from '../src/solids.js';
 import { createViaduct } from '../src/viaduct.js';
-import { BRIDGE, createRailway } from '../src/railway.js';
+import { BRIDGE, CROSSING, createRailway } from '../src/railway.js';
 import { createTrain } from '../src/train.js';
 import { Player } from '../src/player.js';
 
 const scene = new Scene();
 createViaduct(scene); createRailway(scene);
-const train = createTrain(scene);
+const honks = [];
+const train = createTrain(scene, { horn(kind, at) { honks.push({ kind, z: at.z }); } });
 const open = RAIL.filter((p) => p.s > MOUTHS[0] + 1 && p.s < MOUTHS[1] - 1);
 const body = (x, z, y) => ({ pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, grounded: true });
 
@@ -100,4 +101,13 @@ test('Kola jsou slyšet z nejbližšího vozu a houkačka při průjezdu klesne'
   assert.ok(near(-100) > 35 && near(-100) < 70, `přijíždí ${near(-100)}`); assert.ok(near(-20) < -35 && near(-20) > -70, `odjíždí ${near(-20)}`);
   for (let i = 0; i < 100; i++) { train.update(0.02); train.hear(train.pos.clone(), 0.02); }
   assert.ok(Math.abs(train.hear(train.pos.clone(), 0.02).bend) < 1, 'na vlaku se tón mění');
+});
+
+test('Každý vlak houká dvakrát: před přejezdem a u jižního tunelu', () => {
+  for (const { def } of train.sets) for (const dir of [1, -1]) {
+    clear(); honks.length = 0; train.dir = dir; train.go(def.id); train.update(0.05); clear();
+    assert.equal(honks.length, 2, `${def.name} houkal ${honks.length}krát`); assert.ok(honks.every((h) => h.kind === def.horn));
+    const [cross, tunnel] = dir > 0 ? honks : [...honks].reverse(), before = (CROSSING.z - cross.z) * dir;
+    assert.ok(before > 40 && before < 80, `před přejezdem ${before}`); assert.ok(tunnel.z > 300, `u tunelu ${tunnel.z}`);
+  }
 });
