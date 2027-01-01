@@ -10,21 +10,44 @@ const MAP = 500;
 
 export class Hud {
   constructor() {
-    this.map = this.paintMap();
+    this.map = document.createElement('canvas'); this.map.width = this.map.height = MAP;
+    this.painting = this.paintMap();
+    this.painting.next(); // hrubá mapa je hned
     this.mini = $('#mini').getContext('2d'); this.big = $('#bigmap canvas').getContext('2d'); this.comp = $('#compass').getContext('2d');
     this.toastT = 0;
   }
-  paintMap() {
-    const c = document.createElement('canvas'); c.width = c.height = MAP;
-    const g = c.getContext('2d'), img = g.createImageData(MAP, MAP), col = new THREE.Color(), n = new THREE.Vector3();
-    for (let j = 0; j < MAP; j++) for (let i = 0; i < MAP; i++) {
-      const x = (i / MAP) * 2 * HALF - HALF, z = (j / MAP) * 2 * HALF - HALF, h = heightAt(x, z);
-      colorAt(x, z, h, col); normalAt(x, z, n);
-      const l = (0.55 + 0.75 * (n.y - n.x * 0.9 - n.z * 0.5)) * (forestAt(x, z) > 0.5 ? 0.85 : 1.15), o = (j * MAP + i) * 4;
-      if (shore(x, z) < 1.02) { img.data.set([88, 138, 164, 255], o); continue; }
-      img.data[o] = Math.sqrt(col.r * l) * 255; img.data[o + 1] = Math.sqrt(col.g * l) * 255; img.data[o + 2] = Math.sqrt(col.b * l) * 255; img.data[o + 3] = 255;
+  /** Kreslí podrobnou mapu dál, nejvýš ms milisekund. Celá trvá na slabém počítači skoro dvě vteřiny, proto vzniká po kouskách mezi snímky. */
+  paint(ms = Infinity) {
+    const end = performance.now() + ms;
+    while (this.painting && performance.now() < end) if (this.painting.next().done) this.painting = null;
+  }
+  /** Nejdřív hrubá mapa, pak se po řádcích připraví podrobná a vymění ji. */
+  *paintMap() {
+    const g = this.map.getContext('2d');
+    for (const size of [MAP / 4, MAP]) {
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      for (const _ of this.paintLand(c.getContext('2d'), size)) if (size === MAP) yield;
+      g.drawImage(c, 0, 0, MAP, MAP);
+      this.paintPlaces(g);
+      if (size < MAP) yield;
     }
-    g.putImageData(img, 0, 0);
+  }
+  *paintLand(g, size) {
+    const img = g.createImageData(size, 1), col = new THREE.Color(), n = new THREE.Vector3();
+    for (let j = 0; j < size; j++) {
+      for (let i = 0; i < size; i++) {
+        const x = (i / size) * 2 * HALF - HALF, z = (j / size) * 2 * HALF - HALF, h = heightAt(x, z);
+        colorAt(x, z, h, col); normalAt(x, z, n);
+        const l = (0.55 + 0.75 * (n.y - n.x * 0.9 - n.z * 0.5)) * (forestAt(x, z) > 0.5 ? 0.85 : 1.15), o = i * 4;
+        if (shore(x, z) < 1.02) { img.data.set([88, 138, 164, 255], o); continue; }
+        img.data[o] = Math.sqrt(col.r * l) * 255; img.data[o + 1] = Math.sqrt(col.g * l) * 255; img.data[o + 2] = Math.sqrt(col.b * l) * 255; img.data[o + 3] = 255;
+      }
+      g.putImageData(img, 0, j);
+      yield;
+    }
+  }
+  /** Cesty, voda a stavby. */
+  paintPlaces(g) {
     const P = (x, z) => [((x + HALF) / (2 * HALF)) * MAP, ((z + HALF) / (2 * HALF)) * MAP];
     g.lineCap = 'round';
     { // trať mezi tunely: tmavá čára s bílými dílky
@@ -55,10 +78,10 @@ export class Hud {
     { const [u, v] = P(SHELTER.x, SHELTER.z); g.fillStyle = '#6b4226'; g.fillRect(u - 0.8, v - 3, 1.6, 6); g.beginPath(); g.moveTo(u - 5, v - 1); g.lineTo(u, v - 6); g.lineTo(u + 5, v - 1); g.fill(); }
     const [rx, ry] = P(RUIN.x, RUIN.z); g.fillStyle = '#ddd2c0'; g.fillRect(rx - 4, ry - 6, 3, 10); g.fillRect(rx - 1, ry - 1, 6, 5); g.fillRect(rx + 3, ry - 3, 2, 3);
     g.fillStyle = '#c98f4e'; const [lx, ly] = P(LOOKOUT.x, LOOKOUT.z); g.beginPath(); g.moveTo(lx, ly - 8); g.lineTo(lx + 6, ly + 5); g.lineTo(lx - 6, ly + 5); g.fill();
-    return c;
   }
   /** Objevená pěšina se na mapě ukáže tečkovaně. */
   drawFootpath(pts) {
+    this.paint(); // jinak by ji zbytek mapy překreslil
     const g = this.map.getContext('2d'), P = (v) => ((v + HALF) / (2 * HALF)) * MAP;
     g.save(); g.setLineDash([2, 3]); g.strokeStyle = '#f0dfb8'; g.lineWidth = 1.2;
     g.beginPath(); pts.forEach((p) => g.lineTo(P(p.x), P(p.z))); g.stroke(); g.restore();
