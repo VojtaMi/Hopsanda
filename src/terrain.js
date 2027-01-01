@@ -1,4 +1,4 @@
-import { BUNKERS, bunkerDist } from './bunkerplan.js';
+import { BUNKERS, bunkerDist, heaped } from './bunkerplan.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 import { BEZDEZ, lowerDist } from './bezdez.js';
@@ -192,7 +192,7 @@ export function rawHeight(x, z, natural = false) {
   if (natural) return h;
   h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
   h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
-  for (const b of BUNKERS) h = flat(h, x, z, b, b.y, 7.5, 14);
+  for (const b of BUNKERS) if (Math.abs(x - b.x) < 20 && Math.abs(z - b.z) < 20) h = flat(h, x, z, b, b.y, 6, 15) + heaped(b, x, z);
   h = flat(h, x, z, WINDMILL, WINDMILL.y, 6, 15);
   for (const f of FARMS) h = flat(h, x, z, f, f.y, 17, 32);
   if (townDist(x, z) < 160) for (const p of PADS) if (p.y !== undefined && Math.abs(x - p.x) < p.hd + 10 && Math.abs(z - p.z) < p.hd + 10) h = flat(h, x, z, p, p.y, p.hd + 3.2, p.hd + 10);

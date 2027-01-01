@@ -7,25 +7,31 @@ import { createBunkers } from '../src/bunkers.js';
 import { forestAt, grassAt, heightAt, pathDist } from '../src/terrain.js';
 import { groundAt } from '../src/solids.js';
 
-createBunkers(new Scene());
+createBunkers(new Scene(), { value: 0 });
 const make = (id, b, x, z) => { const at = toWorld(b, x, z), p = new Player(new Scene(), { jump() {}, land() {}, step() {} }); p.setCharacter(id); p.pos.set(at.x, groundAt(at.x, at.z, b.y + 0.8), at.z); return p; };
 for (const b of BUNKERS) {
-  test('Řopík stojí v lese stranou cest na srovnané zemi bez trávy', () => {
+  test('Řopík stojí v lese stranou cest a půda ke zdem přiléhá pod střílnami', () => {
     assert.ok(pathDist(b.x, b.z) > 40 && forestAt(b.x, b.z) > 0.8);
     for (let x = -SIZE.ear; x <= SIZE.ear; x += 0.5) for (let z = SIZE.wall; z <= SIZE.back; z += 0.5) {
       const p = toWorld(b, x, z);
-      assert.ok(Math.abs(heightAt(p.x, p.z) - b.y) < 0.08, `${x}, ${z}: ${heightAt(p.x, p.z) - b.y}`);
+      assert.ok(heightAt(p.x, p.z) < b.y + 2.2);
       assert.ok(grassAt(p.x, p.z) < 0.15);
     }
   });
-  test('Zasypaným vchodem se dovnitř neprojde', () => {
+  test('U čela je půda vysoko, u vchodu rovná', () => {
+    const h = (x, z) => { const p = toWorld(b, x, z); return heightAt(p.x, p.z) - b.y; };
+    assert.ok(h(0, -3.6) > 0.9, `${h(0, -3.6)}`);
+    for (const x of [0.4, 1.4, 2.4]) assert.ok(Math.abs(h(x, 2.4)) < 0.12, `${h(x, 2.4)}`);
+    for (const s of [1, -1]) assert.ok(h(s * 3.9, -0.45) < 0.9, `${h(s * 3.9, -0.45)}`);
+  });
+  test('Vchodem se dovnitř neprojde, za ním je stěna', () => {
     const p = make('kobylka', b, (DOOR.x0 + DOOR.x1) / 2, 5);
     for (let t = 0; t < 3; t += 0.01) { const to = toWorld(b, 1.4, 0), d = Math.hypot(to.x - p.pos.x, to.z - p.pos.z); p.update({ x: (to.x - p.pos.x) / d, z: (to.z - p.pos.z) / d }, 0.01); }
     assert.ok(toLocal(b, p.pos.x, p.pos.z).z > SIZE.back + 0.3);
   });
-  for (const [id, hold] of [['kobylka', 0.25], ['vcela', 0.05]]) test(`${id} vyskáče přes velký balvan na střechu`, () => {
-    const p = make(id, b, -2.3, -8.5);
-    for (const [x, z, h] of [[-2.3, -4.9, 1.75], [-1.5, -1.5, SIZE.roof]]) {
+  for (const [id, hold] of [['kobylka', 0.25], ['vcela', 0.05]]) test(`${id} vyskočí ze severu na střechu`, () => {
+    const p = make(id, b, 0, -9);
+    for (const [x, z, h] of [[0, -1.5, SIZE.roof]]) {
       const to = toWorld(b, x, z);
       let t = 0;
       for (; t < 8; t += 0.01) {
@@ -37,6 +43,6 @@ for (const b of BUNKERS) {
     }
   });
   test('Střílny a vchod nezakrývá balvan', () => {
-    for (const [x, z] of [[4.4, -0.45], [5.4, -0.45], [-4.4, -0.45], [-5.4, -0.45], [1.4, 3], [1.4, 4.5]]) { const p = toWorld(b, x, z); assert.ok(groundAt(p.x, p.z) < b.y + 0.3, `${x}, ${z}`); }
+    for (const [x, z] of [[4.4, -0.45], [5.4, -0.45], [-4.4, -0.45], [-5.4, -0.45], [1.4, 3], [1.4, 4.5]]) { const p = toWorld(b, x, z); assert.ok(groundAt(p.x, p.z) < b.y + 0.95, `${x}, ${z}`); }
   });
 }

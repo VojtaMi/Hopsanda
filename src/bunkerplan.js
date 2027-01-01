@@ -1,12 +1,13 @@
 // Řopíky v severním lese: kde stojí a jak jsou velké. Místní osy: x podél čela, z dozadu ke vchodu (k jihu).
+import { noise, smooth } from './utils.js';
 
 /** y je výška srovnané země kolem. */
 export const BUNKERS = [{ x: 300, z: -405, y: 89.6, rot: 0.16 }];
 /** Rozměry: tělo a čelní zeď s ušima, která kryje střílny. Výšky nad zemí. Dovnitř se nechodí. */
 export const SIZE = { hw: 3.6, back: 2, front: -3.1, wall: -1.9, ear: 4.7, roof: 3.15 };
 export const DOOR = { x0: 0.8, x1: 2, top: 2.15 };
-/** Balvany kolem: [x, z, půl délky, půl šířky, výška, natočení, stoupání podél]. Přes největší se dá vyskákat na střechu, střílny a vchod zůstávají volné. */
-export const BOULDERS = [[-2.3, -4.9, 2.5, 1.55, 1.75, 0.22, 0.1], [2.9, -4.7, 1.6, 1.25, 1.15, -0.4, -0.12], [-6.4, -3.3, 1.35, 1.05, 0.85, 0.9, 0.1], [5.2, 3.3, 1.5, 1.15, 1.05, 0.55, -0.14], [-4.9, 3.4, 0.95, 0.8, 0.6, -0.3, 0]];
+/** Balvany opodál: [x, z, půl délky, půl šířky, výška nad zemí, natočení, stoupání podél]. */
+export const BOULDERS = [[-6.6, -4.6, 2.1, 1.45, 1.2, 0.5, 0.1], [5.9, 3.6, 1.5, 1.15, 0.95, 0.55, -0.14]];
 
 export const toWorld = ({ x, z, rot }, lx, lz) => { const c = Math.cos(rot), s = Math.sin(rot); return { x: x + lx * c + lz * s, z: z - lx * s + lz * c }; };
 export const toLocal = (b, x, z) => { const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return { x: dx * c - dz * s, z: dx * s + dz * c }; };
@@ -20,6 +21,12 @@ export function bunkerDist(x, z) {
     best = Math.min(best, box(SIZE.ear, SIZE.front, SIZE.back), ...BOULDERS.map(([bx, bz, hw, hd]) => Math.max(0, Math.hypot(p.x - bx, p.z - bz) - (hw + hd) / 2)));
   }
   return best;
+}
+const wallDist = (x, z) => Math.min(Math.hypot(Math.max(0, Math.abs(x) - SIZE.hw), Math.max(0, SIZE.front - z, z - SIZE.back)), Math.hypot(Math.max(0, Math.abs(x) - SIZE.ear), Math.max(0, SIZE.front - z, z - SIZE.wall)));
+/** O kolik je kolem zdí přihrnutá lesní půda: nejvíc u severního čela, po bocích klesá pod střílny, u vchodu je rovno. */
+export function heaped(b, x, z) {
+  const p = toLocal(b, x, z), d = wallDist(p.x, p.z);
+  return d > 9 ? 0 : smooth(1.6, -3.2, p.z) * smooth(8.5, 0.2, d) * (1.5 + (noise(x / 2.6, z / 2.6) - 0.5) * 0.7);
 }
 /** Kde kolem řopíku nerostou stromy ani keře: těsně kolem zdí a před vchodem. */
 export const cleared = (x, z) => bunkerDist(x, z) < 4.2 || BUNKERS.some((b) => { const p = toLocal(b, x, z); return Math.abs(p.x - DOOR.x0) < 3.5 && p.z > 0 && p.z < 9; });

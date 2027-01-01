@@ -97,7 +97,7 @@ const world = new THREE.Group(); scene.add(world); // pevné stavby
 const buildings = createBuildings(world, scene), { barricades } = buildings;
 createTrails(scene, veg);
 createRuin(world);
-const scree = createScree(scene, uTime), crags = createCrags(scene), bunkers = createBunkers(scene);
+const scree = createScree(scene, uTime), crags = createCrags(scene), bunkers = createBunkers(scene, uTime);
 const lizards = createLizards(scene);
 const pond = createPond(scene, uTime), fountain = createFountainWater(scene, uTime);
 createBrook(scene, uTime);
