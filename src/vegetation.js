@@ -4,6 +4,7 @@ import { TOWER_PINES, groveAt, towerDist } from './towerplan.js';
 import { rng, noise, lerp, smooth } from './utils.js';
 import { railDist } from './railplan.js';
 import { HALF, CELL, N, START, heightAt, normalAt, pathDist, plantDist, inTheatre, forestAt, oldForestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
+import { needleModels, placeNeedles } from './needles.js';
 import { lowerDist } from './bezdez.js';
 import { BED, bankDist, bedSize, inBed } from './brookbed.js';
 import { addSolid } from './solids.js';
@@ -585,6 +586,7 @@ export function createVegetation(scene, dataTex, uTime) {
   for (const matrix of groups.spruce) (pick() < 0.4 ? coned : plain).push(matrix);
   const coneItems = placeCones(coned);
   const cones = scatter(scene, coneModels(), coneItems, uTime, { swap: 14, fade: [25, 38], sway: false });
+  const needles = scatter(scene, needleModels(), placeNeedles(groups.spruce), uTime, { swap: 12, fade: [18, 28], sway: false, patch: 25 });
   const rockB = new Builder().add(jitter(new THREE.IcosahedronGeometry(1, 1), 0.7, 3), 0x8b8078);
   const geos = { spruce: spruce(false), coned: spruce(true), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6), log: fallenLog(), stump: stump(), snag: snag() };
   const far = distantModels();
@@ -693,7 +695,7 @@ export function createVegetation(scene, dataTex, uTime) {
     flowers.update(camera);
     mushrooms.update(camera);
     twigs.update(camera);
-    cones.update(camera);
+    cones.update(camera); needles.update(camera);
   }
   return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, twigs: twigItems, cones: coneItems, coned, spruces: groups.spruce, leafy: groups.leafy, update };
 }

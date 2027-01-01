@@ -1,6 +1,7 @@
 import { THEATRE_PATH, theatreDist, theatreGround, theatrePathDist, theatreWorn } from './theatreplan.js';
 import { groveAt } from './towerplan.js';
 import * as THREE from 'three';
+import { NEEDLE_TILE, needleTexture } from './needles.js';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 import { BEZDEZ, lowerDist } from './bezdez.js';
 import { createBeside, createHvozd, hvozdRise, hvozdShade } from './hvozd.js';
@@ -557,11 +558,13 @@ export function createTerrain(scene, hills = 150) {
   geo.computeVertexNormals();
 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 });
+  const needles = { value: needleTexture() };
   mat.onBeforeCompile = (s) => {
+    s.uniforms.uNeedles = needles;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute vec2 aSpur; varying vec2 vSpur; varying vec4 vMask; varying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vSpur = aSpur; vW = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vMask; varying vec2 vSpur; varying vec3 vW;
+      varying vec4 vMask; varying vec2 vSpur; varying vec3 vW; uniform sampler2D uNeedles;
       float th(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
       float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y); }
@@ -575,12 +578,20 @@ export function createTerrain(scene, hills = 150) {
       if (vMask.z + vMask.w > 0.01) {
         vec2 litter = smoothstep(0.3, 0.8, vMask.zw + (nA-0.5)*0.55 + (nB-0.5)*0.35);
         vec3 needle = mix(vec3(0.12,0.066,0.026), vec3(0.27,0.15,0.056), nB*0.5 + mix(0.5, nC, fd)*0.5);
+        float bare = smoothstep(0.25, 0.6, tn(vW.xz*0.33 + 40.0));
         vec2 lp = vW.xz*5.5 + vec2(nB, nA)*1.6; float leafId = th(floor(lp));
         vec3 leaf = mix(vec3(0.15,0.085,0.03), vec3(0.27,0.165,0.05), nB);
         vec3 fallen = leafId > 0.8 ? vec3(0.46,0.27,0.045) : leafId > 0.62 ? vec3(0.36,0.13,0.035) : leafId > 0.4 ? vec3(0.22,0.12,0.04) : leaf;
         leaf = mix(leaf, fallen, fd*0.75*(1.0 - smoothstep(0.32, 0.48, length(fract(lp)-0.5))));
-        diffuseColor.rgb = mix(diffuseColor.rgb, needle, litter.x*mix(0.5, 0.9, smoothstep(0.25, 0.6, tn(vW.xz*0.33 + 40.0)))); // místy prosvítá mech
+        diffuseColor.rgb = mix(diffuseColor.rgb, needle, litter.x*mix(0.5, 0.9, bare)); // místy prosvítá mech
         diffuseColor.rgb = mix(diffuseColor.rgb, leaf, litter.y*0.8);
+        float close = litter.x*(1.0 - smoothstep(14.0, 38.0, length(vViewPosition)));
+        if (close > 0.0) { // jednotlivé jehličky, hustota se mění po kouscích
+          vec4 nd = texture2D(uNeedles, vW.xz/${NEEDLE_TILE.toFixed(1)}); float some = mix(0.08, 0.5, bare) + (nA-0.5)*0.75;
+          float shown = close*(1.0 - smoothstep(some - 0.06, some + 0.06, nd.b));
+          diffuseColor.rgb *= 1.0 - 0.45*nd.a*close*smoothstep(0.1, 0.6, some);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.15,0.066,0.022), vec3(0.56,0.29,0.1), nd.r*nd.r), nd.g*shown*0.9);
+        }
       }
       // mezi kameny v suti leží šedá drť
       float grit = smoothstep(0.1, 0.6, -vMask.w + (nB-0.5)*0.3);
