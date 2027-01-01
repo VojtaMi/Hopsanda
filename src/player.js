@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, angleDiff, noise } from './utils.js';
 import { groundAt, collide } from './solids.js';
-import { heightAt, grassAt, pathDist, waterDepth, POND, START, HALF, screeAt } from './terrain.js';
+import { heightAt, grassAt, pathDist, START, HALF, screeAt } from './terrain.js';
+import { waterAt } from './water.js';
 import { CHARACTERS, createCharacter } from './characters.js';
 
 const TAP = 0.15, GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
@@ -143,16 +144,16 @@ export class Player {
         top *= clamp(1 - slope * loss, 0.3, 1.25);
       }
     }
-    // rybníkem se dá brodit, čím hlouběji, tím pomaleji
-    const depth = p.y < POND.level ? waterDepth(p.x, p.z) : 0;
-    this.wading = Math.min(depth, POND.level - p.y);
+    // rybníkem i kašnou se dá brodit, čím hlouběji, tím pomaleji
+    const water = waterAt(p.x, p.z, p.y);
+    this.wading = water ? Math.min(water.depth, water.level - p.y) : 0;
     if (this.grounded && this.wading > 0) top *= Math.max(0.55, 1 - this.wading * 0.42);
     if (this.wading > 0 !== this.wet) {
       this.wet = this.wading > 0;
       // Síla je rychlost pádu ze vzduchu, při vjetí nebo vběhnutí po břehu nula.
       // V mělčině je postava na dně dřív, než se pozná voda, proto platí i právě skončený dopad.
       const landed = this.grounded && this.sinceLand <= dt, fell = (!this.grounded || landed) && this.airTime > 0.15;
-      if (this.wet) this.events.splash?.(fell ? Math.max(0, landed ? this.landingSpeed : -v.y) : 0, { x: p.x, y: POND.level, z: p.z });
+      if (this.wet) this.events.splash?.(fell ? Math.max(0, landed ? this.landingSpeed : -v.y) : 0, { x: p.x, y: water.level, z: p.z });
     }
     if (this.gliding) top += 3;
     if (wheel && this.grounded && mag === 0) {
