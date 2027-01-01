@@ -28,7 +28,7 @@ import { MIN_SCALE, Quality, SAVER_SCALE, TOUCH_SCALE } from './quality.js';
 import { Missions } from './missions.js';
 import { distantTwins, lighten } from './simplify.js';
 import { TOUCH, Touch } from './touch.js';
-import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx, trainSound, HORNS } from './audio.js';
+import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx, trainSound } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 /** Ukáže, co se právě připravuje, a nechá prohlížeč překreslit. Karta na pozadí nekreslí, proto časovač. */
@@ -112,8 +112,7 @@ const birds = createBirds(scene, veg, {
   kestrel(at) { if (playing) sfx.kestrel(...heard(at, 120)); },
 });
 
-const train = createTrain(scene, { horn(kind, at) { if (playing) sfx.horn(hornTry ?? kind, ...heard(at, 650)); } });
-let hornTry = null; // jen při vývoji: houkačka vybraná klávesou T
+const train = createTrain(scene, { horn(kind, at) { if (playing) sfx.horn(kind, ...heard(at, 650)); } });
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };
@@ -276,11 +275,6 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Enter' && $('#bigmap').hidden) landHere();
     if (e.code === 'KeyX') hud.toast(free.dive() ? 'Let i pod terénem' : 'Let jen nad terénem', '', 1.5);
   } else playerKey(e);
-  if (import.meta.env.DEV && e.code === 'KeyT') { // zkoušení houkaček a vlaků
-    const ids = Object.keys(HORNS); hornTry = ids[(ids.indexOf(hornTry) + 1) % ids.length];
-    sfx.horn(hornTry, 0, 0.8); hud.toast(HORNS[hornTry].name, `Houkačka ${ids.indexOf(hornTry) + 1} z ${ids.length}, zatím ji mají všechny vlaky`, 3);
-  }
-  if (import.meta.env.DEV && e.code === 'KeyJ') { train.skip(); hud.toast(train.def.name, train.dir > 0 ? 'Vyjíždí ze severního tunelu' : 'Vyjíždí z jižního tunelu', 3); }
   if (e.code === 'KeyP') showStats(stats.hidden);
   if (e.code === 'KeyG') toggleGraphics();
   if (e.code === 'KeyH') $('#hints').classList.toggle('expanded');

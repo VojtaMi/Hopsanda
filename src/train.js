@@ -48,8 +48,6 @@ export function createTrain(scene, { horn } = {}) {
   t.out = () => t.group.visible;
   /** Vyjede hned, případně jiný vlak podle id. */
   t.go = (id) => { if (id) { show(false); use(sets.findIndex((s) => s.def.id === id)); } t.wait = 0; };
-  /** Zmizí a hned vyjede další druh v pořadí. */
-  t.skip = () => { const next = sets[(t.kind + 1) % sets.length].def.id; leave(); t.go(next); };
 
   /** Vůz, na kterém hráč stojí. */
   const under = (p) => p?.grounded && t.out() ? t.cars.find((c) => {

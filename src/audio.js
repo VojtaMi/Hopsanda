@@ -102,15 +102,12 @@ export function ambience(s, dt) {
 }
 
 /**
- * Houkačky: tóny [začátek, délka, výška, síla]. rich je kolik mají vyšších harmonických, bright jak jasně znějí zblízka,
- * air kolik je v nich páry.
+ * Houkačky: tóny [začátek, délka, výška, síla]. rich je kolik mají vyšších harmonických, bright jak jasně znějí zblízka.
  */
-export const HORNS = {
-  motoracek: { name: 'Motoráček', rich: 0.4, bright: 2100, notes: [[0, 0.3, 311, 1], [0, 0.3, 370, 0.85], [0.52, 1.9, 311, 1], [0.52, 1.9, 370, 0.85]] },
-  lokomotiva: { name: 'Hluboká lokomotiva', rich: 0.7, bright: 1700, notes: [[0, 2.7, 185, 1], [0.03, 2.67, 233, 0.8], [0.06, 2.64, 277, 0.7], [0, 2.7, 92.5, 0.45]] },
-  moderni: { name: 'Moderní dvoutón', rich: 0.3, bright: 2600, notes: [[0, 0.6, 660, 0.7], [0.62, 1.3, 440, 1]] },
-  pistala: { name: 'Parní píšťala', rich: 0.05, bright: 3200, air: 0.5, notes: [[0, 0.4, 587, 0.7], [0, 0.4, 740, 0.6], [0.65, 2, 587, 0.8], [0.65, 2, 740, 0.7], [0.65, 2, 880, 0.55]] },
-  trubka: { name: 'Krátká trubka', rich: 0.35, bright: 2500, notes: [[0, 0.24, 392, 1], [0, 0.24, 494, 0.55], [0.42, 1.25, 392, 1], [0.42, 1.25, 494, 0.55]] },
+const HORNS = {
+  motoracek: { rich: 0.4, bright: 2100, notes: [[0, 0.3, 311, 1], [0, 0.3, 370, 0.85], [0.52, 1.9, 311, 1], [0.52, 1.9, 370, 0.85]] },
+  lokomotiva: { rich: 0.7, bright: 1700, notes: [[0, 2.7, 185, 1], [0.03, 2.67, 233, 0.8], [0.06, 2.64, 277, 0.7], [0, 2.7, 92.5, 0.45]] },
+  trubka: { rich: 0.35, bright: 2500, notes: [[0, 0.24, 392, 1], [0, 0.24, 494, 0.55], [0.42, 1.25, 392, 1], [0.42, 1.25, 494, 0.55]] },
 };
 /** Držený tón houkačky: rychle se rozezní, drží a měkce dozní. Dva mírně rozladěné hlasy mu dají tělo. */
 function blow(f, delay, dur, vol, rich, out) {
@@ -153,7 +150,7 @@ export const sfx = {
   horn(kind, pan, near) {
     if (!ctx || near <= 0) return;
     const h = HORNS[kind], out = from(pan, 0.03 + 0.17 * near * near, 500 + h.bright * near); // zdálky tlumeně, ale pořád slyšet
-    for (const [delay, l, f, v] of h.notes) { blow(f, delay, l, v, h.rich, out); if (h.air) thump(v * h.air, 2400, l, delay, out); }
+    for (const [delay, l, f, v] of h.notes) { blow(f, delay, l, v, h.rich, out); }
   },
   /** Zpěv konkrétního ptáka na stromě: kos, sykora nebo penkava. */
   song(kind, pan, near) { if (ctx && near > 0) songs[kind](from(pan, 0.055 * near, 2500 + 5000 * near)); },
