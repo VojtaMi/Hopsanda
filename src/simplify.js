@@ -28,7 +28,10 @@ export function simplify(geometry, cell) {
 
 const triangles = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 
-/** Velkým pevným stavbám přidá lehký tvar do dálky. Vrací funkci, která je podle kamery vymění. */
+/**
+ * Velkým pevným stavbám přidá lehký tvar do dálky. Vrací funkci, která je podle kamery vymění.
+ * Sítě jen pro stín (colorWrite: false) v dálce zmizí, stíny tam nedosáhnou.
+ */
 export function distantTwins(scene, { cell = 0.5, swap = 160, min = 2000 } = {}) {
   const pairs = [];
   scene.updateMatrixWorld(true);
@@ -38,13 +41,21 @@ export function distantTwins(scene, { cell = 0.5, swap = 160, min = 2000 } = {})
     pairs.push(m);
   });
   const twins = pairs.map((near) => {
+    const box = new THREE.Box3().setFromObject(near);
+    if (!near.material.colorWrite) return { near, far: null, box };
     const far = new THREE.Mesh(simplify(near.geometry, cell), near.material);
     far.receiveShadow = near.receiveShadow; far.renderOrder = near.renderOrder; far.visible = false;
     far.applyMatrix4(near.matrixWorld);
     scene.add(far);
-    return { near, far, box: new THREE.Box3().setFromObject(near) };
+    return { near, far, box };
   });
-  return ({ position }) => { for (const { near, far, box } of twins) near.visible = !(far.visible = box.distanceToPoint(position) > swap); };
+  return ({ position }) => {
+    for (const { near, far, box } of twins) {
+      const away = box.distanceToPoint(position) > swap;
+      near.visible = !away;
+      if (far) far.visible = away;
+    }
+  };
 }
 
 /** Zjednoduší tvary postavy na místě. skip = díly, které si vrcholy mění za běhu. */

@@ -20,3 +20,12 @@ test('Stavba se kreslí vždy právě jednou, zblízka podrobně', () => {
   update({ position: house.position.clone().set(20, 0, 0) }); assert.deepEqual([house.visible, far.visible], [true, false]);
   update({ position: house.position.clone().set(400, 0, 0) }); assert.deepEqual([house.visible, far.visible], [false, true]);
 });
+
+test('Síť jen pro stín v dálce zmizí a hrubý tvar nedostane', () => {
+  const g = new SphereGeometry(5, 64, 48); g.deleteAttribute('uv');
+  const world = new Group(), shade = new Mesh(g, new MeshBasicMaterial({ colorWrite: false })); world.add(shade);
+  const update = distantTwins(world, { min: 100 });
+  assert.equal(world.children.length, 1);
+  update({ position: shade.position.clone().set(20, 0, 0) }); assert.equal(shade.visible, true);
+  update({ position: shade.position.clone().set(400, 0, 0) }); assert.equal(shade.visible, false);
+});
