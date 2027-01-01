@@ -492,7 +492,7 @@ function brookGround(col, mask, normal, mat) {
   return mesh;
 }
 const shade = new THREE.Color(), SHADES = [
-  new THREE.Color(0.42, 0.33, 0.10), new THREE.Color(0.23, 0.16, 0.085), new THREE.Color(0.2, 0.14, 0.075), new THREE.Color(0.095, 0.115, 0.036), new THREE.Color(0.085, 0.085, 0.032), new THREE.Color(0.105, 0.112, 0.108), new THREE.Color(0.075, 0.06, 0.032), new THREE.Color(0.10, 0.12, 0.09),
+  new THREE.Color(0.42, 0.33, 0.10), new THREE.Color(0.23, 0.16, 0.085), new THREE.Color(0.2, 0.14, 0.075), new THREE.Color(0.095, 0.115, 0.036), new THREE.Color(0.085, 0.085, 0.032), new THREE.Color(0.105, 0.112, 0.108), new THREE.Color(0.075, 0.06, 0.032), new THREE.Color(0.10, 0.12, 0.09), new THREE.Color(0.36, 0.265, 0.16),
 ];
 export function colorAt(x, z, h, out) {
   const n = fbm(x / 34, z / 34, 3), field = noise(x / 75 + 20, z / 75);
@@ -505,7 +505,7 @@ export function colorAt(x, z, h, out) {
   out.lerp(SHADES[2], worn(x, z) * 0.75);
   out.lerp(SHADES[3], gladeAt(x, z) * 0.75); // na pasece mech
   out.lerp(SHADES[4], forestAt(x, z) * 0.8);
-  out.lerp(SHADES[1], theatreWorn(x, z) * 0.8); // ušlapaná mýtina divadla
+  out.lerp(SHADES[8], theatreWorn(x, z) * 0.85); // ušlapaná mýtina divadla
   out.lerp(SHADES[5], screeAt(x, z) * 0.95);
   out.lerp(SHADES[6], smooth(1.06, 0.94, shore(x, z))); // bahno u vody
   out.lerp(SHADES[7], smooth(120, 330, h) * 0.6);
@@ -536,7 +536,7 @@ export function createTerrain(scene, hills = 150) {
     colorAt(x, z, h, c).toArray(col, k * 3);
     const paved = pavedAt(x, z);
     const forest = forestAt(x, z), needles = forest * needleShare(x, z), scree = screeAt(x, z);
-    const fallen = 1 - theatreWorn(x, z) * 0.62; // na mýtině divadla prosvítá mezi listím hlína
+    const fallen = 1 - theatreWorn(x, z) * 0.5; // na mýtině divadla prosvítá mezi listím hlína
     mask.set([Math.min(PD[k], GD[k]), paved, needles * (1 - scree) * fallen, lerp((forest - needles) * fallen, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
     tex[k * 4] = half(h);
     tex[k * 4 + 1] = half(turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));

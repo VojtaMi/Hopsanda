@@ -8,27 +8,27 @@ import { heightAt } from './terrain.js';
 import { lerp, noise, rng } from './utils.js';
 import { leafMaterial } from './vegetation.js';
 
-const STONE = [0xb5a68a, 0xa39678, 0xc0ae8c, 0x968a72, 0xb09c78], WOOD = 0x6b4a33, DARK = 0x46332a, BOARD = [0x9a7f62, 0x8d7359, 0xa48a6c], SHINGLE = [0x7d7263, 0x6c6257, 0x877b69], BLACK = 0x352c29;
+const STONE = [0xb5a68a, 0xa39678, 0xc0ae8c, 0x968a72, 0xb09c78], WOOD = 0x604b3b, DARK = 0x46332a, BOARD = [0x9a7f62, 0x8d7359, 0xa48a6c], SHINGLE = [0x7d7263, 0x6c6257, 0x877b69], BLACK = 0x352c29;
 const { rot: ROT, y: Y } = THEATRE, UP = new THREE.Vector3(0, 1, 0);
 const cyl = (a, b, h, n, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open);
 
 /** Pískovcová kupa z vrstev: nahoře oblá a mechová, po stranách římsy. Plošky jsou hranaté. */
 function boulder(pos, col, { u, v, r, h }, seed, sides, simple) {
-  const rand = rng(seed), rings = [], tone = [0x9f9379, 0x877d6b, 0xb29b70, 0x918a7a].map((c) => new THREE.Color(c)), moss = new THREE.Color(0x66752f), c = new THREE.Color();
-  const ring = (y, k, rough = 0.2) => Array.from({ length: sides }, (_, i) => {
-    const a = (i / sides) * Math.PI * 2, q = r * k * (1 + (noise(Math.cos(a) * 1.7 + seed, Math.sin(a) * 1.7 + y * 0.35) - 0.5) * rough);
+  const rand = rng(seed), rings = [], tone = [0x8d8470, 0x736c5f, 0xa08c67, 0x7f7a6d].map((c) => new THREE.Color(c)), moss = new THREE.Color(0x56682a), c = new THREE.Color();
+  const ring = (y, k, rough = 0.34) => Array.from({ length: sides }, (_, i) => {
+    const a = (i / sides) * Math.PI * 2, q = r * k * (1 + (noise(Math.cos(a) * 1.9 + seed + y * 0.25, Math.sin(a) * 1.9 + y * 0.45) - 0.5) * rough);
     return [u + Math.cos(a) * q, y + (noise(Math.cos(a) * 2 + seed, Math.sin(a) * 2 + 7) - 0.5) * 0.16 * Math.min(1, k), v + Math.sin(a) * q];
   });
   if (simple) rings.push(ring(-1, 1.08));
-  else for (let y = -1.2; y < h - 0.9;) { // vrstva má spodní a horní hranu, další o kus uskočí
-    const t = 0.45 + rand() * 0.9, top = Math.min(h - 0.55, y + t), k = 1.02 + rand() * 0.1 + Math.max(0, 0.5 - y) * 0.05;
-    rings.push(ring(y, k), ring(top - 0.1, k - 0.02)); y = top;
+  else for (let y = -1.2; y < h - 1.1;) { // vrstva má spodní a horní hranu, další o kus uskočí
+    const t = 0.45 + rand() * 0.9, top = Math.min(h - 0.95, y + t), k = 0.99 + rand() * 0.17 + Math.max(0, 0.5 - y) * 0.05;
+    rings.push(ring(y, k - 0.05), ring((y + top) / 2, k + 0.02), ring(top - 0.08, k - 0.05)); y = top;
   }
-  rings.push(ring(h - 0.45, 1), ring(h - 0.08, 0.76, 0.12));
+  rings.push(ring(h - 0.85, 0.98, 0.2), ring(h - 0.36, 0.86, 0.16), ring(h - 0.07, 0.6, 0.12));
   const tri = (a, b, d, tint) => {
     const nx = (b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]), ny = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]), nz = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]), flat = ny / (Math.hypot(nx, ny, nz) || 1);
     const x = (a[0] + b[0] + d[0]) / 3, y = (a[1] + b[1] + d[1]) / 3, z = (a[2] + b[2] + d[2]) / 3, green = noise(x * 0.55 + 30, z * 0.55 + y * 0.3);
-    c.copy(tint).lerp(moss, Math.min(0.85, Math.max(0, flat) * 0.65 + Math.max(0, green - 0.5) * 1.5)).multiplyScalar(lerp(0.62, 1, Math.min(1, Math.max(0, y / 2.2))));
+    c.copy(tint).lerp(moss, Math.min(0.85, Math.max(0, flat - 0.55) * 1.4 + Math.max(0, green - 0.4) * 1.9)).multiplyScalar(lerp(0.62, 1, Math.min(1, Math.max(0, y / 2.2))));
     for (const p of [a, b, d]) { pos.push(...p); col.push(c.r, c.g, c.b); }
   };
   for (let k = 0; k + 1 < rings.length; k++) {
@@ -152,7 +152,7 @@ function solids() {
     slab((a + c) / 2, w.v, (c - a) / 2, hw, H + w.h, { bottom: H + top });
     slab((w.u0 + w.u1) / 2, w.v, (w.u1 - w.u0) / 2 + 0.25, hw + 0.45, (_, lz) => H + w.h + 0.1 + (hw + 0.5 - Math.abs(lz)) * 0.42, { bottom: H + w.h });
   }
-  for (const { u, v, r, h } of ROCKS) disc(u, v, r, (d) => Y + h - 0.03 - Math.max(0, d - 0.74) * 1.5);
+  for (const { u, v, r, h } of ROCKS) disc(u, v, r, (d) => Y + h - 0.04 - Math.max(0, d - 0.6) * 1.1 - Math.max(0, d - 0.86) * 2.8);
   for (const { x, z, rot, length } of SEATS) addSolid({ x, z, rot, hw: length / 2, hd: 0.27, top: heightAt(x, z) + 0.5 });
   for (const { u, v, x, z, s } of PINES) addSolid({ x, z, r: 0.34 * s, top: pineFoot(u, v, x, z) + 11 * s, noStand: true, tree: true });
 }
@@ -161,24 +161,24 @@ const pineFoot = (u, v, x, z) => (v < 0 ? Y + STAGE.h : heightAt(x, z));
 /** Lavička o délce 1 m v ose x: dvě prkna na třech nohách. */
 function bench(simple) {
   const b = new Builder();
-  if (simple) return b.box(1, 0.1, 0.52, 0x5d453c, 0, 0.45, 0).geometry();
-  for (const s of [-1, 1]) b.box(1, 0.07, 0.25, s < 0 ? 0x66493f : 0x5d4139, 0, 0.465, s * 0.14);
+  if (simple) return b.box(1, 0.1, 0.52, 0x63564b, 0, 0.45, 0).geometry();
+  for (const s of [-1, 1]) b.box(1, 0.07, 0.25, s < 0 ? 0x6a5c50 : 0x5d5147, 0, 0.465, s * 0.14);
   for (const x of [-0.42, 0, 0.42]) b.box(0.035, 0.8, 0.34, 0x77705f, x, 0.03, 0);
   return b.geometry();
 }
 /** Vysoká borovice: holý rezavý kmen, koruna až nahoře. */
 function pine(simple) {
   const b = new Builder(), sides = simple ? 4 : 7, clump = new THREE.IcosahedronGeometry(1, simple ? 0 : 1), p = clump.attributes.position;
-  if (!simple) { for (let i = 0; i < p.count; i++) { const k = 0.82 + noise(p.getX(i) * 2.6 + 9, p.getZ(i) * 2.6 + p.getY(i) * 2) * 0.36; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } clump.computeVertexNormals(); }
-  b.add(cyl(0.23, 0.36, 6.4, sides, true), 0x5a4636, 0, 2.9, 0).add(cyl(0.12, 0.23, 7.4, sides, true), 0xa5683f, 0, 9.7, 0);
+  if (!simple) { for (let i = 0; i < p.count; i++) { const k = 0.7 + noise(p.getX(i) * 2.6 + 9, p.getZ(i) * 2.6 + p.getY(i) * 2) * 0.6; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } clump.computeVertexNormals(); }
+  b.add(cyl(0.23, 0.36, 6.4, sides, true), 0x5a4636, 0, 2.9, 0).add(cyl(0.2, 0.23, 2.2, sides, true), 0x7a5640, 0, 7.15, 0).add(cyl(0.11, 0.2, 5.4, sides, true), 0x9a6644, 0, 10.9, 0);
   for (const [y, a, l] of [[8.3, 0.6, 1.4], [9.4, 3.4, 1.8], [10.2, 1.9, 1.7], [10.9, 5, 1.6]]) if (!simple) b.add(cyl(0.03, 0.08, l, 4, true).translate(0, l / 2, 0).rotateX(1.15).rotateY(a), 0x8a5838, 0, y, 0);
-  for (const [i, [x, y, z, r]] of [[1.3, 10.2, 1, 1.25], [-0.6, 10.3, -1.9, 1.3], [1.7, 11.2, -0.5, 1.35], [-1.6, 11.6, 0.6, 1.5], [0.2, 12.8, 0.1, 1.85], [0.3, 14, -0.3, 1.2]].entries()) b.add(clump.clone().scale(r * 1.15, r * 0.62, r * 1.15), [0x49663c, 0x56753f, 0x415c38][i % 3], x, y, z, 0, i, 0);
+  for (const [i, [x, y, z, r]] of [[1.3, 10.2, 1, 1.25], [-0.6, 10.3, -1.9, 1.3], [1.7, 11.2, -0.5, 1.35], [-1.6, 11.6, 0.6, 1.5], [0.2, 12.8, 0.1, 1.85], [0.3, 14, -0.3, 1.2]].entries()) b.add(clump.clone().scale(r * 1.1, r * 0.85, r * 1.1), [0x49663c, 0x56753f, 0x415c38][i % 3], x, y, z, 0, i, 0);
   return b.geometry();
 }
 
 /** Cedulka u modré trasy, šipka míří na pěšinu. */
 function signpost(scene, mat) {
-  const x = -220.6, z = -114.2, rot = -1.75, y = heightAt(x, z), b = new Builder().at(x, y, z, rot);
+  const x = -220, z = -121.8, rot = -1.6, y = heightAt(x, z), b = new Builder().at(x, y, z, rot);
   const s = new THREE.Shape([[-1, -0.2], [0.72, -0.2], [1, 0], [0.72, 0.2], [-1, 0.2]].map((p) => new THREE.Vector2(...p)));
   b.add(cyl(0.08, 0.1, 2.3, 7), DARK, 0, 0.95, 0).add(new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: false }), 0x7b5638, 0.1, 1.75, 0.07);
   scene.add(b.mesh(mat)); addSolid({ x, z, r: 0.12, top: y + 2.1, noStand: true });
