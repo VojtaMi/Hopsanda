@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4 } from 'three';
 import { needleModels, needleTexture, placeNeedles } from '../src/needles.js';
-import { HALF, heightAt, litterAt, pathDist, sunny, treeGaps } from '../src/terrain.js';
+import { HALF, heightAt, litterAt, pathDist } from '../src/terrain.js';
 
 test('Textura jehliček kryje jen část země a na okrajích navazuje', () => {
   const size = 256, { data } = needleTexture(size, 5200).image, rows = new Array(size).fill(0);
@@ -24,11 +24,4 @@ test('Chomáčky leží na zemi v jehličnatém lese a ne na cestách', () => {
 test('Do dálky mají chomáčky jednodušší tvar', () => {
   const [[near, far]] = needleModels();
   assert.ok(far.attributes.position.count < near.attributes.position.count / 2);
-});
-test('Světliny jsou jen v mezerách mezi stromy a je jich málo', () => {
-  const gap = treeGaps([new Matrix4().makeTranslation(3, 0, 4), new Matrix4().makeTranslation(-20, 0, 0)]);
-  assert.equal(gap(0, 0), 5); assert.equal(gap(100, 100), 8); assert.ok(Math.abs(gap(-15.9, 0) - 4.1) < 1e-9);
-  let lit = 0, n = 0;
-  for (let x = -400; x < 400; x += 7) for (let z = -400; z < 400; z += 7) { n++; if (sunny(x, z, 8) > 0.5) lit++; assert.equal(sunny(x, z, 3.5), 0); }
-  assert.ok(lit / n > 0.2 && lit / n < 0.65, `${lit / n}`);
 });

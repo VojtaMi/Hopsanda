@@ -533,22 +533,6 @@ export function coarseIndex(row, col, size, stride) {
 }
 
 /** hills: na kolik polí se dělí vzdálené kopce. */
-const grassHeight = (k, x, z, paved, forest, needles) => turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z));
-
-/** Světlina v jehličnatém lese (0–1): dost daleko od kmenů, a ani tam ne všude. near: vzdálenost nejbližšího stromu. */
-export const sunny = (x, z, near) => smooth(3.8, 6, near) * smooth(0.4, 0.62, noise(x / 10 + 70, z / 10 + 31));
-/** Vzdálenost nejbližšího stromu, dál než 8 m vrací 8. trees: matice stromů. */
-export function treeGaps(trees) {
-  const cells = new Map(), key = (i, j) => i * 1000 + j;
-  for (const { elements: m } of trees) { const k = key(Math.floor(m[12] / 8), Math.floor(m[14] / 8)); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(m); }
-  return (x, z) => {
-    const i = Math.floor(x / 8), j = Math.floor(z / 8);
-    let best = 8;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const m of cells.get(key(i + a, j + b)) ?? []) best = Math.min(best, Math.hypot(m[12] - x, m[14] - z));
-    return best;
-  };
-}
-
 export function createTerrain(scene, hills = 150) {
   const group = new THREE.Group();
   const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N).rotateX(-Math.PI / 2);
@@ -563,7 +547,7 @@ export function createTerrain(scene, hills = 150) {
     const fallen = 1 - theatreWorn(x, z) * 0.5; // na mýtině divadla prosvítá mezi listím hlína
     mask.set([Math.min(PD[k], GD[k]), paved, needles * (1 - scree) * fallen, lerp((forest - needles) * fallen, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(grassHeight(k, x, z, paved, forest, needles));
+    tex[k * 4 + 1] = half(turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     spur.set(x < -385 || x > -316 || z < 202 || z > 269 ? [99, 99] : springAxis(x, z), k * 2); // jinde pěšina ke studánce není
     tex[k * 4 + 3] = half(1);
@@ -699,17 +683,5 @@ export function createTerrain(scene, hills = 150) {
   const dataTex = new THREE.DataTexture(tex, W, W, THREE.RGBAFormat, THREE.HalfFloatType);
   dataTex.minFilter = dataTex.magFilter = THREE.LinearFilter;
   dataTex.needsUpdate = true;
-  /** Ve světlinách mezi smrky poroste tráva a jehličí prořídne. Volá se, až stojí stromy. */
-  function lighten(trees) {
-    const gap = treeGaps(trees);
-    for (let k = 0; k < pos.count; k++) {
-      if (mask[k * 4 + 2] < 0.3) continue;
-      const x = pos.getX(k), z = pos.getZ(k), light = sunny(x, z, gap(x, z)), now = THREE.DataUtils.fromHalfFloat(tex[k * 4 + 1]);
-      if (!light) continue;
-      tex[k * 4 + 1] = half(Math.max(now, grassHeight(k, x, z, mask[k * 4 + 1], 0, 0) * light * 0.6));
-      mask[k * 4 + 2] *= 1 - 0.5 * light;
-    }
-    geo.attributes.aMask.needsUpdate = dataTex.needsUpdate = true;
-  }
-  return { dataTex, update, lighten };
+  return { dataTex, update };
 }
