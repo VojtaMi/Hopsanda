@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { cragDist } from './cragplan.js';
 import { rng, noise, lerp, smooth } from './utils.js';
 import { railDist } from './railplan.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, plantDist, inTheatre, forestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
 import { lowerDist } from './bezdez.js';
 import { BED, bankDist, bedSize, inBed } from './brookbed.js';
 import { addSolid } from './solids.js';
@@ -13,7 +13,7 @@ import { THIN, uPixel } from './lod.js';
 const rand = rng(77);
 
 // listí částečně propouští světlo, proti slunci by jinak bylo černé
-const leafMaterial = () => {
+export const leafMaterial = () => {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.userData.fragment = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.42, 0.33, 0.30);'); };
   return m;
@@ -440,7 +440,7 @@ function deadWood(groups, free) {
   };
   for (let i = 0; i < 2600; i++) {
     const x = (rand() - 0.5) * 940, z = (rand() - 0.5) * 940, kind = rand(), rot = rand() * 6.28, s = 0.85 + rand() * 0.5;
-    if (forestAt(x, z) < 0.6 || Math.hypot(x - START.x, z - START.z) < 22) continue;
+    if (forestAt(x, z) < 0.6 || Math.hypot(x - START.x, z - START.z) < 22 || inTheatre(x, z, 3, 6)) continue;
     const y = heightAt(x, z), wild = x > START.x - 10;
     if (!wild && (kind < 0.42 || kind >= 0.93)) continue;
     if (kind < 0.42) {
@@ -465,8 +465,8 @@ function deadWood(groups, free) {
   }
 }
 
-/** Na suti ani u skal nic neroste. */
-const onScree = (x, z) => screeAt(x, z) > 0.12 || cragDist(x, z) < 2.6;
+/** Na suti, u skal ani v divadle nic neroste. */
+const onScree = (x, z) => screeAt(x, z) > 0.12 || cragDist(x, z) < 2.6 || inTheatre(x, z);
 /** Uvolní suťové pole a na jeho okraj dá pár křivých stromů a smrčků. Až po ostatním, ať se jinde rozmístění nezmění. */
 function screeEdge(groups) {
   for (const type of Object.keys(groups)) groups[type] = groups[type].filter(({ elements: m }) => !onScree(m[12], m[14]));
@@ -505,7 +505,7 @@ export function createVegetation(scene, dataTex, uTime) {
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28), new THREE.Vector3(s, sy, s));
     groups[type].push(m);
   };
-  const free = (x, z, d) => pathDist(x, z) > d && shore(x, z) > 1.12 && fieldAt(x, z).inside < -2.5 && FARMS.every((f) => Math.hypot(x - f.x, z - f.z) > 24) && [...HOMES, CHAPEL].every((h) => Math.hypot(x - h.x, z - h.z) > 10) && Math.hypot(x + 265.5, z - 297) > 13 && Math.abs(x - VIADUCT.x) > 7 && railDist(x, z) > 7 &&
+  const free = (x, z, d) => plantDist(x, z) > d && shore(x, z) > 1.12 && fieldAt(x, z).inside < -2.5 && FARMS.every((f) => Math.hypot(x - f.x, z - f.z) > 24) && [...HOMES, CHAPEL].every((h) => Math.hypot(x - h.x, z - h.z) > 10) && Math.hypot(x + 265.5, z - 297) > 13 && Math.abs(x - VIADUCT.x) > 7 && railDist(x, z) > 7 &&
     Math.hypot(x - RUIN.x, z - RUIN.z) > 17 && Math.hypot(x - SHELTER.x, z - SHELTER.z) > 6.5 && Math.hypot(x - WINDMILL.x, z - WINDMILL.z) > 26 && waterwayDist(x, z) > 3 && Math.hypot(x - TOWN.x, z - TOWN.z) > 92 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 46 && lowerDist(x - CASTLE.x, z - CASTLE.z) > 3;
 
   for (let gx = -HALF + 8; gx < HALF - 8; gx += 8.4) for (let gz = -HALF + 8; gz < HALF - 8; gz += 8.4) {
@@ -556,7 +556,7 @@ export function createVegetation(scene, dataTex, uTime) {
     n++;
     if (n % 4) put('spruce', x, z, 0.16 + rand() * 0.3); else put('bush', x, z, 0.45 + rand() * 0.5);
   }
-  const mushroomItems = placeMushrooms(groups);
+  const mushroomItems = placeMushrooms(groups).filter(([, { elements: m }]) => !inTheatre(m[12], m[14], 0, 1.5));
   const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
   const twigItems = placeTwigs(groups);
   screeEdge(groups);
