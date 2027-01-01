@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, angleDiff } from './utils.js';
 import { installFog, createSky, bakeSky, SUN_DIR, FOG_DENSITY } from './sky.js';
-import { createTerrain, heightAt, pathPoints, forestAt, waterDepth, POND, TOWN } from './terrain.js';
+import { createTerrain, heightAt, pathPoints, forestAt, TOWN } from './terrain.js';
 import { createVegetation } from './vegetation.js';
 import { createBuildings } from './buildings.js';
 import { createTrails } from './trails.js';
@@ -10,6 +10,8 @@ import { createScree } from './scree.js';
 import { createCrags } from './crags.js';
 import { createLizards } from './lizard.js';
 import { createPond } from './pond.js';
+import { createFountainWater } from './fountain.js';
+import { waterAt } from './water.js';
 import { createBrook } from './brook.js';
 import { createAnimals } from './animals.js';
 import { createBirds } from './birds.js';
@@ -92,7 +94,7 @@ createTrails(scene, veg);
 createRuin(world);
 const scree = createScree(scene, uTime), crags = createCrags(scene);
 const lizards = createLizards(scene);
-const pond = createPond(scene, uTime);
+const pond = createPond(scene, uTime), fountain = createFountainWater(scene, uTime);
 createBrook(scene, uTime);
 const windmill = createWindmill(scene);
 await stage('Osévám pole…', 0.75);
@@ -105,7 +107,7 @@ const heard = (at, reach) => { const { pos, yaw } = viewer(), dx = at.x - pos.x,
 const birds = createBirds(scene, veg, {
   cry(at) { if (playing) sfx.mew(...heard(at, 260)); },
   wings(at, big) { if (playing) sfx.wings(...heard(at, 60), big); },
-  splash(at) { puff(at, 7, 1.1); },
+  splash(at) { puff(at, 7, 1.1, 1); },
   song(kind, at) { if (playing) sfx.song(kind, ...heard(at, 75)); },
   drum(at) { if (playing) sfx.drum(...heard(at, 85)); },
   clatter(at) { if (playing) sfx.clatter(...heard(at, 110)); },
@@ -115,16 +117,17 @@ const birds = createBirds(scene, veg, {
 const train = createTrain(scene, { horn(kind, at) { if (playing) sfx.horn(kind, ...heard(at, 650)); } });
 
 // --- prach a třísky ---
-const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };
-const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dust.p, 3)); dustGeo.setAttribute('life', new THREE.BufferAttribute(dust.life, 1));
+const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), wet: new Float32Array(DUST), i: 0 };
+const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dust.p, 3)); dustGeo.setAttribute('life', new THREE.BufferAttribute(dust.life, 1)); dustGeo.setAttribute('wet', new THREE.BufferAttribute(dust.wet, 1));
 const dustMesh = new THREE.Points(dustGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-  vertexShader: 'attribute float life; varying float l; void main(){ l=life; vec4 m=modelViewMatrix*vec4(position,1.0); gl_PointSize=(1.6-life)*420.0/max(1.0,-m.z); gl_Position=projectionMatrix*m; }',
-  fragmentShader: 'varying float l; void main(){ float d=length(gl_PointCoord-0.5); if(l<=0.0||d>0.5) discard; gl_FragColor=vec4(0.78,0.58,0.42,(0.5-d)*0.75*l); }' }));
+  vertexShader: 'attribute float life, wet; varying float l, w; void main(){ l=life; w=wet; vec4 m=modelViewMatrix*vec4(position,1.0); gl_PointSize=mix((1.6-life)*420.0, 110.0, wet)/max(1.0,-m.z); gl_Position=projectionMatrix*m; }',
+  fragmentShader: 'varying float l, w; void main(){ float d=length(gl_PointCoord-0.5); if(l<=0.0||d>0.5) discard; gl_FragColor=mix(vec4(0.78,0.58,0.42,(0.5-d)*0.75*l), vec4(0.86,0.94,0.97,min(1.0,(0.5-d)*4.0)*min(1.0,l*2.0)), w); }' }));
 dustMesh.frustumCulled = false; scene.add(dustMesh);
-function puff(p, n, spread) {
+/** wet 1 místo prachu rozstříkne kapky, které padají zpátky. */
+function puff(p, n, spread, wet = 0) {
   for (let k = 0; k < n; k++) {
     const i = dust.i = (dust.i + 1) % DUST, a = Math.random() * 6.28, s = spread * (0.3 + Math.random());
-    dust.p.set([p.x, p.y + 0.12, p.z], i * 3); dust.v.set([Math.cos(a) * s, 0.4 + Math.random() * spread * 0.4, Math.sin(a) * s], i * 3); dust.life[i] = 1;
+    dust.p.set([p.x, p.y + 0.12, p.z], i * 3); dust.v.set([Math.cos(a) * s, (0.4 + Math.random() * spread * 0.4) * (1 + wet * 1.5), Math.sin(a) * s], i * 3); dust.life[i] = 1; dust.wet[i] = wet;
   }
 }
 
@@ -156,15 +159,16 @@ const player = new Player(scene, {
   land(force, dive) {
     if (force > 3) {
       // pod hladinou je slyšet jen šplouchnutí, náraz na dno ne
-      if (player.pos.y < POND.level && waterDepth(player.pos.x, player.pos.z) > 0) { /* ticho */ }
+      const wet = waterAt(player.pos.x, player.pos.z, player.pos.y);
+      if (wet) { /* ticho */ }
       else if (player.id === 'kobylka') sfx.springLand(force);
       else sfx.wheelLand(force);
       const cover = scuff(Math.min(42, force * 2.4), clamp(force / 20), { ring: 1.2 + force * 0.14, blades: true });
-      puff(player.pos, Math.min(24, force) * (1 - cover * 0.7), 0.6 + force * 0.08);
+      if (!wet) puff(player.pos, Math.min(24, force) * (1 - cover * 0.7), 0.6 + force * 0.08);
     }
-    if (dive && force > 16) { shake = 0.35; puff(player.pos, 30, 5); for (const b of barricades) if (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < 6) smash(b); }
+    if (dive && force > 16) { shake = 0.35; if (!player.wet) puff(player.pos, 30, 5); for (const b of barricades) if (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < 6) smash(b); }
   },
-  splash(force, at) { const big = force > 7; puff(at, big ? 34 : 14, big ? 4 : 2); if (force > 0) sfx.splash(force); },
+  splash(force, at) { const big = force > 7; puff(at, big ? 34 : 14, big ? 4 : 2, 1); if (force > 0) sfx.splash(force); },
   smash(solid) { smash(barricades.find((b) => b.solid === solid)); },
 }, { pace: TOUCH ? 0.75 : 1 });
 if (TOUCH) for (const id of ['vcela', 'kobylka']) { player.setCharacter(id); lighten(player.model.root, 0.011, (m) => !m.frustumCulled || m.material.transparent); }
@@ -529,7 +533,7 @@ function step(dt) {
     missions.update(player, dt);
     if (player.grounded && player.speed > 2) {
       const g = litter.ground(player.pos), cover = g.leaf + g.needle;
-      if (player.speed > 9 && Math.random() < dt * 16 * (1 - cover * 0.8)) puff(player.pos, 1, 0.7);
+      if (player.speed > 9 && Math.random() < dt * 16 * (1 - cover * 0.8)) puff(player.pos, 1, 0.7, player.wet ? 1 : 0);
       if (player.id === 'vcela') {
         litter.roll(player.pos, player.vel, player.turn, dt);
         if ((rustle -= dt) < 0) { rustle = 0.12 + Math.random() * 0.1; sfx.rustle(g.leaf, g.needle, clamp(player.speed / 22) * 0.6); }
@@ -538,8 +542,8 @@ function step(dt) {
     const ear = viewer().pos;
     ambience({ speed: player.speed, wheel: player.id === 'vcela', grounded: player.grounded, gliding: player.gliding, forest: forestAt(ear.x, ear.z), town: clamp(1 - (Math.hypot(ear.x - TOWN.x, ear.z - TOWN.z) - 45) / 260) }, dt);
   } else { player.time += dt; player.animate(dt); }
-  for (let i = 0; i < DUST; i++) if (dust.life[i] > 0) { dust.life[i] -= dt * 1.5; for (let a = 0; a < 3; a++) dust.p[i * 3 + a] += dust.v[i * 3 + a] * dt; }
-  dustGeo.attributes.position.needsUpdate = dustGeo.attributes.life.needsUpdate = true;
+  for (let i = 0; i < DUST; i++) if (dust.life[i] > 0) { dust.life[i] -= dt * 1.5; if (dust.wet[i]) dust.v[i * 3 + 1] -= 11 * dt; for (let a = 0; a < 3; a++) dust.p[i * 3 + a] += dust.v[i * 3 + a] * dt; }
+  dustGeo.attributes.position.needsUpdate = dustGeo.attributes.life.needsUpdate = dustGeo.attributes.wet.needsUpdate = true;
   for (let i = pieces.length - 1; i >= 0; i--) {
     const q = pieces[i]; q.v.y -= 20 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.x += dt * 7; q.m.rotation.z += dt * 5;
     const g = heightAt(q.m.position.x, q.m.position.z) + 0.1; if (q.m.position.y < g) { q.m.position.y = g; q.v.multiplyScalar(0.3); q.v.y = Math.abs(q.v.y); }
@@ -548,7 +552,7 @@ function step(dt) {
   litter.update(dt);
   updateCamera(dt, uTime.value);
   uPixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / canvas.height;
-  pond.update(dt, camera); windmill.update(dt);
+  pond.update(dt, camera); fountain.update(camera); windmill.update(dt);
   const away = playing && free.on, lawn = away ? free.focus(20) : ahead(20);
   veg.update(camera, lawn.x, lawn.z, normal ? 65 : 110);
   terrain.update(camera, normal ? 150 : Infinity);
