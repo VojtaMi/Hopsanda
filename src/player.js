@@ -1,12 +1,10 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, angleDiff, noise } from './utils.js';
-import { ceilingAt, groundAt, collide } from './solids.js';
+import { groundAt, collide } from './solids.js';
 import { heightAt, grassAt, pathDist, START, HALF, screeAt } from './terrain.js';
 import { waterAt } from './water.js';
 import { CHARACTERS, createCharacter } from './characters.js';
 
-/** Kolik místa nad chodidly postava potřebuje, než se zarazí o strop. */
-const HEADROOM = 2.05;
 const TAP = 0.15, GRAVITY = 23, PERFECT_AFTER = 0.2, PERFECT_BEFORE = 0.14;
 
 // Odraz od překážky: svislá rychlost za každý metr výšky a m/s jízdy.
@@ -239,8 +237,6 @@ export class Player {
       else { this.climb = (g - prevY) / dt; this.lift = 0; p.y = g; v.y = 0; }
     } else {
       p.y += v.y * dt;
-      const head = ceilingAt(p.x, p.z, prevY) - HEADROOM;
-      if (p.y > head) { p.y = head; v.y = Math.min(0, v.y); }
       const g = groundAt(p.x, p.z, Math.max(prevY, p.y));
       // Ve stoupání stačí, když se svah zvedá rychleji než postava.
       const hill = heightAt(p.x, p.z), climb = g === hill ? Math.max(0, (hill - prevGround) / dt) : 0;
