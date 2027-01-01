@@ -101,14 +101,30 @@ export function ambience(s, dt) {
   if (due('bell', 70, 120) && s.town > 0.05) nature.bell(0.3 + 0.7 * s.town);
 }
 
-/** Houkačky: tóny [začátek, délka, výška, síla], type je barva zvuku, air kolik je v něm páry. */
+/**
+ * Houkačky: tóny [začátek, délka, výška, síla]. rich je kolik mají vyšších harmonických, bright jak jasně znějí zblízka,
+ * air kolik je v nich páry.
+ */
 export const HORNS = {
-  motoracek: { name: 'Motoráček', type: 'triangle', notes: [[0, 0.35, 311, 1], [0, 0.35, 370, 0.8], [0.5, 1.1, 311, 1], [0.5, 1.1, 370, 0.8], [0.5, 1.1, 622, 0.15]] },
-  lokomotiva: { name: 'Hluboká lokomotiva', type: 'sawtooth', level: 0.55, notes: [[0, 1.7, 185, 1], [0, 1.7, 233, 0.8], [0, 1.7, 277, 0.7]] },
-  moderni: { name: 'Moderní dvoutón', type: 'triangle', notes: [[0, 0.55, 660, 0.55], [0, 0.55, 1320, 0.1], [0.5, 0.9, 440, 0.9], [0.5, 0.9, 880, 0.14]] },
-  pistala: { name: 'Parní píšťala', type: 'sine', air: 0.5, notes: [[0, 0.4, 587, 0.6], [0, 0.4, 740, 0.5], [0.6, 1.6, 587, 0.7], [0.6, 1.6, 740, 0.6], [0.6, 1.6, 880, 0.5]] },
-  trubka: { name: 'Krátká trubka', type: 'triangle', notes: [[0, 0.22, 392, 1], [0, 0.22, 784, 0.2], [0.32, 0.45, 392, 1], [0.32, 0.45, 784, 0.2]] },
+  motoracek: { name: 'Motoráček', rich: 0.4, bright: 2100, notes: [[0, 0.3, 311, 1], [0, 0.3, 370, 0.85], [0.52, 1.9, 311, 1], [0.52, 1.9, 370, 0.85]] },
+  lokomotiva: { name: 'Hluboká lokomotiva', rich: 0.7, bright: 1700, notes: [[0, 2.7, 185, 1], [0.03, 2.67, 233, 0.8], [0.06, 2.64, 277, 0.7], [0, 2.7, 92.5, 0.45]] },
+  moderni: { name: 'Moderní dvoutón', rich: 0.3, bright: 2600, notes: [[0, 0.6, 660, 0.7], [0.62, 1.3, 440, 1]] },
+  pistala: { name: 'Parní píšťala', rich: 0.05, bright: 3200, air: 0.5, notes: [[0, 0.4, 587, 0.7], [0, 0.4, 740, 0.6], [0.65, 2, 587, 0.8], [0.65, 2, 740, 0.7], [0.65, 2, 880, 0.55]] },
+  trubka: { name: 'Krátká trubka', rich: 0.35, bright: 2500, notes: [[0, 0.24, 392, 1], [0, 0.24, 494, 0.55], [0.42, 1.25, 392, 1], [0.42, 1.25, 494, 0.55]] },
 };
+/** Držený tón houkačky: rychle se rozezní, drží a měkce dozní. Dva mírně rozladěné hlasy mu dají tělo. */
+function blow(f, delay, dur, vol, rich, out) {
+  const t = ctx.currentTime + delay, end = t + dur, g = ctx.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.07); g.gain.setValueAtTime(vol, end); g.gain.setTargetAtTime(0, end, 0.11);
+  g.connect(out);
+  for (const [type, level, detune] of [['triangle', 1 - rich * 0.5, -4], ['sawtooth', rich * 0.6, 5]]) {
+    const o = ctx.createOscillator(), v = ctx.createGain();
+    o.type = type; o.detune.value = detune; v.gain.value = level;
+    o.frequency.setValueAtTime(f * 0.965, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.12); // náběh tlaku vzduchu
+    o.frequency.setValueAtTime(f, end); o.frequency.exponentialRampToValueAtTime(f * 0.975, end + 0.4);
+    o.connect(v).connect(g); o.start(t); o.stop(end + 0.7);
+  }
+}
 const HUMS = { diesel: [0.16, 190, 0.34], electric: [0.09, 420, 0.17], heavy: [0.2, 130, 0.46] }; // hlasitost hučení, jeho výška, síla klapání
 /** Jedoucí vlak: hučení a klapání kol na spojích kolejí. near 0–1 je blízkost, run ujeté metry. */
 let joint = 0;
@@ -136,8 +152,8 @@ export const sfx = {
   /** Houkačka vlaku, kind je klíč z HORNS. */
   horn(kind, pan, near) {
     if (!ctx || near <= 0) return;
-    const h = HORNS[kind], out = from(pan, 0.1 * near * (h.level ?? 1), 900 + 1600 * near);
-    for (const [delay, l, f, v] of h.notes) { tone(f, f * 0.985, l, v, { delay, attack: 0.05, out, type: h.type }); if (h.air) thump(v * h.air, 2400, l, delay, out); }
+    const h = HORNS[kind], out = from(pan, 0.03 + 0.17 * near * near, 500 + h.bright * near); // zdálky tlumeně, ale pořád slyšet
+    for (const [delay, l, f, v] of h.notes) { blow(f, delay, l, v, h.rich, out); if (h.air) thump(v * h.air, 2400, l, delay, out); }
   },
   /** Zpěv konkrétního ptáka na stromě: kos, sykora nebo penkava. */
   song(kind, pan, near) { if (ctx && near > 0) songs[kind](from(pan, 0.055 * near, 2500 + 5000 * near)); },
