@@ -83,7 +83,7 @@ test('Turisté zblízka jdou po cestě, na hradě se rozejdou po nádvoří a za
         trail++; const s = g.s;
         for (let k = 0; k < 90 / DT; k++) { follow(); g.update(DT, pl); for (const p of g.members) assert.ok(pathDist(p.pos.x, p.pos.z) < 4, 'sešel z cesty'); }
         assert.ok(g.s - s > 95, `ušli jen ${(g.s - s).toFixed(0)} m`);
-      } else if (!g.walking && castle < 2) {
+      } else if (!g.walking && g.place.id === 'hrad' && castle < 2) {
         castle++; g.wait = 60;
         for (let k = 0; k < 150 / DT && !g.walking; k++) { follow(); g.update(DT, pl); for (const p of g.members) assert.ok(Math.abs(p.pos.x - CASTLE.x) < 19 && Math.abs(p.pos.z - CASTLE.z) < 21); }
         assert.ok(g.walking, 'z hradu neodešli');

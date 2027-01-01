@@ -87,6 +87,7 @@ test('Zahrady: na každé straně města je kde být a obsazují se pokaždé ji
   const c = world(3), used = new Map(), roles = new Map(); let rings = 0;
   for (const side of ['západ', 'jih', 'východ']) for (const kind of ['prádlo', 'záhon', 'hřiště']) assert.ok(c.gardens.some((z) => z.side === side && z.spots.some((s) => s.kind === kind)), `${side}: ${kind}`);
   for (const z of [c.pump, ...c.gardens]) {
+    for (const s of z.spots) if (s.solid) s.solid.off = true; // kdo tu zrovna sedí, není překážka
     for (const s of z.spots) assert.ok(z.isFree(s.x, s.z, 0.27), `${s.kind} (${(s.x - TOWN.x).toFixed(1)}, ${(s.z - TOWN.z).toFixed(1)}) stojí v překážce`);
     if (z.ring) rings++;
   }
