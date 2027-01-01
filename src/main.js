@@ -7,6 +7,7 @@ import { createBuildings } from './buildings.js';
 import { createTrails } from './trails.js';
 import { createRuin } from './ruin.js';
 import { createScree } from './scree.js';
+import { createBunkers } from './bunkers.js';
 import { createCrags } from './crags.js';
 import { createLizards } from './lizard.js';
 import { createPond } from './pond.js';
@@ -96,7 +97,7 @@ const world = new THREE.Group(); scene.add(world); // pevné stavby
 const buildings = createBuildings(world, scene), { barricades } = buildings;
 createTrails(scene, veg);
 createRuin(world);
-const scree = createScree(scene, uTime), crags = createCrags(scene);
+const scree = createScree(scene, uTime), crags = createCrags(scene), bunkers = createBunkers(scene);
 const lizards = createLizards(scene);
 const pond = createPond(scene, uTime), fountain = createFountainWater(scene, uTime);
 createBrook(scene, uTime);
@@ -597,7 +598,7 @@ function step(dt) {
   veg.update(camera, lawn.x, lawn.z, normal ? 65 : 110);
   terrain.update(camera, normal ? 150 : 250);
   updateTwins(camera); buildings.update(camera);
-  scree.update(camera); crags.update(camera);
+  scree.update(camera); crags.update(camera); bunkers.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null; // zvířata a ptáci zůstávají u postavy i s volnou kamerou
   lizards.update(dt, player.pos, view); fields.update(camera);
   life.birds?.update(dt, player.pos, view); life.fauna?.update(dt, player.pos); life.people?.update(dt, player);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TOWN, LOOKOUT, CASTLE, VIADUCT, START, RUIN, WINDMILL, FOOTPATHS } from './terrain.js';
+import { BUNKERS } from './bunkerplan.js';
 import { CRAG_TOP } from './cragplan.js';
 import { MILL } from './pond.js';
 import { groundAt } from './solids.js';
@@ -23,7 +24,7 @@ export class Missions {
     this.scene = scene; this.hud = hud; this.time = 0; this.count = 0;
     this.done = [false, false]; this.all = false;
     this.view = { x: LOOKOUT.x - 7, z: LOOKOUT.z };
-    this.places = [{ ...CRAG_TOP, r: 2.9, title: 'Skály nalezeny', sub: 'Takhle hluboko do lesa málokdo zajde' }, { x: RUIN.x, z: RUIN.z, r: 6, up: RUIN.y + 9, title: 'Zřícenina nalezena', sub: 'Oknem je vidět až na hrad' },
+    this.places = [{ ...BUNKERS[0], r: 5.5, title: 'Řopík nalezen', sub: 'Pevnůstka z roku 1938, vchod je zezadu' }, { ...CRAG_TOP, r: 2.9, title: 'Skály nalezeny', sub: 'Takhle hluboko do lesa málokdo zajde' }, { x: RUIN.x, z: RUIN.z, r: 6, up: RUIN.y + 9, title: 'Zřícenina nalezena', sub: 'Oknem je vidět až na hrad' },
       { ...MILL, r: 14, title: 'Vodní mlýn nalezen', sub: 'Kolo se pořád točí' }, { ...WINDMILL, r: 13, title: 'Větrný mlýn nalezen', sub: 'Mele, i když skoro nefouká' }];
     this.finder = new PathFinder(FOOTPATHS.slice(1)); // první je jen odbočka k věži
     this.beams = [this.beam(this.view, 0x9fe0ff, 2.6)];

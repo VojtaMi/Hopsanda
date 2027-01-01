@@ -49,6 +49,17 @@ export function groundAt(x, z, y = 1e9) {
   return g;
 }
 
+/** Nejnižší strop nad postavou, která byla ve výšce y. Bez stropu Infinity. */
+export function ceilingAt(x, z, y) {
+  let c = Infinity;
+  for (const s of near(x, z)) {
+    if (!s.ceiling || s.bottom < y + 1) continue;
+    const dx = x - s.x, dz = z - s.z;
+    if (Math.abs(dx * s.cos - dz * s.sin) <= s.hw && Math.abs(dx * s.sin + dz * s.cos) <= s.hd) c = Math.min(c, s.bottom);
+  }
+  return c;
+}
+
 /** Vytlačí postavu z překážek. Vrací překážku, do které narazila. */
 export function collide(p, rad, tall = 2) {
   let hit = null;

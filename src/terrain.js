@@ -1,3 +1,4 @@
+import { BUNKERS, bunkerDist } from './bunkerplan.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 import { BEZDEZ, lowerDist } from './bezdez.js';
@@ -191,6 +192,7 @@ export function rawHeight(x, z, natural = false) {
   if (natural) return h;
   h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
   h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
+  for (const b of BUNKERS) h = flat(h, x, z, b, b.y, 7.5, 14);
   h = flat(h, x, z, WINDMILL, WINDMILL.y, 6, 15);
   for (const f of FARMS) h = flat(h, x, z, f, f.y, 17, 32);
   if (townDist(x, z) < 160) for (const p of PADS) if (p.y !== undefined && Math.abs(x - p.x) < p.hd + 10 && Math.abs(z - p.z) < p.hd + 10) h = flat(h, x, z, p, p.y, p.hd + 3.2, p.hd + 10);
@@ -372,7 +374,7 @@ function pavedAt(x, z) {
   return Math.max(square, castle, smooth(1.5, -0.2, sampleGrid(SD, x, z)));
 }
 export function grassAt(x, z) {
-  return smooth(1.6, 3.6, Math.min(sampleGrid(PD, x, z), sampleGrid(GD, x, z))) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z)) * (1 - screeAt(x, z));
+  return smooth(1.6, 3.6, Math.min(sampleGrid(PD, x, z), sampleGrid(GD, x, z))) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z)) * (1 - screeAt(x, z)) * smooth(0.5, 2.5, bunkerDist(x, z));
 }
 export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
@@ -525,7 +527,7 @@ export function createTerrain(scene, hills = 150) {
     const forest = forestAt(x, z), needles = forest * needleShare(x, z), scree = screeAt(x, z);
     mask.set([Math.min(PD[k], GD[k]), paved, needles * (1 - scree), lerp(forest - needles, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
+    tex[k * 4 + 1] = half(turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)) * smooth(0.5, 2.5, bunkerDist(x, z)));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     spur.set(x < -385 || x > -316 || z < 202 || z > 269 ? [99, 99] : springAxis(x, z), k * 2); // jinde pěšina ke studánce není
     tex[k * 4 + 3] = half(1);

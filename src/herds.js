@@ -1,5 +1,6 @@
 // Toulky zvířat: stádo má několik míst pobytu a přechází mezi nimi. Mimo dohled je z něj jediný bod na mapě,
 // skutečná zvířata kolem něj ožijí dřív, než na ně hráč dohlédne. Veverka je náhodná událost v lese.
+import { bunkerDist } from './bunkerplan.js';
 import { cragDist } from './cragplan.js';
 import { heightAt, forestAt, grassAt, pathDist, FARMS, RUIN, START, TRAILS, WINDMILL } from './terrain.js';
 import { angleDiff, clamp, damp } from './utils.js';
@@ -49,7 +50,7 @@ export class Herd {
   /** Dá se tam dojít rovně bez vody, města, skal a statku? Odstup od skal je větší, ať mezi dvěma kroky nezmizí roh. */
   clear(a, b) {
     const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 5);
-    for (let i = 1; i <= n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; if (!this.allowed(this.kind, x, z) || cragDist(x, z) < 3.2 || farmDist(x, z) < 38) return false; }
+    for (let i = 1; i <= n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; if (!this.allowed(this.kind, x, z) || Math.min(cragDist(x, z), bunkerDist(x, z)) < 3.2 || farmDist(x, z) < 38) return false; }
     return true;
   }
   /** Vybere další místo, na útěku co nejdál od hráče. */
