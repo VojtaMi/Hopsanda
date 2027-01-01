@@ -25,9 +25,9 @@ for (const b of BUNKERS) {
     for (const s of [1, -1]) assert.ok(h(s * 3.9, -0.45) < 0.9, `${h(s * 3.9, -0.45)}`);
   });
   test('Přísyp je nízký, nezakrývá střílny a před vchodem není', () => {
-    for (let x = -6; x <= 6; x += 0.25) for (let z = -5; z <= 4; z += 0.25) assert.ok(drift(x, z) >= 0 && drift(x, z) < 0.5);
-    for (let x = DOOR.x0; x <= DOOR.x1; x += 0.2) assert.equal(drift(x, SIZE.back + 0.1), 0);
-    for (const s of [1, -1]) { const p = toWorld(b, s * SIZE.hw, -0.45); assert.ok(heightAt(p.x, p.z) + drift(s * SIZE.hw, -0.45) - b.y < 1.05); }
+    for (let x = -6; x <= 6; x += 0.25) for (let z = -5; z <= 4; z += 0.25) assert.ok(drift(b, x, z) >= 0 && drift(b, x, z) < 0.5);
+    for (let x = DOOR.x0; x <= DOOR.x1; x += 0.2) assert.equal(drift(b, x, SIZE.back + 0.1), 0);
+    for (const s of [1, -1]) { const p = toWorld(b, s * SIZE.hw, -0.45); assert.ok(heightAt(p.x, p.z) + drift(b, s * SIZE.hw, -0.45) - b.y < 1.05); }
   });
   test('Vchodem se dovnitř neprojde, za ním je stěna', () => {
     const p = make('kobylka', b, (DOOR.x0 + DOOR.x1) / 2, 5);

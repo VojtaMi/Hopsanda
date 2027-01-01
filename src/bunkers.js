@@ -1,12 +1,12 @@
 // Lehký objekt vz. 37, lidově řopík: omšelý beton s přihrnutou lesní půdou a polštářem mechu na střeše. Dovnitř se nechodí, na střechu se dá vyskočit ze severu.
 import * as THREE from 'three';
-import { BOULDERS, BUNKERS, DOOR, SIZE, bunkerDist, drift, toWorld } from './bunkerplan.js';
+import { BUNKERS, DOOR, SIZE, bunkerDist, drift, toWorld } from './bunkerplan.js';
 import { Mesher, greener, mossy, northern } from './crags.js';
 import { createLod } from './lod.js';
 import { block } from './scree.js';
 import { addSolid } from './solids.js';
 import { heightAt, soilGeometry } from './terrain.js';
-import { lerp, noise, rng, smooth } from './utils.js';
+import { lerp, noise as noiseAt, rng, smooth } from './utils.js';
 import { scatter } from './vegetation.js';
 
 const CONCRETE = new THREE.Color(0x89887a), STAIN = new THREE.Color(0x38382b), PALE = new THREE.Color(0xb2b09c), ROCK = new THREE.Color(0x6d746c), BLACK = new THREE.Color(0x121311);
@@ -40,6 +40,7 @@ function inset(ring, d) {
 }
 
 function build(b, detail) {
+  const noise = (x, z) => noiseAt(x + b.seed, z);
   const m = new Mesher(b.x, b.y, b.z), at = (x, y, z) => { const p = toWorld(b, x, z); return [p.x, b.y + y, p.z]; };
   const grow = northern(b, 0.95);
   const ground = (x, z) => { const p = at(x, 0, z); return heightAt(p[0], p[2]) - b.y; };
@@ -100,8 +101,8 @@ function build(b, detail) {
     fill(a, c, d, detail ? 2 : 0);
   }
   // balvany kolem a drobnější kamení, které se z nich odlomilo
-  const rand = rng(1938);
-  for (const [x, z, bw, bd, h, turn, rise] of BOULDERS) {
+  const rand = rng(1938 + b.seed);
+  for (const [x, z, bw, bd, h, turn, rise] of b.boulders) {
     const c = Math.cos(turn), s = Math.sin(turn), base = h + ground(x, z), on = (lx, lz, drop) => at(x + lx * c + lz * s, base + lx * rise - drop, z - lx * s + lz * c);
     m.boulder(on, bw, bd, h + 0.9, ROCK.clone().multiplyScalar(0.85 + rand() * 0.25), 1, rand, northern(toWorld(b, x, z), 1));
   }
@@ -112,7 +113,7 @@ function build(b, detail) {
     const q = g.attributes.position, k = g.attributes.color, v = (j) => [q.getX(j), q.getY(j), q.getZ(j)], color = ROCK.clone().multiplyScalar(0.8 + rand() * 0.3);
     for (let j = 0; j < q.count; j += 3) m.tri(v(j), v(j + 1), v(j + 2), ...[j, j + 1, j + 2].map((o) => [g.attributes.normal.getY(j) > 0.5 ? mossy(color, v(o), cover)[0] : color, k.getX(o)]));
   };
-  for (let i = 0; i < 8; i++) { const [x, z, bw, bd] = BOULDERS[i % BOULDERS.length], a = rand() * 6.28, d = 1.1 + rand() * 0.5; stone(x + Math.cos(a) * bw * d, 0, z + Math.sin(a) * bd * d, 0.14 + rand() ** 2 * 0.3, i); }
+  for (let i = 0; i < 8; i++) { const [x, z, bw, bd] = b.boulders[i % b.boulders.length], a = rand() * 6.28, d = 1.1 + rand() * 0.5; stone(x + Math.cos(a) * bw * d, 0, z + Math.sin(a) * bd * d, 0.14 + rand() ** 2 * 0.3, i); }
 
   const hole = (o, q, paint) => { for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad([o[i], o[j], q[j], q[i]], paint); } };
   const slit = (s) => { // s: strana 1 nebo -1, rohy zvenku zleva dole
@@ -143,7 +144,7 @@ function build(b, detail) {
 function footing(b) {
   const ring = outline(3), pos = [], rows = [-0.06, 0.12, 0.35, 0.7, 1.3].map((d) => inset(ring, -d).flatMap((p, i, all) => {
     const q = all[(i + 1) % all.length], r = ring[i], t = ring[(i + 1) % ring.length], k = Math.max(1, Math.round(Math.hypot(t[0] - r[0], t[1] - r[1]) / 0.35));
-    return Array.from({ length: k }, (_, j) => { const x = lerp(p[0], q[0], j / k), z = lerp(p[1], q[1], j / k), w = toWorld(b, x, z); return [w.x, heightAt(w.x, w.z) + drift(x, z) * 1.15 - 0.05, w.z]; });
+    return Array.from({ length: k }, (_, j) => { const x = lerp(p[0], q[0], j / k), z = lerp(p[1], q[1], j / k), w = toWorld(b, x, z); return [w.x, heightAt(w.x, w.z) + drift(b, x, z) * 1.15 - 0.05, w.z]; });
   }));
   for (let k = 0; k + 1 < rows.length; k++) rows[k].forEach((p, i) => { const j = (i + 1) % rows[k].length, [a, c, d] = [rows[k][j], rows[k + 1][j], rows[k + 1][i]]; pos.push(...d, ...c, ...a, ...d, ...a, ...p); });
   return soilGeometry(pos);
@@ -173,7 +174,7 @@ function concreteMaterial() {
 function collisions(b) {
   const solid = (x0, x1, z0, z1, top, more = {}) => { const p = toWorld(b, (x0 + x1) / 2, (z0 + z1) / 2); addSolid({ ...p, rot: b.rot, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2, top: typeof top === 'number' ? b.y + top : top, ...more }); };
   solid(-ear, ear, front, wall, roof); solid(-hw, hw, wall, back, roof);
-  for (const [x, z, bw, bd, h, turn, rise] of BOULDERS) { const p = toWorld(b, x, z), y = heightAt(p.x, p.z) + h; addSolid({ ...p, rot: b.rot + turn, hw: bw * 0.95, hd: bd * 0.95, top: (lx) => y + lx * rise }); }
+  for (const [x, z, bw, bd, h, turn, rise] of b.boulders) { const p = toWorld(b, x, z), y = heightAt(p.x, p.z) + h; addSolid({ ...p, rot: b.rot + turn, hw: bw * 0.95, hd: bd * 0.95, top: (lx) => y + lx * rise }); }
 }
 
 /** Trs suché trávy a rozházené jehličí: [podrobný tvar, tvar do dálky]. */
@@ -198,18 +199,18 @@ function litterModels() {
 }
 /** Suchá tráva na střeše a u zdí, jehličí nafoukané ke zdem a v lese kolem. */
 function placeLitter(b) {
-  const rand = rng(1937), items = [], up = new THREE.Vector3(0, 1, 0);
+  const rand = rng(1937 + b.seed), items = [], up = new THREE.Vector3(0, 1, 0);
   const put = (kind, x, y, z, sx, sy) => items.push([kind, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rand() * 6.28), new THREE.Vector3(sx, sy, sx))]);
   for (let i = 0; i < 400 && items.length < 95; i++) {
     const x = (rand() - 0.5) * 2 * ear, z = lerp(front, back, rand()), e = Math.max(Math.min(hw - Math.abs(x), back - z, z - front), Math.min(ear - Math.abs(x), wall - z, z - front)), p = toWorld(b, x, z);
-    if (e < 0.3 || noise(x * 0.8 + 4, z * 0.8) < 0.38) continue;
+    if (e < 0.3 || noiseAt(x * 0.8 + 4 + b.seed, z * 0.8) < 0.38) continue;
     put(0, p.x, b.y + roof, p.z, 0.8 + rand() * 0.5, 0.7 + rand() * 0.6);
   }
   for (let i = 0; i < 900; i++) {
     const x = (rand() - 0.5) * 30, z = (rand() - 0.5) * 30, p = toWorld(b, x, z), d = bunkerDist(p.x, p.z), kind = rand() < 0.65 ? 1 : 0;
     if (d < 0.08 || rand() > 0.1 + 0.9 * Math.exp(-d / 1.1) || (z > back - 0.2 && Math.abs(x - 1.4) < 1.3 && z < 8)) continue;
     const s = 0.35 + rand() * 0.75;
-    if (kind) put(1, p.x, heightAt(p.x, p.z) + drift(x, z), p.z, 0.6 + s, 1); else put(0, p.x, heightAt(p.x, p.z) + drift(x, z) - 0.02, p.z, 0.7 + rand() * 0.5, 0.45 + rand() * 0.6);
+    if (kind) put(1, p.x, heightAt(p.x, p.z) + drift(b, x, z), p.z, 0.6 + s, 1); else put(0, p.x, heightAt(p.x, p.z) + drift(b, x, z) - 0.02, p.z, 0.7 + rand() * 0.5, 0.45 + rand() * 0.6);
   }
   return items;
 }
