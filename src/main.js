@@ -14,6 +14,7 @@ import { createBrook } from './brook.js';
 import { createAnimals } from './animals.js';
 import { createBirds } from './birds.js';
 import { createPeople } from './people.js';
+import { createTrain } from './train.js';
 import { createWindmill } from './windmill.js';
 import { createFields } from './fields.js';
 import { Player } from './player.js';
@@ -27,7 +28,7 @@ import { MIN_SCALE, Quality, SAVER_SCALE, TOUCH_SCALE } from './quality.js';
 import { Missions } from './missions.js';
 import { distantTwins, lighten } from './simplify.js';
 import { TOUCH, Touch } from './touch.js';
-import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx } from './audio.js';
+import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx, trainSound } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 /** Ukáže, co se právě připravuje, a nechá prohlížeč překreslit. Karta na pozadí nekreslí, proto časovač. */
@@ -110,6 +111,8 @@ const birds = createBirds(scene, veg, {
   clatter(at) { if (playing) sfx.clatter(...heard(at, 110)); },
   kestrel(at) { if (playing) sfx.kestrel(...heard(at, 120)); },
 });
+
+const train = createTrain(scene, { horn(at) { if (playing) sfx.horn(...heard(at, 650)); } });
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), i: 0 };
@@ -517,6 +520,8 @@ function step(dt) {
   uTime.value += dt;
   if (playing) {
     if (free.on) { readFlight(); if ($('#bigmap').hidden) free.update(dt, flight); } else readInput();
+    train.update(dt, player);
+    { const [pan, near] = heard(train.pos, 230); trainSound(pan, train.out() ? near : 0, train.v, train.s); }
     const n = Math.max(1, Math.ceil(dt / 0.012));
     for (let i = 0; i < n; i++) player.update(input, dt / n);
     missions.update(player, dt);
@@ -576,4 +581,4 @@ renderer.setAnimationLoop((t) => {
   adapt(Math.min(raw, 0.1)); const from = performance.now(); step(Math.min(raw, 0.1)); if (warmup <= 0) busy += performance.now() - from;
 });
 $('#loading').remove(); document.body.classList.remove('loading'); performance.mark('hotovo');
-if (import.meta.env.DEV) window.__game = { fauna, birds, people, player, cam, boom, eyes, free, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, saver: () => !!normal, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { train, fauna, birds, people, player, cam, boom, eyes, free, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, saver: () => !!normal, manual: (v) => { manual = v; } };

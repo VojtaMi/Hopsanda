@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BLOCKS } from './cragplan.js';
+import { MOUTHS, RAIL } from './railplan.js';
 import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, LANES, PLAZA, STREETS, pavedStreet, WINDMILL, BROOK, SPRING_TRAIL } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { MILL } from './pond.js';
@@ -26,6 +27,10 @@ export class Hud {
     g.putImageData(img, 0, 0);
     const P = (x, z) => [((x + HALF) / (2 * HALF)) * MAP, ((z + HALF) / (2 * HALF)) * MAP];
     g.lineCap = 'round';
+    { // trať mezi tunely: tmavá čára s bílými dílky
+      const line = () => { g.beginPath(); for (const p of RAIL) if (p.s >= MOUTHS[0] && p.s <= MOUTHS[1]) g.lineTo(...P(p.x, p.z)); g.stroke(); };
+      g.lineCap = 'butt'; g.strokeStyle = '#4a4340'; g.lineWidth = 2.2; line(); g.strokeStyle = '#f4ecd8'; g.lineWidth = 1.1; g.setLineDash([4, 4]); line(); g.setLineDash([]); g.lineCap = 'round';
+    }
     g.strokeStyle = '#8b7a6a'; g.lineWidth = 3; g.beginPath(); g.moveTo(...P(VIADUCT.x, VIADUCT.z0)); g.lineTo(...P(VIADUCT.x, VIADUCT.z1)); g.stroke();
     for (const pts of pathPoints) { const trail = pts === pathPoints[CASTLE_TRAIL]; g.strokeStyle = trail ? '#c99a5c' : '#e9b765'; g.lineWidth = trail ? 1.1 : 2.2; g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }
     g.strokeStyle = '#d9b47c'; g.lineWidth = 1.4; for (const pts of [...LANES, ...STREETS.filter((s) => s.side).map((s) => s.pts)]) { g.beginPath(); pts.forEach((p) => g.lineTo(...P(p.x, p.z))); g.stroke(); }

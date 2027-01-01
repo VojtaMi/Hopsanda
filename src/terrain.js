@@ -4,6 +4,7 @@ import { BEZDEZ, lowerDist } from './bezdez.js';
 import { createBeside, createHvozd, hvozdRise, hvozdShade } from './hvozd.js';
 import { farHeight, paintWoods, woodland } from './farwoods.js';
 import { BED, bankDist, bankGrass, bedHeight, bedSize, brookDist, digBrook, inBed, waterwayDist } from './brookbed.js';
+import { railDist, railGround, railNear } from './railplan.js';
 export { BROOK, FLUME, waterwayDist } from './brookbed.js';
 
 export const HALF = 500, N = 400, CELL = (HALF * 2) / N;
@@ -279,6 +280,23 @@ function follow(pts, max) {
   }
   for (const pts of [...STREETS.filter((s) => s.side).map((s) => s.pts.filter((p) => !pavedStreet(s, p))), ...LANES]) carve(pts, follow(pts, 0.15), 2.2, 7, 0.1, true);
 }
+// železnice mimo viadukt: násep, zářezy a kopce nad tunely. Zelená vede pod mostem, násep se k ní svahem otevře.
+{
+  const under = added.zelena.filter((p) => Math.hypot(p.x + 6, p.z - 220) < 60).map((p) => ({ ...p, y: sampleGrid(H, p.x, p.z) }));
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const x = i * CELL - HALF, z = j * CELL - HALF, o = j * W + i;
+    if (z > VIADUCT.z0 && z < VIADUCT.z1) continue;
+    const n = railNear(x, z);
+    if (!n) continue;
+    let h = railGround(n, H[o]);
+    if (h > H[o] && under.length) {
+      const p = under.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a));
+      h = Math.min(h, Math.max(H[o], p.y + Math.max(0, Math.hypot(p.x - x, p.z - z) - 4) * 0.95));
+    }
+    H[o] = h;
+    if (railDist(x, z) < 6 && h > 29) PD[o] = Math.min(PD[o], Math.max(0, n.d - 1.6));
+  }
+}
 
 for (const pts of FOOTPATHS) for (let k = 1; k < pts.length; k++) {
   const a = pts[k - 1], b = pts[k], n = 3;
@@ -378,7 +396,7 @@ export function forestAt(x, z) {
   // na volné louce už dál není co ubírat, jen kopec s hradem má vlastní les
   if (f === 0 && Math.max(Math.abs(x - CASTLE.x), Math.abs(z - CASTLE.z)) > 100) return 0;
   f *= smooth(100, 135, townDist(x, z)) * smooth(48, 75, Math.hypot(x - CASTLE.x, z - CASTLE.z));
-  f *= smooth(9, 20, Math.abs(x - VIADUCT.x)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
+  f *= smooth(9, 20, z > VIADUCT.z0 && z < VIADUCT.z1 ? Math.abs(x - VIADUCT.x) : railDist(x, z)) * smooth(16, 30, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z));
   f *= smooth(1.25, 1.7, shore(x, z)) * smooth(-3, -9, fieldAt(x, z).inside) * smooth(24, 36, farmDist(x, z));
   f *= smooth(19, 31, Math.hypot(x - RUIN.x, z - RUIN.z)) * smooth(6, 12, Math.hypot(x - SHELTER.x, z - SHELTER.z));
   if (BEZDEZ) { // zalesněný kopec, zeď po svahu zůstane volná

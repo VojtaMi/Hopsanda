@@ -29,7 +29,7 @@ export function startAudio(context) {
     s.connect(f).connect(g).connect(master); s.start(0, offset);
     return { f: f.frequency, g: g.gain };
   };
-  loops = { wind: loop('lowpass', 260, 0.2, 0), leaves: loop('bandpass', 1500, 0.35, 1.3), tyre: loop('lowpass', 240, 0.3, 2.6) };
+  loops = { wind: loop('lowpass', 260, 0.2, 0), leaves: loop('bandpass', 1500, 0.35, 1.3), tyre: loop('lowpass', 240, 0.3, 2.6), train: loop('lowpass', 190, 0.5, 3.1) };
 }
 export function suspendAudio(off) { if (ctx) off ? ctx.suspend() : ctx.resume(); }
 export const isMuted = () => muted;
@@ -101,6 +101,19 @@ export function ambience(s, dt) {
   if (due('bell', 70, 120) && s.town > 0.05) nature.bell(0.3 + 0.7 * s.town);
 }
 
+/** Jedoucí vlak: hučení a klapání kol na spojích kolejí. near 0–1 je blízkost, run ujeté metry. */
+let joint = 0;
+export function trainSound(pan, near, speed, run) {
+  if (!ctx) return;
+  loops.train.g.setTargetAtTime(0.16 * near * near * Math.min(1, speed / 9), ctx.currentTime, 0.25);
+  const k = Math.floor(run / 12.5);
+  if (k === joint) return;
+  joint = k;
+  if (near < 0.15 || speed < 1) return;
+  const out = from(pan, 0.34 * near * near, 700 + 2200 * near), gap = 1.9 / speed;
+  for (const d of [0, gap, gap * 4.2, gap * 5.2]) thump(0.5, 520, 0.07, d, out);
+}
+
 /** Zvuk ze známého směru: pan −1 vlevo až 1 vpravo. */
 function from(pan, level, freq) {
   const p = ctx.createStereoPanner(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -110,6 +123,12 @@ function from(pan, level, freq) {
 }
 
 export const sfx = {
+  /** Houkačka vlaku: krátce a dlouze dvojhlasem. */
+  horn(pan, near) {
+    if (!ctx || near <= 0) return;
+    const out = from(pan, 0.1 * near, 900 + 1600 * near);
+    for (const [d, l] of [[0, 0.35], [0.5, 1.1]]) for (const [f, v] of [[311, 1], [370, 0.8], [622, 0.15]]) tone(f, f * 0.985, l, v, { delay: d, attack: 0.05, out, type: 'triangle' });
+  },
   /** Zpěv konkrétního ptáka na stromě: kos, sykora nebo penkava. */
   song(kind, pan, near) { if (ctx && near > 0) songs[kind](from(pan, 0.055 * near, 2500 + 5000 * near)); },
   /** Datel: jedenáct úderů po 55 ms, hlava v songbirds.js buší stejně. */

@@ -10,6 +10,7 @@ import { finish, palace } from './castle.js';
 import { createChurch } from './church.js';
 import { createLookout } from './lookout.js';
 import { createViaduct } from './viaduct.js';
+import { createRailway } from './railway.js';
 import { townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
@@ -82,7 +83,7 @@ export function createBuildings(scene, near = scene) {
 
   shelter(b);
 
-  const viaduct = createViaduct(scene, near);
+  const viaduct = createViaduct(scene, near), railway = createRailway(scene, near);
 
   createLookout(b);
 
@@ -135,5 +136,5 @@ export function createBuildings(scene, near = scene) {
     const solid = addSolid({ x, z, rot, hw: 2.5, hd: 0.5, top: y + 1.85, barricade: true });
     return { x, z, mesh: m, solid };
   });
-  return { barricades, simple: viaduct.simple, update(camera) { yards.update(camera); details.update(camera); viaduct.update(camera); } };
+  return { barricades, simple: viaduct.simple, update(camera) { yards.update(camera); details.update(camera); viaduct.update(camera); railway.update(camera); } };
 }
