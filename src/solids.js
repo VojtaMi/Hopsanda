@@ -25,7 +25,7 @@ export function groundAt(x, z, y = 1e9) {
     if (s.off || s.noStand) continue;
     const dx = x - s.x, dz = z - s.z;
     let t;
-    if (s.r) { const d = Math.hypot(dx, dz); if (d > s.r) continue; t = s.top(d / s.r); }
+    if (s.r) { const d = Math.hypot(dx, dz); if (d > s.r) continue; t = s.top(d / s.r, dx, dz); }
     else {
       const lx = dx * s.cos - dz * s.sin, lz = dx * s.sin + dz * s.cos;
       if (Math.abs(lx) > s.hw || Math.abs(lz) > s.hd) continue;
@@ -44,7 +44,7 @@ export function collide(p, rad, tall = 2) {
     const dx = p.x - s.x, dz = p.z - s.z;
     if (s.r) {
       const d = Math.hypot(dx, dz) || 0.001, R = s.r + rad;
-      if (d >= R || p.y >= s.top(Math.min(1, d / s.r)) - STEP) continue;
+      if (d >= R || p.y >= s.top(Math.min(1, d / s.r), dx, dz) - STEP) continue;
       p.x = s.x + (dx / d) * R; p.z = s.z + (dz / d) * R; hit = s;
     } else {
       let lx = dx * s.cos - dz * s.sin, lz = dx * s.sin + dz * s.cos;
@@ -68,7 +68,7 @@ export function clearance(a, b, rad = 0.22, step = 0.12) {
       if (s.off || s.tree || y < s.bottom - rad || (s.r ?? Math.min(s.hw, s.hd)) < 0.25) continue;
       const dx = x - s.x, dz = z - s.z;
       let top;
-      if (s.r) { const d = Math.hypot(dx, dz); if (d > s.r + rad) continue; top = s.top(Math.min(1, d / s.r)); }
+      if (s.r) { const d = Math.hypot(dx, dz); if (d > s.r + rad) continue; top = s.top(Math.min(1, d / s.r), dx, dz); }
       else {
         const lx = dx * s.cos - dz * s.sin, lz = dx * s.sin + dz * s.cos;
         if (Math.abs(lx) > s.hw + rad || Math.abs(lz) > s.hd + rad) continue;

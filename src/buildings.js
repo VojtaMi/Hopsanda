@@ -62,7 +62,7 @@ export function createBuildings(scene, near = scene) {
 
   const { x: tx, z: tz } = TOWN;
   for (const { x, z, rot, w, d, h } of TOWN_PLAN.houses) house(x, z, rot, w, d, h);
-  townHall(b, glow); square(b, glow);
+  townHall(b, glow); square(b, glow, fine);
 
   createChurch(b, glow, fine);
   // --- lampy na náměstí a v ulicích ---

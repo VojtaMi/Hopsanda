@@ -1,6 +1,7 @@
 // Radnice, tržiště s kašnou a hradní brána. Staví do společné geometrie budov.
 import * as THREE from 'three';
 import { addSolid } from './solids.js';
+import { fountain } from './fountain.js';
 import { rng } from './utils.js';
 import { BEZDEZ, BEZDEZ_COLORS, crown } from './bezdez.js';
 import { BAND, DOME, PLASTER, SLATE, TRIM, WALK, facade, onion } from './castle.js';
@@ -59,23 +60,10 @@ export const STALLS = [[-13, -19.5, 0], [14.5, -17, 0], [26, -9, -Math.PI / 2], 
 /** Lavičky na náměstí, posun od středu a natočení. Ty moc blízko cesty vypadnou. */
 export const BENCHES = [[-6.2, -10, 0.9], [6.2, -10, -0.9], [18, 20, Math.PI], [-24, -3, Math.PI / 2]].filter(([dx, dz]) => pathDist(TOWN.x + dx, TOWN.z + dz) >= 2.6);
 
-export function square(b, glow) {
-  const { x, z } = TOWN, rand = rng(909), S = 0xa79c8e;
-  // --- kašna se sochou ---
-  {
-    const y = heightAt(x, z - 6);
-    b.at(x, y, z - 6).add(cyl(4.4, 4.6, 0.24, 8), 0x8d8377, 0, 0.12, 0).add(cyl(3.5, 3.7, 0.95, 8, 1), S, 0, 0.6, 0).add(cyl(3.72, 3.72, 0.16, 8), 0xb8ad9c, 0, 1.08, 0)
-      .add(cyl(3.2, 3.2, 0.06, 16), 0x4f8494, 0, 1.15, 0).add(cyl(0.5, 0.75, 1.9, 8), S, 0, 1.9, 0).add(cyl(1.7, 0.5, 0.5, 12), S, 0, 2.95, 0).add(cyl(1.5, 1.5, 0.05, 14), 0x5a92a2, 0, 3.21, 0)
-      .add(cyl(0.32, 0.42, 1, 8), S, 0, 3.6, 0);
-    // kamenný poutník s holí
-    b.add(cyl(0.2, 0.46, 1.5, 8), 0xb3a896, 0, 4.8, 0).add(new THREE.SphereGeometry(0.25, 10, 8), 0xb3a896, 0, 5.75, 0).add(cyl(0.42, 0.46, 0.07, 10), 0xa2978a, 0, 5.92, 0).add(cone(0.24, 0.36, 8), 0xa2978a, 0, 6.1, 0).add(cyl(0.035, 0.035, 2.1, 5), 0x9b9082, 0.5, 5.05, 0.12);
-    for (let i = 0; i < 4; i++) { // čtyři pramínky
-      const a = i * Math.PI / 2 + Math.PI / 4;
-      b.add(cyl(0.04, 0.07, 1.95, 5), 0xb9dde4, Math.cos(a) * 2, 2.15, Math.sin(a) * 2, Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32);
-    }
-    addSolid({ x, z: z - 6, r: 3.7, top: y + 1.15 });
-    addSolid({ x, z: z - 6, r: 0.8, top: y + 3, noStand: true });
-  }
+/** fine: drobnosti viditelné jen zblízka. */
+export function square(b, glow, fine = b) {
+  const { x, z } = TOWN, rand = rng(909);
+  fountain(b, fine);
   // --- stánky ---
   const cloth = [0xc23a30, 0x2f7a5a, 0xd9962e, 0x3a62a8, 0xb0486e], goods = [[0xc8402a, 0xe0912c], [0xd8b04a, 0x8a5a2c], [0x6d8f34, 0xc8402a], [0xe8d9b0, 0xb98a50], [0x7d4a8a, 0xd8b04a]];
   STALLS.forEach(([dx, dz, rot], k) => {
