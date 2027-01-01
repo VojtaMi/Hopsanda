@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { Player } from '../src/player.js';
-import { BUNKERS, DOOR, SIZE, toLocal, toWorld } from '../src/bunkerplan.js';
+import { BUNKERS, DOOR, SIZE, drift, toLocal, toWorld } from '../src/bunkerplan.js';
 import { createBunkers } from '../src/bunkers.js';
 import { forestAt, grassAt, heightAt, pathDist } from '../src/terrain.js';
 import { groundAt } from '../src/solids.js';
@@ -23,6 +23,11 @@ for (const b of BUNKERS) {
     assert.ok(h(0, -3.6) > 0.9, `${h(0, -3.6)}`);
     for (const x of [0.4, 1.4, 2.4]) assert.ok(Math.abs(h(x, 2.4)) < 0.12, `${h(x, 2.4)}`);
     for (const s of [1, -1]) assert.ok(h(s * 3.9, -0.45) < 0.9, `${h(s * 3.9, -0.45)}`);
+  });
+  test('Přísyp je nízký, nezakrývá střílny a před vchodem není', () => {
+    for (let x = -6; x <= 6; x += 0.25) for (let z = -5; z <= 4; z += 0.25) assert.ok(drift(x, z) >= 0 && drift(x, z) < 0.5);
+    for (let x = DOOR.x0; x <= DOOR.x1; x += 0.2) assert.equal(drift(x, SIZE.back + 0.1), 0);
+    for (const s of [1, -1]) { const p = toWorld(b, s * SIZE.hw, -0.45); assert.ok(heightAt(p.x, p.z) + drift(s * SIZE.hw, -0.45) - b.y < 1.05); }
   });
   test('Vchodem se dovnitř neprojde, za ním je stěna', () => {
     const p = make('kobylka', b, (DOOR.x0 + DOOR.x1) / 2, 5);

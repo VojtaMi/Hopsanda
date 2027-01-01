@@ -28,5 +28,10 @@ export function heaped(b, x, z) {
   const p = toLocal(b, x, z), d = wallDist(p.x, p.z);
   return d > 9 ? 0 : smooth(1.6, -3.2, p.z) * smooth(8.5, 0.2, d) * (1.5 + (noise(x / 2.6, z / 2.6) - 0.5) * 0.7);
 }
+/** Nízký přísyp hlíny a jehličí u paty zdí, v místních osách: výška nad terénem. Před vchodem není. */
+export function drift(x, z) {
+  const reach = 0.65 + noise(x * 0.7 + 20, z * 0.7) * 0.6, door = z > SIZE.back - 0.1 ? smooth(0.15, 0.9, Math.max(DOOR.x0 - x, x - DOOR.x1)) : 1;
+  return (0.12 + noise(x * 0.9 + 5, z * 0.9 + 11) * 0.34) * (1 - smooth(-0.15, reach, wallDist(x, z))) * door;
+}
 /** Kde kolem řopíku nerostou stromy ani keře: těsně kolem zdí a před vchodem. */
 export const cleared = (x, z) => bunkerDist(x, z) < 4.2 || BUNKERS.some((b) => { const p = toLocal(b, x, z); return Math.abs(p.x - DOOR.x0) < 3.5 && p.z > 0 && p.z < 9; });

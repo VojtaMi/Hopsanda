@@ -514,6 +514,17 @@ export function coarseIndex(row, col, size, stride) {
 }
 
 /** hills: na kolik polí se dělí vzdálené kopce. */
+/** Vrstva půdy přiložená na terén, s jeho materiálem na něj naváže beze švu. pos: trojúhelníky ve světových souřadnicích. */
+export function soilGeometry(pos) {
+  const geo = new THREE.BufferGeometry(), col = [], mask = [], spur = [], c = new THREE.Color();
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], z = pos[i + 2], { needle, leaf } = litterAt(x, z);
+    colorAt(x, z, pos[i + 1], c); col.push(c.r, c.g, c.b); mask.push(pathDist(x, z), 0, needle, leaf); spur.push(99, 99);
+  }
+  for (const [name, data, size] of [['position', pos, 3], ['color', col, 3], ['aMask', mask, 4], ['aSpur', spur, 2]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+  return geo;
+}
+
 export function createTerrain(scene, hills = 150) {
   const group = new THREE.Group();
   const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N).rotateX(-Math.PI / 2);
@@ -653,5 +664,5 @@ export function createTerrain(scene, hills = 150) {
   const dataTex = new THREE.DataTexture(tex, W, W, THREE.RGBAFormat, THREE.HalfFloatType);
   dataTex.minFilter = dataTex.magFilter = THREE.LinearFilter;
   dataTex.needsUpdate = true;
-  return { dataTex, update };
+  return { dataTex, update, mat };
 }

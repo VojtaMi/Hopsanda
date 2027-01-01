@@ -1,15 +1,15 @@
 // Lehký objekt vz. 37, lidově řopík: omšelý beton s přihrnutou lesní půdou a polštářem mechu na střeše. Dovnitř se nechodí, na střechu se dá vyskočit ze severu.
 import * as THREE from 'three';
-import { BOULDERS, BUNKERS, DOOR, SIZE, bunkerDist, toWorld } from './bunkerplan.js';
+import { BOULDERS, BUNKERS, DOOR, SIZE, bunkerDist, drift, toWorld } from './bunkerplan.js';
 import { Mesher, greener, mossy, northern } from './crags.js';
 import { createLod } from './lod.js';
 import { block } from './scree.js';
 import { addSolid } from './solids.js';
-import { heightAt } from './terrain.js';
+import { heightAt, soilGeometry } from './terrain.js';
 import { lerp, noise, rng, smooth } from './utils.js';
 import { scatter } from './vegetation.js';
 
-const CONCRETE = new THREE.Color(0x848d86), STAIN = new THREE.Color(0x343a34), PALE = new THREE.Color(0xb4bbb2), ROCK = new THREE.Color(0x6d746c), BLACK = new THREE.Color(0x121311);
+const CONCRETE = new THREE.Color(0x89887a), STAIN = new THREE.Color(0x38382b), PALE = new THREE.Color(0xb2b09c), ROCK = new THREE.Color(0x6d746c), BLACK = new THREE.Color(0x121311);
 const LUSH = new THREE.Color(0x6e8040), DEEP = new THREE.Color(0x4f5c34), STRAW = new THREE.Color(0x94864e), NEEDLES = new THREE.Color(0x8a6a4c);
 const { hw, back, front, wall, ear, roof } = SIZE;
 const EAVE = roof - 0.45; // kde se stěna začíná oblit do střechy
@@ -78,6 +78,7 @@ function build(b, detail) {
     else if (Math.abs(p[0]) === hw && p[0] === q[0] && l > 2) { const e = [SLIT.out[0], SLIT.out[1]].map((z) => Math.abs(z - p[1])).sort((a, c) => a - c); hole = [...e, SLIT.out[2], SLIT.out[3]]; }
     panel(p, q, -0.7, EAVE, concrete, hole);
   }
+  const walls = m.pos.length / 3; // kam až v síti sahá beton, jen ten má otisky bednění
   // mechový polštář: přes hranu střechy nepravidelně přetéká, nahoře je vyklenutý
   const fine = ring.flatMap((p, i) => { const q = ring[(i + 1) % n], k = detail ? Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.55)) : 1; return Array.from({ length: k }, (_, j) => [p[0] + (q[0] - p[0]) * j / k, p[1] + (q[1] - p[1]) * j / k]); });
   const count = fine.length, hem = fine.map(([x, z]) => EAVE - 0.02 - smooth(0.35, 0.8, noise(x * 0.8 + z * 0.9 + 50, 4)) * 0.3);
@@ -119,10 +120,11 @@ function build(b, detail) {
     return [rect(hw, SLIT.out), rect(hw - SLIT.depth, SLIT.in)];
   };
   const dark = () => [BLACK, 1];
+  const finish = () => { const g = m.geometry(), n = g.attributes.position.count; g.setAttribute('aWall', new THREE.Float32BufferAttribute(Float32Array.from({ length: n }, (_, i) => (i < walls ? 1 : 0)), 1)); return g; };
   if (!detail) { // zdálky stačí tmavé otvory
     for (const s of [1, -1]) quad(slit(s)[0].map(([x, y, z]) => [x - s * 0.1, y, z]), dark);
     quad([[DOOR.x0, -0.3, back - 0.1], [DOOR.x1, -0.3, back - 0.1], [DOOR.x1, DOOR.top, back - 0.1], [DOOR.x0, DOOR.top, back - 0.1]], dark);
-    return m.geometry();
+    return finish();
   }
   for (const s of [1, -1]) { const [o, q] = slit(s); hole(o, q, (x, y, z) => [CONCRETE, Math.abs(x) > hw - 0.1 ? 0.8 : 0.3]); quad(q, dark); }
   // vchod: ostění, hned za ním stěna a úzká chodbička, která mizí doleva do tmy
@@ -134,7 +136,38 @@ function build(b, detail) {
   panel([left, inner], [left, end], 0, DOOR.top, dark);
   quad([[left, 0.02, inner], [DOOR.x1, 0.02, inner], [DOOR.x1, 0.02, end], [left, 0.02, end]], shade);
   quad([[left, DOOR.top, end], [DOOR.x1, DOOR.top, end], [DOOR.x1, DOOR.top, inner], [left, DOOR.top, inner]], dark);
-  return m.geometry();
+  return finish();
+}
+
+/** Přísyp u paty zdí: pás kolem půdorysu, vnějším okrajem zajede pod terén. */
+function footing(b) {
+  const ring = outline(3), pos = [], rows = [-0.06, 0.12, 0.35, 0.7, 1.3].map((d) => inset(ring, -d).flatMap((p, i, all) => {
+    const q = all[(i + 1) % all.length], r = ring[i], t = ring[(i + 1) % ring.length], k = Math.max(1, Math.round(Math.hypot(t[0] - r[0], t[1] - r[1]) / 0.35));
+    return Array.from({ length: k }, (_, j) => { const x = lerp(p[0], q[0], j / k), z = lerp(p[1], q[1], j / k), w = toWorld(b, x, z); return [w.x, heightAt(w.x, w.z) + drift(x, z) * 1.15 - 0.05, w.z]; });
+  }));
+  for (let k = 0; k + 1 < rows.length; k++) rows[k].forEach((p, i) => { const j = (i + 1) % rows[k].length, [a, c, d] = [rows[k][j], rows[k + 1][j], rows[k + 1][i]]; pos.push(...d, ...c, ...a, ...d, ...a, ...p); });
+  return soilGeometry(pos);
+}
+
+/** Beton: vodorovné otisky prken z bednění a jemné zrno, v dálce se ztratí. */
+function concreteMaterial() {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, shadowSide: THREE.DoubleSide }); // zdi jsou jednostranné, jinak jimi prosvítá slunce
+  mat.customProgramCacheKey = () => 'ropik';
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = ('attribute float aWall; varying float vWall; varying vec3 vP, vN;\n' + s.vertexShader).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = aWall; vP = position; vN = normal;');
+    s.fragmentShader = `varying float vWall; varying vec3 vP, vN;
+      float ch(vec2 p) { p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+      float cn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f); return mix(mix(ch(i), ch(i + vec2(1, 0)), f.x), mix(ch(i + vec2(0, 1)), ch(i + vec2(1, 1)), f.x), f.y); }
+      ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float near = 1.0 - smoothstep(12.0, 45.0, length(vViewPosition));
+      if (near > 0.0) {
+        vec2 q = abs(vN.y) > 0.6 ? vP.xz : vec2(abs(vN.x) > abs(vN.z) ? vP.z : vP.x, vP.y);
+        float grain = cn(q*vec2(9.0, 14.0))*0.6 + cn(q*38.0)*0.4, board = q.y/0.23 + cn(q*vec2(0.9, 0.3))*0.12, edge = abs(fract(board) - 0.5);
+        float planks = 0.95 + 0.1*ch(vec2(floor(board), 3.0)) - 0.16*smoothstep(0.44, 0.49, edge)*cn(q*vec2(2.3, 1.0) + 9.0) - 0.22*smoothstep(0.8, 0.95, cn(q*23.0 + 5.0))*smoothstep(0.4, 0.7, cn(q*1.7 + 2.0));
+        diffuseColor.rgb *= mix(1.0, (0.78 + 0.44*grain)*mix(1.0, planks, vWall), near);
+      }`);
+  };
+  return mat;
 }
 
 function collisions(b) {
@@ -176,14 +209,16 @@ function placeLitter(b) {
     const x = (rand() - 0.5) * 30, z = (rand() - 0.5) * 30, p = toWorld(b, x, z), d = bunkerDist(p.x, p.z), kind = rand() < 0.65 ? 1 : 0;
     if (d < 0.08 || rand() > 0.1 + 0.9 * Math.exp(-d / 1.1) || (z > back - 0.2 && Math.abs(x - 1.4) < 1.3 && z < 8)) continue;
     const s = 0.35 + rand() * 0.75;
-    if (kind) put(1, p.x, heightAt(p.x, p.z), p.z, 0.6 + s, 1); else put(0, p.x, heightAt(p.x, p.z) - 0.02, p.z, 0.7 + rand() * 0.5, 0.45 + rand() * 0.6);
+    if (kind) put(1, p.x, heightAt(p.x, p.z) + drift(x, z), p.z, 0.6 + s, 1); else put(0, p.x, heightAt(p.x, p.z) + drift(x, z) - 0.02, p.z, 0.7 + rand() * 0.5, 0.45 + rand() * 0.6);
   }
   return items;
 }
 
-export function createBunkers(scene, uTime) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+/** soil: materiál terénu pro přísyp u zdí. */
+export function createBunkers(scene, uTime, soil) {
+  const mat = concreteMaterial();
   const lods = BUNKERS.map((b) => { collisions(b); return createLod(scene, build(b, true), build(b, false), mat, [new THREE.Matrix4().makeTranslation(b.x, b.y, b.z)], 75); });
+  const soils = BUNKERS.map((b) => { const mesh = new THREE.Mesh(footing(b), soil); mesh.geometry.computeVertexNormals(); mesh.receiveShadow = true; scene.add(mesh); return mesh; });
   const litter = scatter(scene, litterModels(), BUNKERS.flatMap(placeLitter), uTime, { swap: 24, fade: [60, 85], sway: true });
-  return { lods, update(camera) { for (const lod of lods) lod.update(camera); litter.update(camera); } };
+  return { lods, update(camera) { for (const lod of lods) lod.update(camera); soils.forEach((m, i) => { m.visible = Math.hypot(camera.position.x - BUNKERS[i].x, camera.position.z - BUNKERS[i].z) < 75; }); litter.update(camera); } };
 }
