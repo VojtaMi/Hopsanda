@@ -172,7 +172,7 @@ const player = new Player(scene, {
   smash(solid) { smash(barricades.find((b) => b.solid === solid)); },
 }, { pace: TOUCH ? 0.75 : 1 });
 if (TOUCH) for (const id of ['vcela', 'kobylka']) { player.setCharacter(id); lighten(player.model.root, 0.011, (m) => !m.frustumCulled || m.material.transparent); }
-const updateTwins = TOUCH ? distantTwins(world) : null;
+const updateTwins = distantTwins(world, TOUCH ? {} : { cell: 0.35, swap: 300 }); // na velké obrazovce by hrubší nebo bližší výměna byla vidět
 const missions = new Missions(scene, hud);
 
 // --- ovládání ---
@@ -556,7 +556,7 @@ function step(dt) {
   const away = playing && free.on, lawn = away ? free.focus(20) : ahead(20);
   veg.update(camera, lawn.x, lawn.z, normal ? 65 : 110);
   terrain.update(camera, normal ? 150 : Infinity);
-  updateTwins?.(camera); buildings.update(camera);
+  updateTwins(camera); buildings.update(camera);
   scree.update(camera); crags.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null; // zvířata a ptáci zůstávají u postavy i s volnou kamerou
   lizards.update(dt, player.pos, view); birds.update(dt, player.pos, view); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
