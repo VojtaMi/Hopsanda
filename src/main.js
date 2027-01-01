@@ -99,12 +99,9 @@ createBrook(scene, uTime);
 const windmill = createWindmill(scene);
 await stage('Osévám pole…', 0.75);
 const fields = createFields(scene, uTime);
-await stage('Budím zvířata a lidi…', 0.85);
-const fauna = createAnimals(scene, veg);
-const people = createPeople(scene, { barricades });
 /** Odkud je pták slyšet: strana podle pohledu a síla podle vzdálenosti. */
 const heard = (at, reach) => { const { pos, yaw } = viewer(), dx = at.x - pos.x, dz = at.z - pos.z, d = Math.hypot(dx, dz, at.y - pos.y); return [clamp((dz * Math.sin(yaw) - dx * Math.cos(yaw)) / Math.max(d, 4), -0.85, 0.85), clamp(1 - d / reach)]; };
-const birds = createBirds(scene, veg, {
+const calls = {
   cry(at) { if (playing) sfx.mew(...heard(at, 260)); },
   wings(at, big) { if (playing) sfx.wings(...heard(at, 60), big); },
   splash(at) { puff(at, 7, 1.1, 1); },
@@ -112,7 +109,7 @@ const birds = createBirds(scene, veg, {
   drum(at) { if (playing) sfx.drum(...heard(at, 85)); },
   clatter(at) { if (playing) sfx.clatter(...heard(at, 110)); },
   kestrel(at) { if (playing) sfx.kestrel(...heard(at, 120)); },
-});
+};
 
 const train = createTrain(scene, { horn(kind, at) { if (playing) sfx.horn(kind, ...heard(at, 650)); } });
 
@@ -512,9 +509,41 @@ function adapt(dt) {
   }
 }
 /** Přeloží shadery předem, aby se nepřekládaly až za jízdy. Nic nekreslí: celý svět naráz slabá grafika nezvládne. */
-function warmUp() {
-  // Slabá grafika nejspíš přejde do úsporného režimu, ať je připravený i ten.
-  for (const shadows of TOUCH ? [false] : integrated ? [false, true] : [true]) { sun.castShadow = shadows; renderer.compile(scene, camera); }
+function warmUp() { renderer.compile(scene, camera); }
+/** Přeloží shadery pro what se stíny nebo bez nich. Nezdržuje snímky, počká, až je grafika hotová. */
+function prepare(what, shadows) {
+  const now = sun.castShadow;
+  sun.castShadow = shadows; const ready = renderer.compileAsync(what, camera, scene); sun.castShadow = now;
+  return ready;
+}
+/** Slabá grafika nejspíš přejde do úsporného režimu. Připraví se za běhu, po jednom materiálu, ať se na něj při spouštění nečeká. */
+async function prepareSaver() {
+  const done = new Set(), meshes = [];
+  scene.traverse((o) => {
+    const key = o.material && [].concat(o.material).map((m) => m.uuid).join() + !!o.isInstancedMesh + !!o.instanceColor;
+    if (key && !done.has(key)) { done.add(key); meshes.push(o); }
+  });
+  for (const mesh of meshes) { await prepare(mesh, !sun.castShadow); await pause(); }
+}
+
+// --- zvířata, lidé a ptáci ---
+/** Ožijí, až když je vidět menu, ať se na ně při spouštění nečeká. */
+const life = { fauna: null, people: null, birds: null };
+const pause = () => new Promise((resolve) => { setTimeout(resolve, 30); });
+async function awaken() {
+  for (const [name, create] of [
+    ['fauna', (group) => createAnimals(group, veg)],
+    ['people', (group) => createPeople(group, { barricades })],
+    ['birds', (group) => createBirds(group, veg, calls)],
+  ]) {
+    await pause();
+    const group = new THREE.Group(), made = create(group);
+    await pause();
+    await prepare(group, sun.castShadow);
+    scene.add(group); life[name] = made; performance.mark(name); // do scény až s hotovými shadery, jinak by hra cukla
+  }
+  if (integrated && !TOUCH) await prepareSaver();
+  performance.mark('ožilo');
 }
 
 const snap = new THREE.Vector3();
@@ -559,7 +588,8 @@ function step(dt) {
   updateTwins?.(camera); buildings.update(camera);
   scree.update(camera); crags.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null; // zvířata a ptáci zůstávají u postavy i s volnou kamerou
-  lizards.update(dt, player.pos, view); birds.update(dt, player.pos, view); fields.update(camera); fauna.update(dt, player.pos); people.update(dt, player);
+  lizards.update(dt, player.pos, view); fields.update(camera);
+  life.birds?.update(dt, player.pos, view); life.fauna?.update(dt, player.pos); life.people?.update(dt, player);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   const shade = away ? free.focus(28) : ahead(28);
   snap.set(Math.round(shade.x / q) * q, away ? heightAt(shade.x, shade.z) : player.pos.y, Math.round(shade.z / q) * q);
@@ -579,12 +609,17 @@ warmUp();
 let manual = false;
 // Odkaz na pohled přeskočí menu a otevře volnou kameru na daném místě.
 const linked = TOUCH ? null : parseView(new URLSearchParams(location.search).get('pohled'));
-if (linked) { play(); toggleFree(linked); }
+if (linked) { await awaken(); hud.paint(); play(); toggleFree(linked); }
 renderer.setAnimationLoop((t) => {
   timer.update(t); const raw = timer.getDelta();
   if (paused || turned || manual) return;
   measure(raw);
-  adapt(Math.min(raw, 0.1)); const from = performance.now(); step(Math.min(raw, 0.1)); if (warmup <= 0) busy += performance.now() - from;
+  adapt(Math.min(raw, 0.1)); const from = performance.now(); step(Math.min(raw, 0.1)); hud.paint(playing ? 5 : 10); if (warmup <= 0) busy += performance.now() - from;
 });
 $('#loading').remove(); document.body.classList.remove('loading'); performance.mark('hotovo');
-if (import.meta.env.DEV) window.__game = { train, fauna, birds, people, player, cam, boom, eyes, free, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, saver: () => !!normal, manual: (v) => { manual = v; } };
+if (import.meta.env.DEV) window.__game = { train, life, get fauna() { return life.fauna; }, get birds() { return life.birds; }, get people() { return life.people; }, hud, player, cam, boom, eyes, free, litter, touch, missions, renderer, keys, camera, barricades, play, choose, step, scale: () => scale, saver: () => !!normal, manual: (v) => { manual = v; } };
+if (!linked) {
+  // první snímky trvají nejdéle, oživování by je ještě zdrželo
+  for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+  awaken();
+}
