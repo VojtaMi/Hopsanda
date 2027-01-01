@@ -7,8 +7,10 @@ import { GATE, PINES, ROCKS, SCREEN, SEATS, STAGE, STEPS, THEATRE, THEATRE_PATH,
 import { createTerrain, heightAt, pathPoints } from '../src/terrain.js';
 import { createVegetation } from '../src/vegetation.js';
 import { groundAt } from '../src/solids.js';
+import { createTowers } from '../src/towers.js';
+import { TOWERS, TOWER_PINES, TOWER_TOP, towerDist } from '../src/towerplan.js';
 
-const scene = new Scene(), { dataTex } = createTerrain(scene), veg = createVegetation(scene, dataTex, { value: 0 }), { lods } = createTheatre(scene);
+const scene = new Scene(), { dataTex } = createTerrain(scene), veg = createVegetation(scene, dataTex, { value: 0 }), { lods } = createTheatre(scene), towers = createTowers(scene);
 const make = (id, x, z) => { const p = new Player(new Scene(), { jump() {}, land() {}, step() {} }); p.setCharacter(id); p.respawn(x, z); return p; };
 const H = THEATRE.y + STAGE.h;
 
@@ -77,8 +79,24 @@ test('Po skále vyskáčou až na vršek obě postavy', () => {
   for (const [id, hold] of [['kobylka', 0.12], ['vcela', 0.05]]) assert.ok(climb(id, [[6, -2.5], ...ROCKS.slice(0, 6).map((r) => [r.u, r.v])], hold) > 8.4);
 });
 test('Kobylka vyskočí na věžičku', () => { assert.ok(climb('kobylka', [[-9.5, 0], [TOWER.u + 0.6, TOWER.v]], 0.6) > TOWER.h - 0.2); });
+const local = (t) => { const dx = t.x - THEATRE.x, dz = t.z - THEATRE.z, c = Math.cos(THEATRE.rot), s = Math.sin(THEATRE.rot); return [dx * c - dz * s, dx * s + dz * c]; };
+test('Kobylka přeskáče ze skály nad jevištěm až na nejvyšší věž', () => {
+  const r = ROCKS[7], top = climb('kobylka', [[r.u, r.v], local(TOWERS[0][0]), local(TOWER_TOP)], 0.6);
+  assert.ok(THEATRE.y + top > heightAt(TOWER_TOP.x, TOWER_TOP.z) + TOWER_TOP.h - 1);
+});
+test('Na každou skupinu věží vede cesta ze země', () => {
+  for (const list of TOWERS.slice(1)) { const [x, z] = [list[0].x - 4, list[0].z + 3]; climb('kobylka', [local({ x, z }), ...list.map(local)], 0.6); }
+});
+test('Kolem věží je volno a les sahá dál na sever', () => {
+  const trees = [...veg.spruces, ...veg.leafy].map((m) => ({ x: m.elements[12], z: m.elements[14] }));
+  assert.ok([...trees, ...TOWER_PINES].every((t) => towerDist(t.x, t.z) > 1));
+  const north = trees.filter((t) => Math.abs(t.x + 155) < 60 && t.z < -155 && t.z > -215);
+  console.log('stromů na severu', north.length);
+  assert.ok(north.length > 40);
+});
+test('Průrvou mezi věžemi se dá projít', () => { const [, a, b] = TOWERS[1]; assert.ok(Math.hypot(a.x - b.x, a.z - b.z) - a.r - b.r > 1.3); });
 test('V dálce je divadlo řádově jednodušší', () => {
   const size = (m) => (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
   console.log(lods.map(({ near, far }) => `${size(near)} / ${size(far)}`));
-  for (const { near, far } of lods) assert.ok(size(far) < size(near) / 3);
+  for (const { near, far } of [...lods, ...towers.lods]) assert.ok(size(far) < size(near) / 3);
 });

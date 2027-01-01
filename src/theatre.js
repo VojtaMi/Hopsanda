@@ -13,26 +13,26 @@ const { rot: ROT, y: Y } = THEATRE, UP = new THREE.Vector3(0, 1, 0);
 const cyl = (a, b, h, n, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open);
 
 /** Pískovcová kupa z vrstev: nahoře oblá a mechová, po stranách římsy. Plošky jsou hranaté. */
-function boulder(pos, col, { u, v, r, h }, seed, sides, simple) {
+export function boulder(pos, col, { u, v, r, h }, seed, sides, simple, shape = () => 1) {
   const rand = rng(seed), rings = [], tone = [0x8d8470, 0x736c5f, 0xa08c67, 0x7f7a6d].map((c) => new THREE.Color(c)), moss = new THREE.Color(0x56682a), c = new THREE.Color();
   const ring = (y, k, rough = 0.34) => Array.from({ length: sides }, (_, i) => {
-    const a = (i / sides) * Math.PI * 2, q = r * k * (1 + (noise(Math.cos(a) * 1.9 + seed + y * 0.25, Math.sin(a) * 1.9 + y * 0.45) - 0.5) * rough);
+    const a = (i / sides) * Math.PI * 2, q = r * k * shape(y / h) * (1 + (noise(Math.cos(a) * 1.9 + seed + y * 0.25, Math.sin(a) * 1.9 + y * 0.45) - 0.5) * rough);
     return [u + Math.cos(a) * q, y + (noise(Math.cos(a) * 2 + seed, Math.sin(a) * 2 + 7) - 0.5) * 0.16 * Math.min(1, k), v + Math.sin(a) * q];
   });
-  if (simple) rings.push(ring(-1, 1.08));
+  if (simple) { rings.push(ring(-1.2, 1.08)); if (h > 6) rings.push(ring(h * 0.45, 1.03)); }
   else for (let y = -1.2; y < h - 1.1;) { // vrstva má spodní a horní hranu, další o kus uskočí
-    const t = 0.45 + rand() * 0.9, top = Math.min(h - 0.95, y + t), k = 0.99 + rand() * 0.17 + Math.max(0, 0.5 - y) * 0.05;
-    rings.push(ring(y, k - 0.05), ring((y + top) / 2, k + 0.02), ring(top - 0.08, k - 0.05)); y = top;
+    const t = 0.5 + rand() ** 2 * 2, top = Math.min(h - 0.95, y + t), k = 0.99 + rand() * 0.17 + Math.max(0, 0.5 - y) * 0.05;
+    rings.push(ring(y, k - 0.035), ring((y + top) / 2, k + 0.015), ring(top - 0.08, k - 0.03)); y = top;
   }
   rings.push(ring(h - 0.85, 0.98, 0.2), ring(h - 0.36, 0.86, 0.16), ring(h - 0.07, 0.6, 0.12));
   const tri = (a, b, d, tint) => {
     const nx = (b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]), ny = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]), nz = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]), flat = ny / (Math.hypot(nx, ny, nz) || 1);
     const x = (a[0] + b[0] + d[0]) / 3, y = (a[1] + b[1] + d[1]) / 3, z = (a[2] + b[2] + d[2]) / 3, green = noise(x * 0.55 + 30, z * 0.55 + y * 0.3);
-    c.copy(tint).lerp(moss, Math.min(0.85, Math.max(0, flat - 0.55) * 1.4 + Math.max(0, green - 0.4) * 1.9)).multiplyScalar(lerp(0.62, 1, Math.min(1, Math.max(0, y / 2.2))));
+    c.copy(tint).multiplyScalar(0.84 + 0.32 * noise(x * 1.3 + 50, z * 1.3 + y * 0.12)).lerp(moss, Math.min(0.85, Math.max(0, flat - 0.55) * 1.4 + Math.max(0, green - 0.4) * 1.9)).multiplyScalar(lerp(0.62, 1, Math.min(1, Math.max(0, y / 2.2))));
     for (const p of [a, b, d]) { pos.push(...p); col.push(c.r, c.g, c.b); }
   };
   for (let k = 0; k + 1 < rings.length; k++) {
-    const tint = tone[Math.floor(rand() * tone.length)].clone().multiplyScalar(0.9 + rand() * 0.2);
+    const tint = tone[Math.floor(rand() * tone.length)].clone().lerp(tone[3], 0.55).multiplyScalar(0.94 + rand() * 0.12);
     for (let i = 0; i < sides; i++) { const j = (i + 1) % sides, [a, b] = [rings[k], rings[k + 1]]; tri(a[i], b[i], b[j], tint); tri(a[i], b[j], a[j], tint); }
   }
   const last = rings.at(-1);
@@ -166,8 +166,9 @@ function bench(simple) {
   for (const x of [-0.42, 0, 0.42]) b.box(0.035, 0.8, 0.34, 0x77705f, x, 0.03, 0);
   return b.geometry();
 }
+export const pineMaterial = () => { const m = leafMaterial(); m.onBeforeCompile = m.userData.fragment; return m; };
 /** Vysoká borovice: holý rezavý kmen, koruna až nahoře. */
-function pine(simple) {
+export function pine(simple) {
   const b = new Builder(), sides = simple ? 4 : 7, clump = new THREE.IcosahedronGeometry(1, simple ? 0 : 1), p = clump.attributes.position;
   if (!simple) { for (let i = 0; i < p.count; i++) { const k = 0.7 + noise(p.getX(i) * 2.6 + 9, p.getZ(i) * 2.6 + p.getY(i) * 2) * 0.6; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } clump.computeVertexNormals(); }
   b.add(cyl(0.23, 0.36, 6.4, sides, true), 0x5a4636, 0, 2.9, 0).add(cyl(0.2, 0.23, 2.2, sides, true), 0x7a5640, 0, 7.15, 0).add(cyl(0.11, 0.2, 5.4, sides, true), 0x9a6644, 0, 10.9, 0);
@@ -192,8 +193,7 @@ function signpost(scene, mat) {
 }
 
 export function createTheatre(scene) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), leaves = leafMaterial();
-  leaves.onBeforeCompile = leaves.userData.fragment;
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), leaves = pineMaterial();
   solids();
   const turn = new THREE.Quaternion(), place = (x, y, z, rot, size) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), turn.setFromAxisAngle(UP, rot), size);
   const lods = [

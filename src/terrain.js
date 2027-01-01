@@ -1,4 +1,5 @@
 import { THEATRE_PATH, theatreDist, theatreGround, theatrePathDist, theatreWorn } from './theatreplan.js';
+import { groveAt } from './towerplan.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 import { BEZDEZ, lowerDist } from './bezdez.js';
@@ -403,7 +404,13 @@ export function gladeAt(x, z) {
   const d = Math.hypot(x - GLADE.x, z - GLADE.z);
   return d > 38 ? 0 : smooth(27, 9, d + (noise(x / 8 + 3, z / 8) - 0.5) * 15);
 }
+/** Les i s přírůstkem kolem skalních věží u divadla. */
 export function forestAt(x, z) {
+  const g = groveAt(x, z), f = oldForestAt(x, z);
+  return g > f ? Math.max(f, g * smooth(-3, -9, fieldAt(x, z).inside) * smooth(24, 36, farmDist(x, z))) : f;
+}
+/** Les bez přírůstku. Sází se podle něj jako první, ať se jinde stromy nepřeskládají. */
+export function oldForestAt(x, z) {
   let f = smooth(165, 225, x + (noise(x / 40, z / 40) - 0.5) * 70);
   if (f < 1) f = Math.max(f, smooth(0.54, 0.62, fbm(x / 95 + 3, z / 95 + 71, 3)));
   // na volné louce už dál není co ubírat, jen kopec s hradem má vlastní les
