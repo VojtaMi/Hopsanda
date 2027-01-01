@@ -39,18 +39,17 @@ export function createTrain(scene, { horn } = {}) {
   };
   const show = (on) => { t.group.visible = on; for (const c of t.cars) c.solid.off = !on; };
   const honk = () => horn?.(t.def.horn, t.pos);
-  /** Další vlak je náhodný, ale nikdy stejný dvakrát po sobě. */
+  /** Další vlak je náhodný podle often, klidně i stejný jako minule. */
   const draw = () => {
-    const rest = sets.map((_, i) => i).filter((i) => i !== t.kind);
-    let pick = Math.random() * rest.reduce((n, i) => n + sets[i].def.often, 0);
-    return rest.find((i) => (pick -= sets[i].def.often) < 0) ?? rest[0];
+    let pick = Math.random() * sets.reduce((n, s) => n + s.def.often, 0);
+    return Math.max(0, sets.findIndex((s) => (pick -= s.def.often) < 0));
   };
   const leave = () => { show(false); t.ride = null; t.dir = -t.dir; t.wait = 120 + Math.random() * 150; use(draw()); };
   t.out = () => t.group.visible;
   /** Vyjede hned, případně jiný vlak podle id. */
   t.go = (id) => { if (id) { show(false); use(sets.findIndex((s) => s.def.id === id)); } t.wait = 0; };
-  /** Zmizí a na řadě je další. */
-  t.skip = () => { leave(); t.go(); };
+  /** Zmizí a hned vyjede další druh v pořadí. */
+  t.skip = () => { const next = sets[(t.kind + 1) % sets.length].def.id; leave(); t.go(next); };
 
   /** Vůz, na kterém hráč stojí. */
   const under = (p) => p?.grounded && t.out() ? t.cars.find((c) => {

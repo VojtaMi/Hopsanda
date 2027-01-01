@@ -57,11 +57,11 @@ for (const { def } of train.sets) for (const dir of [1, -1]) test(`${def.name} (
   clear(); assert.equal(train.out(), false); assert.equal(train.dir, -dir);
 });
 
-test('Vlaky se střídají náhodně, nikdy stejný dvakrát po sobě a vždy s pauzou', () => {
+test('Vlaky jezdí náhodně a vždy s pauzou, časem se objeví všechny', () => {
   const seen = new Set();
-  for (let i = 0, last = train.def.id; i < 60; i++) {
-    clear(); train.go(); train.update(0.001); last = train.def.id; clear();
-    assert.notEqual(train.def.id, last); assert.ok(train.wait >= 119 && train.wait <= 270); seen.add(train.def.id);
+  for (let i = 0; i < 80; i++) {
+    clear(); train.go(); train.update(0.001); clear();
+    assert.ok(train.wait >= 119 && train.wait <= 270); seen.add(train.def.id);
   }
   assert.equal(seen.size, 3);
 });

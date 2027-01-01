@@ -134,7 +134,7 @@ function boxcar() {
 export const TRAINS = (() => {
   const unit = railcar(), cell = bemu(), load = logs();
   return [
-    { id: 'motoracek', often: 3, name: 'Motoráček', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }, { ...unit, back: true }] },
+    { id: 'motoracek', often: 5, name: 'Motoráček', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }, { ...unit, back: true }] },
     { id: 'bemu', often: 3, name: 'Bateriová jednotka', horn: 'moderni', speed: 16, hum: 'electric', cars: [{ ...cell }, { ...cell, back: true }] },
     { id: 'nakladni', often: 2, name: 'Nákladní vlak', horn: 'lokomotiva', speed: 10, hum: 'heavy', cars: [diesel(), { ...load }, boxcar(), { ...load }] },
   ];
