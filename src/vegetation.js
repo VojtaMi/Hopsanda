@@ -469,15 +469,18 @@ function deadWood(groups, free) {
 /** Dosází les kolem skalních věží. Má vlastní náhodu, ostatní stromy na něm nezávisí. */
 function plantGrove(put, free, taken) {
   const rand = rng(1866), near = (x, z, d) => taken.some((t) => Math.hypot(t.x - x, t.z - z) < d);
+  const tree = (type, x, z, s, sy) => {
+    put(type, x, z, s, sy, rand); taken.push({ x, z });
+    addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
+  };
   for (let i = 0, n = 0; i < 1400 && n < 62; i++) {
     const x = -155 + (rand() - 0.5) * 130, z = -168 + (rand() - 0.5) * 84, old = oldForestAt(x, z);
     if (old > 0.5 || rand() > groveAt(x, z) || forestAt(x, z) < 0.3 || !free(x, z, 5) || onScree(x, z) || towerDist(x, z) < 2.4 || near(x, z, 5.6)) continue;
     const s = 0.8 + rand() * 0.75, con = coniferAt(x, z) + (rand() - 0.5) * 0.5 > 0.45;
-    put(con ? 'spruce' : 'leafy', x, z, s, s * (0.9 + rand() * 0.3), rand);
-    addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
-    taken.push({ x, z }); n++;
+    tree(con ? 'spruce' : 'leafy', x, z, s, s * (0.9 + rand() * 0.3)); n++;
     if (n % 4 === 0) { const a = rand() * 6.28, bx = x + Math.sin(a) * 2.6, bz = z + Math.cos(a) * 2.6; if (!onScree(bx, bz)) put('bush', bx, bz, 0.5 + rand() * 0.7, undefined, rand); }
   }
+  tree('leafy', -212, -110, 1.25, 1.3); // rámuje pohled od modré trasy na jeviště
 }
 
 /** Na suti, u skal ani v divadle nic neroste. */

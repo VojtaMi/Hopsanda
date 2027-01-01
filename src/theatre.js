@@ -177,19 +177,22 @@ export function pine(simple) {
   return b.geometry();
 }
 
-/** Cedulka u modré trasy, šipka míří na pěšinu. */
+/** Cedulka u modré trasy: šipka míří k jevišti, nápis je z obou stran. */
 function signpost(scene, mat) {
-  const x = -220, z = -121.8, rot = -1.6, y = heightAt(x, z), b = new Builder().at(x, y, z, rot);
+  const x = -220, z = -121.8, rot = Math.atan2(z - THEATRE.z, THEATRE.x - x), y = heightAt(x, z), b = new Builder().at(x, y, z, rot);
   const s = new THREE.Shape([[-1, -0.2], [0.72, -0.2], [1, 0], [0.72, 0.2], [-1, 0.2]].map((p) => new THREE.Vector2(...p)));
-  b.add(cyl(0.08, 0.1, 2.3, 7), DARK, 0, 0.95, 0).add(new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: false }), 0x7b5638, 0.1, 1.75, 0.07);
+  b.add(cyl(0.08, 0.1, 1.8, 7), DARK, 0, 0.7, 0).add(new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: false }), 0x7b5638, 0.1, 1.75, -0.035);
   scene.add(b.mesh(mat)); addSolid({ x, z, r: 0.12, top: y + 2.1, noStand: true });
   if (!globalThis.document) return; // v testech
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 112;
   const g = canvas.getContext('2d'); g.fillStyle = '#ffe4ad'; g.font = 'bold 66px serif'; g.textAlign = 'center'; g.fillText('Lesní divadlo', 256, 78);
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
-  const label = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.35), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
-  label.position.set(0, 1.75, 0.15).applyAxisAngle(UP, rot).add(new THREE.Vector3(x, y, z)); label.rotation.y = rot;
-  scene.add(label);
+  const plane = new THREE.PlaneGeometry(1.6, 0.35), paint = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+  for (const [depth, turn] of [[0.045, 0], [-0.045, Math.PI]]) {
+    const label = new THREE.Mesh(plane, paint);
+    label.position.set(0, 1.75, depth).applyAxisAngle(UP, rot).add(new THREE.Vector3(x, y, z)); label.rotation.y = rot + turn;
+    scene.add(label);
+  }
 }
 
 export function createTheatre(scene) {
