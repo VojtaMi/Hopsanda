@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { CROWN, bareModels, isBare } from '../src/baretrees.js';
-import { LOOKOUT, createTerrain, oldForestAt, pathDist } from '../src/terrain.js';
+import { CROWN, bareModels, isBare, yellowDist } from '../src/baretrees.js';
+import { LOOKOUT, coniferAt, createTerrain, oldForestAt, pathDist } from '../src/terrain.js';
 import { createVegetation } from '../src/vegetation.js';
 
 const scene = new Scene(), veg = createVegetation(scene, createTerrain(scene).dataTex, { value: 0 });
@@ -12,8 +12,14 @@ test('Holé smrky jsou uvnitř lesů smíchané se zelenými, nejvíc jich je ko
   const [north] = share((x, z) => x > 200 && x < 480 && z < -330 && pathDist(x, z) > 17), [all, count] = share(() => true);
   t.diagnostic(`holých ${veg.bare.size}, u řopíků ${(north * 100).toFixed(0)} %, celkem ${(all * 100).toFixed(0)} % z ${count}`);
   assert.ok(north > 0.4 && north < 0.85, `${north}`);
-  assert.ok(all > 0.15 && all < 0.5 && all < north, `${all}`);
+  assert.ok(all > 0.1 && all < 0.5 && all < north, `${all}`);
   for (const { elements: m } of veg.bare) assert.ok(isBare(m[12], m[14]) && pathDist(m[12], m[14]) > 7.5 && oldForestAt(m[12], m[14]) > 0.3);
+});
+test('Podél žluté nejsou holé smrky, ve smíšeném lese jich je víc než v čisté smrčině', () => {
+  const [near, count] = share((x, z) => yellowDist(x, z) < 50), away = (x, z) => z > -280 && yellowDist(x, z) > 75 && pathDist(x, z) > 17;
+  assert.ok(count > 150 && near === 0, `${near} z ${count}`);
+  const [mixed, a] = share((x, z) => away(x, z) && coniferAt(x, z) < 0.52), [pure, b] = share((x, z) => away(x, z) && coniferAt(x, z) > 0.68);
+  assert.ok(a > 100 && b > 100 && mixed > pure * 2, `${mixed} z ${a}, ${pure} z ${b}`);
 });
 test('Na kopci s rozhlednou zůstávají smrky zelené až k zemi', () => {
   const [hill, count] = share((x, z) => Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z) < 75);
