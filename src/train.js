@@ -1,4 +1,4 @@
-// Vlaky: vyjedou z jednoho tunelu, zmizí ve druhém a po chvíli jede jiný opačně. Na střeše se dá svézt.
+// Vlaky: vyjedou z jednoho tunelu, zmizí ve druhém a za dvě až čtyři a půl minuty jede jiný opačně. Na střeše se dá svézt.
 import * as THREE from 'three';
 import { angleDiff, clamp } from './utils.js';
 import { MOUTHS, RAIL_LENGTH, RAIL_Y as Y, railAt, railNear } from './railplan.js';
@@ -39,7 +39,13 @@ export function createTrain(scene, { horn } = {}) {
   };
   const show = (on) => { t.group.visible = on; for (const c of t.cars) c.solid.off = !on; };
   const honk = () => horn?.(t.def.horn, t.pos);
-  const leave = () => { show(false); t.ride = null; t.dir = -t.dir; t.wait = 80 + Math.random() * 70; use((t.kind + 1) % sets.length); };
+  /** Další vlak je náhodný, ale nikdy stejný dvakrát po sobě. */
+  const draw = () => {
+    const rest = sets.map((_, i) => i).filter((i) => i !== t.kind);
+    let pick = Math.random() * rest.reduce((n, i) => n + sets[i].def.often, 0);
+    return rest.find((i) => (pick -= sets[i].def.often) < 0) ?? rest[0];
+  };
+  const leave = () => { show(false); t.ride = null; t.dir = -t.dir; t.wait = 120 + Math.random() * 150; use(draw()); };
   t.out = () => t.group.visible;
   /** Vyjede hned, případně jiný vlak podle id. */
   t.go = (id) => { if (id) { show(false); use(sets.findIndex((s) => s.def.id === id)); } t.wait = 0; };
