@@ -1,6 +1,6 @@
 // Zpěváci na stromech a datel na kmeni. Každý zpěv a ťukání vychází z ptáka, kterého jde najít očima.
 import * as THREE from 'three';
-import { Bird, PI, apart, flat, toward } from './flight.js';
+import { Bird, PI, apart, flat, skyFloor, toward } from './flight.js';
 import { leafy } from './vegetation.js';
 import { clamp, damp, lerp } from './utils.js';
 
@@ -101,9 +101,9 @@ export class Choir {
   }
 }
 const BEAT = 0.055, BEATS = 11; // stejně jako zvuk v audio.js
-/** Datel na kmeni listnáče, na straně obrácené k hráči. */
+/** Datel na kmeni listnáče, na straně obrácené k hráči. Je to občasné setkání: po jedné až dvou zastávkách uletí a pár minut je klid. */
 export class Woodpecker extends Bird {
-  constructor(rand, trees, on = {}) { super(rand); Object.assign(this, { trees: trees.filter((t) => t.leaf && t.s > 0.8), all: trees, on, size: 2.7, mode: 'pryč', wait: 2, trunk: new THREE.Vector3(0, 0, 1), bang: 9 }); }
+  constructor(rand, trees, on = {}) { super(rand); Object.assign(this, { trees: trees.filter((t) => t.leaf && t.s > 0.8), all: trees, on, size: 2.7, mode: 'pryč', wait: 15 + rand() * 45, left: 0, trunk: new THREE.Vector3(0, 0, 1), bang: 9 }); }
   spot(player, view, from) {
     const near = this.trees.filter((t) => { const d = flat(t, player); return d > 10 && d < 32 && (!from || flat(t, from) > 8); }), all = this.all.filter((t) => flat(t, player) < 45);
     for (let i = 0; i < 14 && near.length; i++) {
@@ -119,23 +119,32 @@ export class Woodpecker extends Bird {
     }
     return null;
   }
-  land(site) { this.mode = 'ťuká'; this.stay = 35 + this.rand() * 45; this.drum = 2 + this.rand() * 4; this.bang = 9; this.trunk.copy(site.out); }
+  leave() { this.hidden = true; this.mode = 'pryč'; this.wait = 90 + this.rand() * 150; }
+  land(site) { this.mode = 'ťuká'; this.left--; this.stay = 35 + this.rand() * 45; this.drum = 2 + this.rand() * 4; this.bang = 9; this.trunk.copy(site.out); }
   update(dt, player, view) {
     if (this.mode === 'pryč') {
       if ((this.wait -= dt) > 0) return;
       const at = this.spot(player, view); this.wait = 2.5;
-      if (at) { this.pos.copy(at); this.hidden = false; this.spread = 0; this.land(at); }
+      if (at) { this.pos.copy(at); this.hidden = false; this.spread = 0; this.left = this.rand() < 0.5 ? 1 : 2; this.land(at); }
       return;
     }
-    if (flat(this.pos, player) > 70) { this.hidden = true; this.mode = 'pryč'; this.wait = 4 + this.rand() * 14; return; }
+    if (this.mode === 'odlétá') { // nízko mezi stromy by narážel, vystoupá nad ně a zmizí v dálce
+      this.air += dt; this.neck = 0; this.spread = damp(this.spread, 1, 9, dt);
+      this.fly(dt, this.out, { speed: Math.min(9, 1 + this.air * 4), y: skyFloor(this.pos.x, this.pos.z), rate: 1, climb: 4 });
+      this.wings(dt, Math.sin(this.air * 5) < -0.5 ? 0.15 : 1, 26, 0.8, 0.1, 0);
+      if (flat(this.pos, player) > 110 || this.air > 40) this.leave();
+      return;
+    }
+    if (flat(this.pos, player) > 70) { this.leave(); return; }
     if (this.mode === 'letí') { this.neck = 0; if (this.air > 0.5) this.trunk.copy(this.site.out); if (this.flyTo(dt, this.site, { top: 9, lift: 1.2, slope: 0.15 })) this.land(this.site); return; }
     this.rest(dt); this.bang += dt;
-    if ((this.drum -= dt) < 0) { this.drum = 11 + this.rand() * 15; this.bang = 0; this.on.drum?.(this.pos); }
+    if ((this.drum -= dt) < 0) { this.drum = 15 + this.rand() * 20; this.bang = 0; this.on.drum?.(this.pos); }
     const hit = this.bang < BEAT * BEATS; // mezi údery se zakloní a rozhlíží
     this.neck = hit ? 0.42 * (0.5 - 0.5 * Math.cos(this.bang / BEAT * 2 * PI)) : damp(this.neck, 0.16 + 0.12 * Math.sin(this.bang * 1.3), 6, dt);
     const scared = apart(this.pos, player) < 7;
     if ((this.stay -= dt) > 0 && !scared) return;
-    const site = this.spot(player, null, this.pos); this.stay = 3;
-    if (site) { this.site = site; this.mode = 'letí'; this.air = 0; this.out = Math.atan2(this.trunk.x, this.trunk.z); }
+    const site = this.left > 0 ? this.spot(player, null, this.pos) : null;
+    this.site = site; this.mode = site ? 'letí' : 'odlétá'; this.air = 0;
+    this.out = site ? Math.atan2(this.trunk.x, this.trunk.z) : toward(player, this.pos) + (this.rand() < 0.5 ? -1 : 1) * 1.2; // ne skrz vlastní kmen
   }
 }

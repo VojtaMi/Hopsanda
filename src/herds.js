@@ -109,6 +109,13 @@ export function haunts(kind, count, rand, allowed, taken, { gap = 110, trail = 3
   return places;
 }
 
+/** Barvy veverek a jak často se losují: rezavá, tmavě hnědá, skoro černá. Násobí barvu modelu. */
+export const COATS = [[0xffeadc, 0.5, 1.05], [0x94786c, 0.33, 1], [0x343a44, 0.17, 1]];
+const coat = (rand, taken) => {
+  const free = COATS.filter((c) => c !== taken); let r = rand() * free.reduce((sum, c) => sum + c[1], 0);
+  return free.find((c) => (r -= c[1]) < 0) ?? free[0];
+};
+
 /** Veverka jako náhodná událost: sleze ze stromu před hráčem, přeběhne k jinému a zmizí v koruně. */
 export class SquirrelRun {
   constructor(squirrels, trees, rand) { Object.assign(this, { squirrels, trees, rand, wait: 15 + rand() * 60, busy: false }); for (const s of squirrels) s.hidden = true; }
@@ -125,7 +132,7 @@ export class SquirrelRun {
       const blocked = near.some(({ t }) => {
         if (t === a.t || t === b.t) return false;
         const u = clamp(((t.x - a.t.x) * (b.t.x - a.t.x) + (t.z - a.t.z) * (b.t.z - a.t.z)) / (l * l));
-        return Math.hypot(a.t.x + (b.t.x - a.t.x) * u - t.x, a.t.z + (b.t.z - a.t.z) * u - t.z) < t.r + 0.5;
+        return Math.hypot(a.t.x + (b.t.x - a.t.x) * u - t.x, a.t.z + (b.t.z - a.t.z) * u - t.z) < t.r + 0.8;
       });
       if (!blocked) return [a.t, b.t];
     }
@@ -135,8 +142,13 @@ export class SquirrelRun {
     const pair = this.stage(player, dir);
     if (!pair) return false;
     this.busy = true;
-    const chase = this.rand() < 0.3; // občas se honí dvě
-    this.squirrels.forEach((q, i) => { if (i && !chase) return; q.hidden = false; q.from = pair[0]; q.to = pair[1]; q.stage = 'dolů'; q.climb = 3.4 * pair[0].s + i * 1.3; q.pause = 0.3 + this.rand() * 0.8; q.side = Math.atan2(pair[1].x - pair[0].x, pair[1].z - pair[0].z); q.speed = 0; this.move(q, 0, player); });
+    const { rand } = this, chase = rand() < 0.12, l = Math.hypot(pair[0].x - pair[1].x, pair[0].z - pair[1].z), arc = rand() < 0.5 ? -1 : 1; // zřídka se honí dvě
+    let worn = null;
+    this.squirrels.forEach((q, i) => { if (i && !chase) return; q.hidden = false; q.from = pair[0]; q.to = pair[1]; q.stage = 'dolů'; q.climb = 3.4 * pair[0].s + i * 1.3; q.pause = 0.3 + rand() * 0.8;
+      // každá vypadá a pohybuje se trochu po svém: tempo, oblouk běhu (každá na jinou stranu), místo zastávky a spirála po kmeni
+      worn = coat(rand, worn); q.tint = worn[0]; q.bright = worn[2]; q.size = 1.5 + rand() * 0.15;
+      q.pace = 0.9 + rand() * 0.2; q.bow = arc * (i ? -1 : 1) * (0.3 + rand() * 0.7) / l; q.rest = 0.35 + rand() * 0.3; q.twist = (rand() < 0.5 ? -1 : 1) * (0.3 + rand() * 0.9);
+      q.side = Math.atan2(pair[1].x - pair[0].x, pair[1].z - pair[0].z); q.speed = 0; this.move(q, 0, player); });
     return true;
   }
   update(dt, player, dir) {
@@ -153,18 +165,19 @@ export class SquirrelRun {
     if (q.stage === 'běží') {
       const dx = q.to.x - q.pos.x, dz = q.to.z - q.pos.z, l = Math.hypot(dx, dz);
       if (l < q.to.r + 0.25) { q.stage = 'nahoru'; q.side = Math.atan2(-dx, -dz); q.climb = 0.02; return; }
-      // v půli cesty se občas zastaví a rozhlédne, zblízka ne
-      const mid = Math.abs(l - Math.hypot(q.to.x - q.from.x, q.to.z - q.from.z) / 2) < 1 && q.pause > 0 && !close;
+      // cestou se občas zastaví a rozhlédne, zblízka ne
+      const mid = Math.abs(l - Math.hypot(q.to.x - q.from.x, q.to.z - q.from.z) * q.rest) < 1 && q.pause > 0 && !close;
       if (mid && q.speed < 0.4) q.pause -= dt;
-      q.speed = damp(q.speed, mid ? 0 : close ? 6 : 4.4, 7, dt);
-      q.yaw += clamp(angleDiff(q.yaw, Math.atan2(dx, dz)), -1, 1) * Math.min(1, dt * 12);
-      q.pos.x += dx / l * q.speed * dt; q.pos.z += dz / l * q.speed * dt; q.pos.y = heightAt(q.pos.x, q.pos.z);
+      q.speed = damp(q.speed, mid ? 0 : (close ? 6 : 4.4) * q.pace, 7, dt);
+      const way = Math.atan2(dx, dz) + q.bow * clamp((l - 1.5) / 3);
+      q.yaw += clamp(angleDiff(q.yaw, way), -1, 1) * Math.min(1, dt * 12);
+      q.pos.x += Math.sin(way) * q.speed * dt; q.pos.z += Math.cos(way) * q.speed * dt; q.pos.y = heightAt(q.pos.x, q.pos.z);
       q.phase += q.speed * dt * 2 * Math.PI / (q.def.step * q.size + q.def.reach * q.speed); q.mode = 'jde';
       return;
     }
     const up = q.stage === 'nahoru', top = 3.4 * tree.s;
-    q.climb += (up ? 3.4 : -2.4) * dt; q.speed = 3; q.phase += dt * 22; q.mode = 'strom'; q.down = !up; q.turn = 0;
-    if (up) q.side += dt * 0.6; // leze trochu do spirály
+    q.climb += (up ? 3.4 : -2.4) * q.pace * dt; q.speed = 3; q.phase += dt * 22 * q.pace; q.mode = 'strom'; q.down = !up; q.turn = 0;
+    if (up) q.side += dt * q.twist; // leze trochu do spirály
     const r = tree.r * (1 - 0.09 * Math.max(0, q.climb)) + 0.01;
     q.pos.set(tree.x + Math.sin(q.side) * r, heightAt(tree.x, tree.z) + q.climb, tree.z + Math.cos(q.side) * r); q.yaw = q.side + Math.PI;
     q.fade = clamp((top - q.climb) / 0.5 + 0.02, 0.02, 1); // v koruně se ztratí
