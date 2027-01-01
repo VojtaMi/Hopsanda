@@ -93,6 +93,7 @@ await stage('Barvím louky a cesty…', 0.2);
 const terrain = createTerrain(scene, TOUCH ? 90 : 150), { dataTex } = terrain;
 await stage('Sázím lesy…', 0.35);
 const veg = createVegetation(scene, dataTex, uTime);
+terrain.lighten([...veg.spruces, ...veg.leafy]);
 await stage('Stavím město a hrad…', 0.6);
 const world = new THREE.Group(); scene.add(world); // pevné stavby
 const buildings = createBuildings(world, scene), { barricades } = buildings;
