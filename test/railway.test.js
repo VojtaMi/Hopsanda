@@ -111,3 +111,9 @@ test('Každý vlak houká dvakrát: před přejezdem a u jižního tunelu', () =
     assert.ok(before > 40 && before < 80, `před přejezdem ${before}`); assert.ok(tunnel.z > 300, `u tunelu ${tunnel.z}`);
   }
 });
+
+test('První vlak je náhodný: čas, druh i směr', () => {
+  const first = Array.from({ length: 60 }, () => createTrain(new Scene()));
+  for (const t of first) { assert.equal(t.out(), false); assert.ok(t.wait >= 30 && t.wait <= 270); }
+  assert.equal(new Set(first.map((t) => t.dir)).size, 2); assert.ok(new Set(first.map((t) => t.def.id)).size > 1);
+});

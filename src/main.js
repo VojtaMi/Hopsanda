@@ -615,6 +615,10 @@ let manual = false;
 // Odkaz na pohled přeskočí menu a otevře volnou kameru na daném místě.
 const linked = TOUCH ? null : parseView(new URLSearchParams(location.search).get('pohled'));
 if (linked) { await awaken(); play(); toggleFree(linked); }
+if (import.meta.env.DEV) { // zkoušení: ?vlak pošle vlak hned, ?vlak=bemu vybraný druh, &smer=sever opačně
+  const q = new URLSearchParams(location.search), id = q.get('vlak');
+  if (id !== null) { train.dir = q.get('smer') === 'sever' ? -1 : 1; train.go(train.sets.some((s) => s.def.id === id) ? id : undefined); }
+}
 renderer.setAnimationLoop((t) => {
   timer.update(t); const raw = timer.getDelta();
   if (paused || turned || manual) return;
