@@ -150,13 +150,13 @@ function boxcar() {
   return done(b, glow, { long, bogie: 2.9, top: (x) => 3.62 - 0.32 * (x / W) ** 2 });
 }
 
-/** Soupravy: vozy od čela, back = otočený dozadu. horn je houkačka ze zvuků, hum povaha zvuku, often jak často jezdí. */
+/** Soupravy: vozy od čela, back = otočený dozadu. horn je houkačka ze zvuků, hum povaha zvuku, often jak často jezdí, stops jestli staví v zastávce. */
 export const TRAINS = (() => {
   const unit = railcar(), cell = bemu(), load = logs();
   return [
-    { id: 'motoracek', often: 3, name: 'Motoráček', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }] },
-    { id: 'motoracek2', often: 2, name: 'Motoráček se dvěma vozy', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }, { ...unit, back: true }] },
-    { id: 'bemu', often: 3, name: 'Bateriová jednotka', horn: 'trubka', speed: 16, hum: 'electric', cars: [{ ...cell }, { ...cell, back: true }] },
+    { id: 'motoracek', stops: true, often: 3, name: 'Motoráček', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }] },
+    { id: 'motoracek2', stops: true, often: 2, name: 'Motoráček se dvěma vozy', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }, { ...unit, back: true }] },
+    { id: 'bemu', stops: true, often: 3, name: 'Bateriová jednotka', horn: 'trubka', speed: 16, hum: 'electric', cars: [{ ...cell }, { ...cell, back: true }] },
     { id: 'nakladni', often: 2, name: 'Nákladní vlak', horn: 'lokomotiva', speed: 10, hum: 'heavy', cars: [diesel(), { ...load }, boxcar(), { ...load }] },
   ];
 })();

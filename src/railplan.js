@@ -35,6 +35,8 @@ export function railNear(x, z) {
   }
   return s < 0 ? null : { d: best, s };
 }
+/** Nástupiště zastávky na západní straně trati, mezi přejezdem a viaduktem. */
+export const STATION = { x: X, z0: -293, z1: -273, s0: -293.5 - NORTH, mid: -283 - NORTH };
 /** Kde začínají tunely. Mezi nimi je trať venku. */
 export const MOUTHS = [-462 - NORTH, RAIL_LENGTH - 60];
 /** Vzdálenost od trati venku, v tunelu a daleko od ní 99. */

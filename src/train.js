@@ -1,12 +1,13 @@
 // Vlaky: vyjedou z jednoho tunelu, zmizí ve druhém a za dvě až čtyři a půl minuty jede jiný opačně. Na střeše se dá svézt.
 import * as THREE from 'three';
 import { angleDiff, clamp } from './utils.js';
-import { MOUTHS, RAIL_LENGTH, RAIL_Y as Y, railAt, railNear } from './railplan.js';
+import { MOUTHS, RAIL_LENGTH, RAIL_Y as Y, STATION, railAt, railNear } from './railplan.js';
 import { addMover } from './solids.js';
 import { TRAINS } from './wagons.js';
 import { CROSSING } from './railway.js';
 
 const CREEP = 2.2, GAP = 0.9, HALF_W = 1.44; // krok před hráčem, mezera mezi vozy, půlka šířky
+const BRAKE = 1.1, STAY = 15, PAUSE = () => 120 + Math.random() * 150; // brzdění do zastávky, jak dlouho stojí, pauza mezi vlaky
 
 /** horn(druh, místo): houkání. */
 export function createTrain(scene, { horn } = {}) {
@@ -46,7 +47,19 @@ export function createTrain(scene, { horn } = {}) {
   };
   const show = (on) => { t.group.visible = on; for (const c of t.cars) c.solid.off = !on; };
   const honk = () => { t.honk = 3.5; horn?.(t.def.horn, t.pos); };
-  const leave = () => { show(false); t.ride = null; t.dir = -t.dir; t.wait = 120 + Math.random() * 150; use(draw()); };
+  const leave = () => { show(false); t.ride = null; t.dir = -t.dir; t.wait = t.after.wait; use(t.after.kind); };
+  /** Kde má stát jižní konec vlaku: uprostřed nástupiště, dlouhý vlak tak, aby nechal volný přejezd. */
+  const stop = (total = t.total) => Math.max(STATION.mid + total / 2, STATION.s0 + total);
+  /** Nejbližší vlak, který přijede k zastávce: druh, směr, jestli tam právě stojí a za kolik vteřin dorazí. */
+  t.next = () => {
+    const ride = ({ def, total }, dir) => (dir > 0 ? stop(total) - MOUTHS[0] + 6 : MOUTHS[1] + 6 + total - stop(total)) / def.speed + (def.stops ? def.speed / BRAKE / 2 : 0);
+    if (!t.out()) return { def: t.def, dir: t.dir, here: false, seconds: t.wait + ride(t, t.dir) };
+    if (t.halt > 0) return { def: t.def, dir: t.dir, here: true, seconds: 0 };
+    const gap = (stop() - t.s) * t.dir;
+    if (!t.called && gap > 0) return { def: t.def, dir: t.dir, here: false, seconds: gap / t.def.speed + (t.def.stops ? t.def.speed / BRAKE / 2 : 0) };
+    const left = t.dir > 0 ? MOUTHS[1] + 6 + t.total - t.s : t.s - MOUTHS[0] + 6, set = sets[t.after.kind];
+    return { def: set.def, dir: -t.dir, here: false, seconds: left / t.def.speed + t.after.wait + ride(set, -t.dir) };
+  };
   t.out = () => t.group.visible;
   /** Vyjede hned, případně jiný vlak podle id. */
   t.go = (id) => { if (id) { show(false); use(sets.findIndex((s) => s.def.id === id)); } t.wait = 0; };
@@ -94,7 +107,7 @@ export function createTrain(scene, { horn } = {}) {
     const { shift } = t; shift.x = shift.z = shift.yaw = 0;
     if (!t.out()) {
       if ((t.wait -= dt) > 0) return;
-      t.s = start(); t.v = t.def.speed; t.honk = 0; t.warned = false;
+      t.s = start(); t.v = t.def.speed; t.honk = 0; t.warned = t.called = false; t.halt = 0; t.after = { kind: draw(), wait: PAUSE() };
       show(true); place();
     }
     const nose = t.dir > 0 ? t.s : t.s - t.total;
@@ -102,13 +115,24 @@ export function createTrain(scene, { horn } = {}) {
     let blocked = false;
     if (player && player.pos.y > Y - 1.5 && player.pos.y < Y + 1.2) {
       const n = railNear(player.pos.x, player.pos.z), gap = n ? (n.s - nose) * t.dir : -1;
-      blocked = !!n && n.d < 2 && gap > -1 && gap < 45;
+      const beside = n && player.pos.z > STATION.z0 - 1 && player.pos.z < STATION.z1 + 1; // na kraji nástupiště nepřekáží
+      blocked = !!n && n.d < (beside ? 1.5 : 2) && gap > -1 && gap < 45;
     }
     t.honk -= dt;
-    if (blocked && t.honk <= 0) honk();
-    t.v += clamp((blocked ? CREEP : t.def.speed) - t.v, -4.5 * dt, 1.6 * dt);
+    if (blocked && t.honk <= 0 && !(t.halt > 1.5)) honk();
+    // zastávka: plynule dobrzdit, postát a na sever před odjezdem zahoukat kvůli přejezdu
+    const gap = (stop() - t.s) * t.dir, calls = t.def.stops && !t.called;
+    if (t.halt > 0) {
+      const before = t.halt; t.halt -= dt;
+      if (t.dir < 0 && before > 1.5 && t.halt <= 1.5 && !t.warned) { t.warned = true; honk(); }
+    } else {
+      const top = calls && gap > 0 ? Math.min(t.def.speed, Math.max(0.2, Math.sqrt(2 * BRAKE * gap))) : t.def.speed;
+      t.v += clamp((blocked ? Math.min(CREEP, top) : top) - t.v, -4.5 * dt, 1 * dt);
+    }
+    const arrives = calls && gap > 0 && t.v * dt >= gap;
     const c = under(player), before = c && { x: c.x, z: c.z, yaw: c.yaw };
-    t.s += t.v * t.dir * dt; t.run += t.v * dt;
+    if (arrives) { t.s = stop(); t.v = 0; t.called = true; t.halt = STAY; }
+    else { if (calls && gap <= 0) t.called = true; t.s += t.v * t.dir * dt; t.run += t.v * dt; }
     place();
     if (c) {
       const p = player.pos, turn = angleDiff(before.yaw, c.yaw), k = Math.cos(turn), n = Math.sin(turn), dx = p.x - before.x, dz = p.z - before.z;
@@ -118,7 +142,7 @@ export function createTrain(scene, { horn } = {}) {
       if (t.ride) { const { x: a, z: b } = player.vel; player.vel.x = a * k + b * n; player.vel.z = b * k - a * n; t.ride = velocity(c); }
     } else if (t.ride && player && !player.grounded) { shift.x = t.ride.x * dt; shift.z = t.ride.z * dt; player.pos.x += shift.x; player.pos.z += shift.z; }
     const left = t.dir > 0 ? MOUTHS[1] + 6 + t.total - t.s : t.s - (MOUTHS[0] - 6);
-    if (!t.warned && ((t.dir > 0 ? t.s : t.s - t.total) - CROSSING.s) * t.dir >= -70) { t.warned = true; if (t.honk <= 0) honk(); } // před přejezdem
+    if (!t.warned && !(t.dir < 0 && t.def.stops) && ((t.dir > 0 ? t.s : t.s - t.total) - CROSSING.s) * t.dir >= -70) { t.warned = true; if (t.honk <= 0) honk(); } // před přejezdem
     if (left <= 0) leave();
   };
   return t;

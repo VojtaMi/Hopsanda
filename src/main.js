@@ -17,6 +17,7 @@ import { createAnimals } from './animals.js';
 import { createBirds } from './birds.js';
 import { createPeople } from './people.js';
 import { createTrain } from './train.js';
+import { BOARD, timetable } from './station.js';
 import { createWindmill } from './windmill.js';
 import { createFields } from './fields.js';
 import { Player } from './player.js';
@@ -548,6 +549,7 @@ async function awaken() {
   }
 }
 
+let reading = false;
 const snap = new THREE.Vector3();
 /** Místo d metrů před postavou ve směru pohledu. */
 const ahead = (d) => ({ x: player.pos.x + Math.sin(cam.yaw) * d, z: player.pos.z + Math.cos(cam.yaw) * d });
@@ -565,6 +567,10 @@ function step(dt) {
       trainSound(pan, train.out() ? near : 0, train.v, train.run, train.def.hum); tuneHorns(...heard(train.pos, 650), bend);
     }
     missions.update(player, dt);
+    { // jízdní řád v zastávce se ukáže, když k němu hráč přijde
+      const d = Math.hypot(player.pos.x - BOARD.x, player.pos.z - BOARD.z);
+      if (d < 2.2 && !reading) { reading = true; hud.toast(...timetable(train.next()), 4); } else if (d > 4) reading = false;
+    }
     if (player.grounded && player.speed > 2) {
       const g = litter.ground(player.pos), cover = g.leaf + g.needle;
       if (player.speed > 9 && Math.random() < dt * 16 * (1 - cover * 0.8)) puff(player.pos, 1, 0.7, player.wet ? 1 : 0);
