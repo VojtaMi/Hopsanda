@@ -1,21 +1,27 @@
 // Smrky uvnitř hustého lesa: spodní větve bez světla uschly, zůstal holý kmen a koruna až nahoře.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
-import { coniferAt, oldForestAt, pathDist } from './terrain.js';
-import { lerp, noise } from './utils.js';
+import { LOOKOUT, coniferAt, oldForestAt, pathDist } from './terrain.js';
+import { lerp, noise, smooth } from './utils.js';
 
 const TRUNK = 0x5f5a50, GREEN = [0x4a6d3c, 0x55793f];
 /** Kde začíná a končí koruna stromu velikosti 1. */
 export const CROWN = { from: 5, top: 12.3, r: 2.1 };
-/** Zatím jen severní les kolem řopíků. */
-const AREA = { x0: 180, x1: 492, z0: -492, z1: -300 };
 
-/** Je smrk na tomhle místě holý? Jen uvnitř lesa a dál od cest, asi dva ze tří. */
+/** Kopec s rozhlednou, kam stoupá žlutá: na větru a světle mají smrky větve až k zemi (0–1). */
+export const windy = (x, z) => smooth(128, 92, Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z) + (noise(x / 18 + 3, z / 18 + 60) - 0.5) * 30);
+/** Jaká část smrků je tu holá. Někde převládají, jinde je jich pár, k cestám jich ubývá. Kolem řopíků je jich nejvíc. */
+export function bareShare(x, z) {
+  const bunkers = smooth(170, 200, x) * smooth(-285, -315, z), wide = smooth(0.25, 0.75, noise(x / 70 + 21, z / 70 + 9));
+  const share = lerp(lerp(0.12, 0.8, wide), 0.45 + 0.45 * noise(x / 24 + 11, z / 24 + 5), bunkers);
+  return share * smooth(7.5, 17, pathDist(x, z)) * (1 - windy(x, z));
+}
+/** Je smrk na tomhle místě holý? Jen uvnitř lesa, kraje jsou zelené až k zemi. */
 export function isBare(x, z) {
-  if (x < AREA.x0 || x > AREA.x1 || z < AREA.z0 || z > AREA.z1 || pathDist(x, z) < 15 || coniferAt(x, z) < 0.42) return false;
+  const share = bareShare(x, z), pick = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  if (pick - Math.floor(pick) >= share || coniferAt(x, z) < 0.42) return false;
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (oldForestAt(x + Math.sin(a) * 13, z + Math.cos(a) * 13) < 0.45) return false; }
-  const pick = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
-  return pick - Math.floor(pick) < 0.45 + 0.45 * noise(x / 24 + 11, z / 24 + 5);
+  return true;
 }
 
 /** Zespodu tmavší koruna, kmen je světlý po celé délce. */

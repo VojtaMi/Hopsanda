@@ -2,16 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { CROWN, bareModels, isBare } from '../src/baretrees.js';
-import { createTerrain, oldForestAt, pathDist } from '../src/terrain.js';
+import { LOOKOUT, createTerrain, oldForestAt, pathDist } from '../src/terrain.js';
 import { createVegetation } from '../src/vegetation.js';
 
 const scene = new Scene(), veg = createVegetation(scene, createTerrain(scene).dataTex, { value: 0 });
-test('Holé smrky rostou uvnitř severního lesa, stranou cest a mezi zelenými', (t) => {
-  const inside = veg.spruces.filter(({ elements: m }) => m[0] ** 2 + m[2] ** 2 > 0.6 && m[12] > 200 && m[12] < 480 && m[14] < -330 && pathDist(m[12], m[14]) > 16);
-  const share = inside.filter((m) => veg.bare.has(m)).length / inside.length;
-  t.diagnostic(`holých ${veg.bare.size}, ve vnitrozemí ${(share * 100).toFixed(0)} %`);
-  assert.ok(veg.bare.size > 120 && share > 0.4 && share < 0.85, `${veg.bare.size}, ${share}`);
-  for (const { elements: m } of veg.bare) assert.ok(isBare(m[12], m[14]) && pathDist(m[12], m[14]) >= 15 && oldForestAt(m[12], m[14]) > 0.3);
+const grown = veg.spruces.filter(({ elements: m }) => m[0] ** 2 + m[2] ** 2 > 0.6);
+const share = (ok) => { const list = grown.filter(({ elements: m }) => ok(m[12], m[14])); return [list.filter((m) => veg.bare.has(m)).length / list.length, list.length]; };
+test('Holé smrky jsou uvnitř lesů smíchané se zelenými, nejvíc jich je kolem řopíků', (t) => {
+  const [north] = share((x, z) => x > 200 && x < 480 && z < -330 && pathDist(x, z) > 17), [all, count] = share(() => true);
+  t.diagnostic(`holých ${veg.bare.size}, u řopíků ${(north * 100).toFixed(0)} %, celkem ${(all * 100).toFixed(0)} % z ${count}`);
+  assert.ok(north > 0.4 && north < 0.85, `${north}`);
+  assert.ok(all > 0.15 && all < 0.5 && all < north, `${all}`);
+  for (const { elements: m } of veg.bare) assert.ok(isBare(m[12], m[14]) && pathDist(m[12], m[14]) > 7.5 && oldForestAt(m[12], m[14]) > 0.3);
+});
+test('Na kopci s rozhlednou zůstávají smrky zelené až k zemi', () => {
+  const [hill, count] = share((x, z) => Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z) < 75);
+  assert.ok(count > 40 && hill === 0, `${hill} z ${count}`);
 });
 test('Pod korunou je volno a všechny tvary mají stejný obrys', () => {
   for (const [name, g] of Object.entries(bareModels())) {
