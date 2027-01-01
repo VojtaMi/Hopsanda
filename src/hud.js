@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BLOCKS } from './cragplan.js';
 import { MOUTHS, RAIL, STATION } from './railplan.js';
+import { THEATRE } from './theatreplan.js';
 import { HALF, TOWN, CASTLE, LOOKOUT, colorAt, heightAt, normalAt, pathPoints, CASTLE_TRAIL, TRAILS, forestAt, VIADUCT, shore, RUIN, FARMS, SHELTER, LANES, PLAZA, STREETS, pavedStreet, WINDMILL, BROOK, SPRING_TRAIL } from './terrain.js';
 import { TOWN_PLAN } from './town.js';
 import { MILL } from './pond.js';
@@ -77,6 +78,7 @@ export class Hud {
     house(STATION.x - 8, (STATION.z0 + STATION.z1) / 2, '#b98a58', '#6b3a2c');
     house(MILL.x, MILL.z, '#e6d8bd', '#a04a30'); for (const f of FARMS) house(f.x, f.z, '#c99a68', '#8a3f2c');
     { const [u, v] = P(SHELTER.x, SHELTER.z); g.fillStyle = '#6b4226'; g.fillRect(u - 0.8, v - 3, 1.6, 6); g.beginPath(); g.moveTo(u - 5, v - 1); g.lineTo(u, v - 6); g.lineTo(u + 5, v - 1); g.fill(); }
+    { const [u, v] = P(THEATRE.x, THEATRE.z); g.save(); g.translate(u, v); g.rotate(-THEATRE.rot); g.fillStyle = '#b4a98c'; g.beginPath(); g.arc(0, 0, 5, 0, Math.PI); g.fill(); g.strokeStyle = '#6b4226'; g.lineWidth = 1.2; for (const r of [7.5, 10]) { g.beginPath(); g.arc(0, 0, r, 0.6, Math.PI - 0.6); g.stroke(); } g.restore(); }
     const [rx, ry] = P(RUIN.x, RUIN.z); g.fillStyle = '#ddd2c0'; g.fillRect(rx - 4, ry - 6, 3, 10); g.fillRect(rx - 1, ry - 1, 6, 5); g.fillRect(rx + 3, ry - 3, 2, 3);
     g.fillStyle = '#c98f4e'; const [lx, ly] = P(LOOKOUT.x, LOOKOUT.z); g.beginPath(); g.moveTo(lx, ly - 8); g.lineTo(lx + 6, ly + 5); g.lineTo(lx - 6, ly + 5); g.fill();
   }
