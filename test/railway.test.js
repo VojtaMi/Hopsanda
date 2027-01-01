@@ -63,7 +63,7 @@ test('Vlaky jezdí náhodně a vždy s pauzou, časem se objeví všechny', () =
     clear(); train.go(); train.update(0.001); clear();
     assert.ok(train.wait >= 119 && train.wait <= 270); seen.add(train.def.id);
   }
-  assert.equal(seen.size, 3);
+  assert.equal(seen.size, train.sets.length);
 });
 
 test('Skok na jedoucím vlaku dopadne na stejné místo střechy', () => {

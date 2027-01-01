@@ -22,24 +22,44 @@ const arch = (w, eave, top) => Array.from({ length: 9 }, (_, i) => { const x = (
 const start = () => [new Builder().at(0, 0, 0), new Builder().at(0, 0, 0)];
 const done = (b, glow, o) => ({ body: b.geometry(), glow: glow.parts.length ? glow.geometry() : null, ...o });
 
-/** Motorový vůz, kabina se světly je vpředu. */
+/** Motorový vůz podle řady 810: červený s krémovým pásem, kabina na obou koncích, jen dvě nápravy. */
 function railcar() {
-  const [b, glow] = start(), RED = 0xa32a22, CREAM = 0xe8d9b0, long = 12.4, L = long - 0.5;
-  const body = (y0, y1, w, color) => b.box(w * 2, y1 - y0, L, color, 0, (y0 + y1) / 2, 0);
-  body(0.75, 1.95, W, RED); body(1.95, 2.08, W + 0.02, CREAM); body(2.08, 3.08, W, CREAM); body(3.08, 3.2, W + 0.02, RED);
-  b.add(along([[-W - 0.08, 3.2], ...arch(W, 3.4, 3.72), [W + 0.08, 3.2]], L + 0.3), 0x77746c);
-  b.box(0.7, 0.22, 1.5, 0x5d5a54, 0, 3.72, -1.5).box(0.5, 0.2, 0.8, 0x5d5a54, 0, 3.72, 2.6);
-  b.box(2.3, 0.3, L - 0.4, DARK, 0, 0.66, 0).box(1.9, 0.45, 2.6, DARK, 0, 0.5, 0);
-  chassis(b, L, 4);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 6; i++) { const z = -3.3 + i * 1.32; b.box(0.04, 0.84, 1.12, 0x6d4630, s * W, 2.55, z); glow.box(0.05, 0.7, 1, 0xffc98a, s * (W + 0.005), 2.55, z); }
-    for (const z of [-L / 2 + 1, L / 2 - 1.35]) { b.box(0.05, 2.1, 0.9, 0x8a211b, s * (W + 0.005), 1.98, z); glow.box(0.05, 0.65, 0.5, 0xd9a672, s * (W + 0.02), 2.55, z); }
+  const [b, glow] = start(), RED = 0xa3222a, DEEP = 0x86191f, CREAM = 0xeadcae, ROOF = 0x9c9a86, GLASS = 0x161c20, FRAME = 0xa9a8a2, YELLOW = 0xe6b31e;
+  const long = 12.8, L = long - 0.5, F = L / 2, wall = W + 0.015;
+  b.box(W * 2, 2.2, L, RED, 0, 1.95, 0).box(wall * 2, 0.64, L + 0.03, CREAM, 0, 1.75, 0);
+  const vault = [[-W - 0.05, 3.02], ...arch(W, 3.2, 3.72), [W + 0.05, 3.02]];
+  b.add(along(vault, L - 1), ROOF);
+  b.box(0.7, 0.16, 1.1, 0x8a8877, 0, 3.72, -1.8).box(0.5, 0.14, 0.7, 0x8a8877, 0, 3.72, 2.2).add(rod(0.09, 0.35), DARK, 0.5, 3.72, 0.4);
+  // spodek: nádrže, motor pod červeným krytem, dvě nápravy
+  b.box(2.3, 0.22, L - 1.2, DARK, 0, 0.8, 0).box(2.5, 0.42, 2.5, DEEP, 0, 0.68, -0.5).add(rod(0.25, 1.9).rotateZ(Math.PI / 2), 0x4a4742, 0, 0.56, 1.5).box(2.2, 0.4, 1.2, 0x35322f, 0, 0.6, -2.5);
+  const wheel = rod(0.44, 0.12, 14).rotateZ(Math.PI / 2);
+  for (const e of [-1, 1]) {
+    for (const s of [-1, 1]) b.add(wheel, 0x3b3835, s * 0.78, 0.64, e * 3.9).box(0.14, 0.34, 1.3, DARK, s * 0.98, 0.7, e * 3.9);
+    // čelo: klenutý červený štít, dvě velká okna, dvojice světel a zúžený spodek se žlutým pluhem
+    b.add(along(vault, 0.58), RED, 0, 0, e * (F - 0.22));
+    b.box(0.72, 0.3, 0.05, DARK, 0, 3.26, e * (F + 0.07)); for (const x of [-0.16, 0.16]) glow.add(lamp(0.1), 0xfff0c8, x, 3.26, e * (F + 0.07));
+    for (const s of [-1, 1]) {
+      b.box(1.2, 0.94, 0.04, FRAME, s * 0.66, 2.6, e * (F + 0.01)).box(1.12, 0.86, 0.06, GLASS, s * 0.66, 2.6, e * (F + 0.015));
+      b.box(0.03, 0.62, 0.03, DARK, s * 0.5, 2.7, e * (F + 0.06), 0, 0, s * 0.5); // stěrač
+      b.box(0.66, 0.32, 0.14, CREAM, s * 0.96, 1.78, e * (F + 0.05));
+      glow.add(lamp(0.115), 0xfff0c8, s * 0.81, 1.78, e * (F + 0.1)); b.add(lamp(0.115), 0x5e1414, s * 1.11, 1.78, e * (F + 0.1));
+      b.add(rod(0.09, 0.4).rotateX(Math.PI / 2), DARK, s * 0.88, 1.08, e * (F + 0.16)).add(rod(0.25, 0.07, 12).rotateX(Math.PI / 2), 0x35373a, s * 0.88, 1.08, e * (F + 0.38));
+    }
+    b.add(along([[-1.3, 0.9], [-0.95, 0.4], [0.95, 0.4], [1.3, 0.9]], 0.3), RED, 0, 0, e * (F - 0.16)).add(along([[-1.02, 0.5], [-0.95, 0.4], [0.95, 0.4], [1.02, 0.5]], 0.34), YELLOW, 0, 0, e * (F - 0.16));
+    b.box(0.16, 0.34, 0.2, DARK, 0, 1.02, e * (F + 0.1));
   }
-  for (const x of [-0.82, 0, 0.82]) b.box(0.72, 0.8, 0.05, 0x1d2428, x, 2.6, L / 2);
-  b.box(2.4, 0.16, 0.06, CREAM, 0, 1.5, L / 2).box(0.8, 2, 0.05, 0x3a3532, 0, 1.95, -L / 2);
-  for (const x of [-0.85, 0.85]) glow.add(lamp(0.17), 0xfff0c8, x, 1.3, L / 2 + 0.04);
-  glow.add(lamp(0.14), 0xfff0c8, 0, 3.22, L / 2 + 0.06);
-  return done(b, glow, { long, bogie: 4, top: (x) => 3.72 - 0.32 * (x / W) ** 2 });
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) { // okna s vyklápěcí horní částí
+      const z = -3.3 + i * 1.32;
+      b.box(0.03, 0.96, 1.16, FRAME, s * W, 2.56, z); glow.box(0.05, 0.84, 1.04, 0xffc98a, s * (W + 0.002), 2.56, z); b.box(0.07, 0.05, 1.04, FRAME, s * W, 2.76, z);
+    }
+    for (const e of [-1, 1]) {
+      b.box(0.06, 2.16, 0.84, DEEP, s * wall, 1.94, e * 4.62).box(0.09, 0.98, 0.42, GLASS, s * wall, 2.48, e * 4.62); glow.box(0.1, 0.86, 0.3, 0xd9a672, s * wall, 2.48, e * 4.62);
+      b.box(0.05, 0.96, 0.46, GLASS, s * W, 2.54, e * 5.6).box(0.08, 0.34, 0.14, DARK, s * (W + 0.1), 2.35, e * 5.98); // okno kabiny a zrcátko
+      b.box(0.3, 0.06, 0.84, YELLOW, s * 1.2, 0.56, e * 4.62);
+    }
+  }
+  return done(b, glow, { long, bogie: 3.9, top: (x) => 3.72 - 0.32 * (x / W) ** 2 });
 }
 
 /** Půlka bateriové jednotky: zelená přechází do tmavě modré, bílý rám čela, žlutý pluh a na střeše modré skříně s bateriemi. */
@@ -134,7 +154,8 @@ function boxcar() {
 export const TRAINS = (() => {
   const unit = railcar(), cell = bemu(), load = logs();
   return [
-    { id: 'motoracek', often: 5, name: 'Motoráček', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }, { ...unit, back: true }] },
+    { id: 'motoracek', often: 3, name: 'Motoráček', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }] },
+    { id: 'motoracek2', often: 2, name: 'Motoráček se dvěma vozy', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }, { ...unit, back: true }] },
     { id: 'bemu', often: 3, name: 'Bateriová jednotka', horn: 'trubka', speed: 16, hum: 'electric', cars: [{ ...cell }, { ...cell, back: true }] },
     { id: 'nakladni', often: 2, name: 'Nákladní vlak', horn: 'lokomotiva', speed: 10, hum: 'heavy', cars: [diesel(), { ...load }, boxcar(), { ...load }] },
   ];
