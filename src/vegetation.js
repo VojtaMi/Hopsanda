@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { cragDist } from './cragplan.js';
+import { TOWER_PINES, groveAt, towerDist } from './towerplan.js';
 import { rng, noise, lerp, smooth } from './utils.js';
 import { railDist } from './railplan.js';
-import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
+import { HALF, CELL, N, START, heightAt, normalAt, pathDist, plantDist, inTheatre, forestAt, oldForestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
 import { lowerDist } from './bezdez.js';
 import { BED, bankDist, bedSize, inBed } from './brookbed.js';
 import { addSolid } from './solids.js';
@@ -13,7 +14,7 @@ import { THIN, uPixel } from './lod.js';
 const rand = rng(77);
 
 // listí částečně propouští světlo, proti slunci by jinak bylo černé
-const leafMaterial = () => {
+export const leafMaterial = () => {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.userData.fragment = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(0.42, 0.33, 0.30);'); };
   return m;
@@ -440,7 +441,7 @@ function deadWood(groups, free) {
   };
   for (let i = 0; i < 2600; i++) {
     const x = (rand() - 0.5) * 940, z = (rand() - 0.5) * 940, kind = rand(), rot = rand() * 6.28, s = 0.85 + rand() * 0.5;
-    if (forestAt(x, z) < 0.6 || Math.hypot(x - START.x, z - START.z) < 22) continue;
+    if (forestAt(x, z) < 0.6 || Math.hypot(x - START.x, z - START.z) < 22 || inTheatre(x, z, 3, 6)) continue;
     const y = heightAt(x, z), wild = x > START.x - 10;
     if (!wild && (kind < 0.42 || kind >= 0.93)) continue;
     if (kind < 0.42) {
@@ -465,8 +466,25 @@ function deadWood(groups, free) {
   }
 }
 
-/** Na suti ani u skal nic neroste. */
-const onScree = (x, z) => screeAt(x, z) > 0.12 || cragDist(x, z) < 2.6;
+/** Dosází les kolem skalních věží. Má vlastní náhodu, ostatní stromy na něm nezávisí. */
+function plantGrove(put, free, taken) {
+  const rand = rng(1866), near = (x, z, d) => taken.some((t) => Math.hypot(t.x - x, t.z - z) < d);
+  const tree = (type, x, z, s, sy) => {
+    put(type, x, z, s, sy, rand); taken.push({ x, z });
+    addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
+  };
+  for (let i = 0, n = 0; i < 1400 && n < 62; i++) {
+    const x = -155 + (rand() - 0.5) * 130, z = -168 + (rand() - 0.5) * 84, old = oldForestAt(x, z);
+    if (old > 0.5 || rand() > groveAt(x, z) || forestAt(x, z) < 0.3 || !free(x, z, 5) || onScree(x, z) || towerDist(x, z) < 2.4 || near(x, z, 5.6)) continue;
+    const s = 0.8 + rand() * 0.75, con = coniferAt(x, z) + (rand() - 0.5) * 0.5 > 0.45;
+    tree(con ? 'spruce' : 'leafy', x, z, s, s * (0.9 + rand() * 0.3)); n++;
+    if (n % 4 === 0) { const a = rand() * 6.28, bx = x + Math.sin(a) * 2.6, bz = z + Math.cos(a) * 2.6; if (!onScree(bx, bz)) put('bush', bx, bz, 0.5 + rand() * 0.7, undefined, rand); }
+  }
+  tree('leafy', -212, -110, 1.25, 1.3); // rámuje pohled od modré trasy na jeviště
+}
+
+/** Na suti, u skal ani v divadle nic neroste. */
+const onScree = (x, z) => screeAt(x, z) > 0.12 || cragDist(x, z) < 2.6 || inTheatre(x, z) || towerDist(x, z) < 1.4;
 /** Uvolní suťové pole a na jeho okraj dá pár křivých stromů a smrčků. Až po ostatním, ať se jinde rozmístění nezmění. */
 function screeEdge(groups) {
   for (const type of Object.keys(groups)) groups[type] = groups[type].filter(({ elements: m }) => !onScree(m[12], m[14]));
@@ -500,16 +518,16 @@ export function createVegetation(scene, dataTex, uTime) {
   const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, envMapIntensity: 0.5 });
 
   const groups = { spruce: [], leafy: [], bush: [], rock: [], log: [], stump: [], snag: [] };
-  const put = (type, x, z, s, sy = s, sink = 0.15) => {
+  const put = (type, x, z, s, sy = s, sink = 0.15, random = rand) => {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - sink, z),
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6.28), new THREE.Vector3(s, sy, s));
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), random() * 6.28), new THREE.Vector3(s, sy, s));
     groups[type].push(m);
   };
-  const free = (x, z, d) => pathDist(x, z) > d && shore(x, z) > 1.12 && fieldAt(x, z).inside < -2.5 && FARMS.every((f) => Math.hypot(x - f.x, z - f.z) > 24) && [...HOMES, CHAPEL].every((h) => Math.hypot(x - h.x, z - h.z) > 10) && Math.hypot(x + 265.5, z - 297) > 13 && Math.abs(x - VIADUCT.x) > 7 && railDist(x, z) > 7 &&
+  const free = (x, z, d) => plantDist(x, z) > d && shore(x, z) > 1.12 && fieldAt(x, z).inside < -2.5 && FARMS.every((f) => Math.hypot(x - f.x, z - f.z) > 24) && [...HOMES, CHAPEL].every((h) => Math.hypot(x - h.x, z - h.z) > 10) && Math.hypot(x + 265.5, z - 297) > 13 && Math.abs(x - VIADUCT.x) > 7 && railDist(x, z) > 7 &&
     Math.hypot(x - RUIN.x, z - RUIN.z) > 17 && Math.hypot(x - SHELTER.x, z - SHELTER.z) > 6.5 && Math.hypot(x - WINDMILL.x, z - WINDMILL.z) > 26 && waterwayDist(x, z) > 3 && Math.hypot(x - TOWN.x, z - TOWN.z) > 92 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 46 && lowerDist(x - CASTLE.x, z - CASTLE.z) > 3;
 
   for (let gx = -HALF + 8; gx < HALF - 8; gx += 8.4) for (let gz = -HALF + 8; gz < HALF - 8; gz += 8.4) {
-    const x = gx + (rand() - 0.5) * 7, z = gz + (rand() - 0.5) * 7, f = forestAt(x, z);
+    const x = gx + (rand() - 0.5) * 7, z = gz + (rand() - 0.5) * 7, f = oldForestAt(x, z);
     if (rand() > f * 0.8 + 0.012 || !free(x, z, 4.5) || gladeAt(x, z) > 0.45) continue;
     const con = coniferAt(x, z) + (rand() - 0.5) * 0.4 > 0.45, s = 0.85 + rand() * 0.8;
     put(con ? 'spruce' : 'leafy', x, z, s, s * (0.9 + rand() * 0.3));
@@ -517,7 +535,7 @@ export function createVegetation(scene, dataTex, uTime) {
   }
   for (let i = 0; i < 1500; i++) {
     const x = (rand() - 0.5) * 960, z = (rand() - 0.5) * 960;
-    if (free(x, z, 3.6) && rand() < 0.12 + forestAt(x, z)) put('bush', x, z, 0.6 + rand() * 0.8);
+    if (free(x, z, 3.6) && rand() < 0.12 + oldForestAt(x, z)) put('bush', x, z, 0.6 + rand() * 0.8);
   }
   const rock = (x, z, s) => {
     const sy = s * (0.6 + rand() * 0.35), h = heightAt(x, z);
@@ -548,6 +566,7 @@ export function createVegetation(scene, dataTex, uTime) {
     put('leafy', x, z, s);
     addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
   }
+  plantGrove((type, x, z, s, sy, random) => put(type, x, z, s, sy, 0.15, random), free, [...TOWER_PINES, ...[...groups.spruce, ...groups.leafy, ...groups.rock].map(({ elements: m }) => ({ x: m[12], z: m[14] }))]);
   deadWood(groups, free);
   // paseka zarůstá: mladé smrčky a keře, u kraje hustěji
   for (let i = 0, n = 0; i < 300 && n < 34; i++) {
@@ -556,7 +575,7 @@ export function createVegetation(scene, dataTex, uTime) {
     n++;
     if (n % 4) put('spruce', x, z, 0.16 + rand() * 0.3); else put('bush', x, z, 0.45 + rand() * 0.5);
   }
-  const mushroomItems = placeMushrooms(groups);
+  const mushroomItems = placeMushrooms(groups).filter(([, { elements: m }]) => !inTheatre(m[12], m[14], 0, 1.5));
   const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
   const twigItems = placeTwigs(groups);
   screeEdge(groups);

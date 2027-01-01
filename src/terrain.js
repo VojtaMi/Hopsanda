@@ -1,3 +1,5 @@
+import { THEATRE_PATH, theatreDist, theatreGround, theatrePathDist, theatreWorn } from './theatreplan.js';
+import { groveAt } from './towerplan.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 import { BEZDEZ, lowerDist } from './bezdez.js';
@@ -134,6 +136,7 @@ export const FOOTPATHS = [
   [[-41, -300], [-44, -242], [-40, -186], [-45, -128], [-41, -66], [-46, -8], [-42, 40], [-45, 70]],
   [[-170, 319], [-160, 300], [-157, 276], [-165, 252], [-184, 237], [-210, 232], [-236, 234], [-255, 236]],
   [[403, -168], [424, -158], [441, -132], [438, -102], [418, -84], [384, -79]],
+  THEATRE_PATH,
 ].map((p) => { const c = curve(p, 'centripetal'); return c.getSpacedPoints(Math.round(c.getLength() / 3)); });
 /** Značená odbočka ze zelené ke studánce u pramene. */
 export const SPRING_TRAIL = curve([[-361.7, 225.8], [-355.5, 230], [-348.5, 237.5], [-342.5, 242.3], [-339.8, 245]], 'centripetal').getSpacedPoints(11);
@@ -194,6 +197,7 @@ export function rawHeight(x, z, natural = false) {
   h = flat(h, x, z, WINDMILL, WINDMILL.y, 6, 15);
   for (const f of FARMS) h = flat(h, x, z, f, f.y, 17, 32);
   if (townDist(x, z) < 160) for (const p of PADS) if (p.y !== undefined && Math.abs(x - p.x) < p.hd + 10 && Math.abs(z - p.z) < p.hd + 10) h = flat(h, x, z, p, p.y, p.hd + 3.2, p.hd + 10);
+  h = theatreGround(x, z, h);
   const e = shore(x, z);
   if (e < 2) {
     // hráz kolem dokola a mísa pod hladinou, všude se dá brodit
@@ -302,6 +306,7 @@ function follow(pts, max) {
   }
 }
 
+const planted = PD.slice(); // vzdálenosti bez pěšiny k divadlu: les se sází podle nich, ať se jinde nepřeskládá
 for (const pts of FOOTPATHS) for (let k = 1; k < pts.length; k++) {
   const a = pts[k - 1], b = pts[k], n = 3;
   for (let s = 0; s < n; s++) {
@@ -311,6 +316,7 @@ for (const pts of FOOTPATHS) for (let k = 1; k < pts.length; k++) {
     for (let j = cj - 3; j <= cj + 3; j++) for (let i = ci - 3; i <= ci + 3; i++) {
       const d = Math.hypot(i * CELL - HALF - x, j * CELL - HALF - z) + wear, o = j * W + i;
       if (d < PD[o]) PD[o] = d;
+      if (pts !== FOOTPATHS.at(-1) && d < planted[o]) planted[o] = d;
     }
   }
 }
@@ -327,7 +333,7 @@ for (const street of STREETS) for (const p of street.pts) {
   for (let j = cj - 5; j <= cj + 5; j++) for (let i = ci - 5; i <= ci + 5; i++) {
     const o = j * W + i, d = Math.hypot(i * CELL - HALF - p.x, j * CELL - HALF - p.z);
     if (paved) { SD[o] = Math.min(SD[o], d - half - wide); GD[o] = Math.min(GD[o], Math.max(0, d - half + 0.3)); }
-    PD[o] = Math.min(PD[o], Math.max(0, d - half + 1.9));
+    PD[o] = Math.min(PD[o], Math.max(0, d - half + 1.9)); planted[o] = Math.min(planted[o], PD[o]);
   }
 }
 
@@ -381,6 +387,13 @@ export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
   return PD[j * W + i];
 }
+/** Totéž pro sázení lesa: pěšina k divadlu se nepočítá, strany má volné přes inTheatre. */
+export function plantDist(x, z) {
+  const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
+  return planted[j * W + i];
+}
+/** Mýtina divadla a pěšina k ní, kde nic neroste. */
+export const inTheatre = (x, z, edge = 2, path = 2.6) => { const d = theatreDist(x, z); return d < edge || (d < 60 && theatrePathDist(x, z) < path); };
 /** Hloubka vody v daném místě, na souši 0. */
 export function waterDepth(x, z) {
   return shore(x, z) < 1.12 ? Math.max(0, POND.level - heightAt(x, z)) : 0;
@@ -394,7 +407,13 @@ export function gladeAt(x, z) {
   const d = Math.hypot(x - GLADE.x, z - GLADE.z);
   return d > 38 ? 0 : smooth(27, 9, d + (noise(x / 8 + 3, z / 8) - 0.5) * 15);
 }
+/** Les i s přírůstkem kolem skalních věží u divadla. */
 export function forestAt(x, z) {
+  const g = groveAt(x, z), f = oldForestAt(x, z);
+  return g > f ? Math.max(f, g * smooth(-3, -9, fieldAt(x, z).inside) * smooth(24, 36, farmDist(x, z))) : f;
+}
+/** Les bez přírůstku. Sází se podle něj jako první, ať se jinde stromy nepřeskládají. */
+export function oldForestAt(x, z) {
   let f = smooth(165, 225, x + (noise(x / 40, z / 40) - 0.5) * 70);
   if (f < 1) f = Math.max(f, smooth(0.54, 0.62, fbm(x / 95 + 3, z / 95 + 71, 3)));
   // na volné louce už dál není co ubírat, jen kopec s hradem má vlastní les
@@ -432,7 +451,7 @@ const CROP_SOIL = { obili: [0.42, 0.29, 0.075], zeli: [0.15, 0.10, 0.055], slune
 /** Kolik trávy zbude: na oraných polích a na dvoře statku žádná. */
 const meadow = (x, z) => {
   const { field, inside } = fieldAt(x, z);
-  return (CROP_SOIL[field.kind] ? smooth(1, -1, inside) : 1) * smooth(9, 16, farmDist(x, z)) * smooth(2.5, 4.5, Math.hypot(x - SHELTER.x, z - SHELTER.z));
+  return (CROP_SOIL[field.kind] ? smooth(1, -1, inside) : 1) * smooth(9, 16, farmDist(x, z)) * smooth(2.5, 4.5, Math.hypot(x - SHELTER.x, z - SHELTER.z)) * (1 - theatreWorn(x, z));
 };
 /** Výška trávy pro vykreslení, v lese a na pasece nižší. */
 function turf(x, z, pd, paved, forest, needles) {
@@ -483,7 +502,7 @@ function brookGround(col, mask, normal, mat) {
   return mesh;
 }
 const shade = new THREE.Color(), SHADES = [
-  new THREE.Color(0.42, 0.33, 0.10), new THREE.Color(0.23, 0.16, 0.085), new THREE.Color(0.2, 0.14, 0.075), new THREE.Color(0.095, 0.115, 0.036), new THREE.Color(0.085, 0.085, 0.032), new THREE.Color(0.105, 0.112, 0.108), new THREE.Color(0.075, 0.06, 0.032), new THREE.Color(0.10, 0.12, 0.09),
+  new THREE.Color(0.42, 0.33, 0.10), new THREE.Color(0.23, 0.16, 0.085), new THREE.Color(0.2, 0.14, 0.075), new THREE.Color(0.095, 0.115, 0.036), new THREE.Color(0.085, 0.085, 0.032), new THREE.Color(0.105, 0.112, 0.108), new THREE.Color(0.075, 0.06, 0.032), new THREE.Color(0.10, 0.12, 0.09), new THREE.Color(0.36, 0.265, 0.16),
 ];
 export function colorAt(x, z, h, out) {
   const n = fbm(x / 34, z / 34, 3), field = noise(x / 75 + 20, z / 75);
@@ -496,6 +515,7 @@ export function colorAt(x, z, h, out) {
   out.lerp(SHADES[2], worn(x, z) * 0.75);
   out.lerp(SHADES[3], gladeAt(x, z) * 0.75); // na pasece mech
   out.lerp(SHADES[4], forestAt(x, z) * 0.8);
+  out.lerp(SHADES[8], theatreWorn(x, z) * 0.85); // ušlapaná mýtina divadla
   out.lerp(SHADES[5], screeAt(x, z) * 0.95);
   out.lerp(SHADES[6], smooth(1.06, 0.94, shore(x, z))); // bahno u vody
   out.lerp(SHADES[7], smooth(120, 330, h) * 0.6);
@@ -526,7 +546,8 @@ export function createTerrain(scene, hills = 150) {
     colorAt(x, z, h, c).toArray(col, k * 3);
     const paved = pavedAt(x, z);
     const forest = forestAt(x, z), needles = forest * needleShare(x, z), scree = screeAt(x, z);
-    mask.set([Math.min(PD[k], GD[k]), paved, needles * (1 - scree), lerp(forest - needles, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
+    const fallen = 1 - theatreWorn(x, z) * 0.5; // na mýtině divadla prosvítá mezi listím hlína
+    mask.set([Math.min(PD[k], GD[k]), paved, needles * (1 - scree) * fallen, lerp((forest - needles) * fallen, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
     tex[k * 4] = half(h);
     tex[k * 4 + 1] = half(turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
     tex[k * 4 + 2] = half(flowersAt(x, z));

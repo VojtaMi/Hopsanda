@@ -32,7 +32,13 @@ function place([u, v, hw, hd, h], crag, turn) {
   return { crag, u, v, hw, hd, h, turn, ...toWorld(u, v), rot: CRAGS.rot + turn, height: (lx, lz) => y + (lx * c + lz * s) * DIP.u + (lz * c - lx * s) * DIP.v };
 }
 const rand = rng(1907);
-export const BLOCKS = LAYOUT.flatMap((list, crag) => list.map((b) => place(b, crag, (rand() - 0.5) * 0.34)));
+/** Velké bloky ležící pod skálou: [u, v, půl délky, půl šířky, výška středu nad zemí, natočení, stoupání podél, skalisko]. Nízkým koncem se dá vyběhnout nahoru. */
+const LYING = [[7.5, 12, 3.9, 1.7, 1.45, 0.35, -0.2, 0], [-16.5, 10, 3.2, 1.55, 1.3, -0.45, 0.19, 1], [21.5, -7.5, 2.7, 1.45, 1.15, 0.5, -0.17, 2]];
+function lay([u, v, hw, hd, h, turn, rise, crag]) {
+  const at = toWorld(u, v), y = heightAt(at.x, at.z) + h;
+  return { crag, u, v, hw, hd, h: y - CRAGS.y, turn, lying: true, ...at, rot: CRAGS.rot + turn, height: (lx, lz) => y + lx * rise + lz * 0.1 };
+}
+export const BLOCKS = [...LAYOUT.flatMap((list, crag) => list.map((b) => place(b, crag, (rand() - 0.5) * 0.34))), ...LYING.map(lay)];
 
 /** Kolik metrů je bod od nejbližšího bloku, uvnitř nula. */
 export function cragDist(x, z) {
