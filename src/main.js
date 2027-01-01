@@ -30,7 +30,7 @@ import { MIN_SCALE, Quality, SAVER_SCALE, TOUCH_SCALE } from './quality.js';
 import { Missions } from './missions.js';
 import { distantTwins, lighten } from './simplify.js';
 import { TOUCH, Touch } from './touch.js';
-import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx, trainSound } from './audio.js';
+import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx, trainSound, tuneHorns } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 /** Ukáže, co se právě připravuje, a nechá prohlížeč překreslit. Karta na pozadí nekreslí, proto časovač. */
@@ -560,7 +560,10 @@ function step(dt) {
       train.update(dt / n, player); player.update(input, dt / n); train.board(player);
       cam.target.x += train.shift.x; cam.target.z += train.shift.z; cam.yaw += train.shift.yaw; // kamera jede s vlakem
     }
-    { const [pan, near] = heard(train.pos, 230); trainSound(pan, train.out() ? near : 0, train.v, train.run, train.def.hum); }
+    {
+      const { body, bend } = train.hear(viewer().pos, dt), [pan, near] = heard(body, 230);
+      trainSound(pan, train.out() ? near : 0, train.v, train.run, train.def.hum); tuneHorns(...heard(train.pos, 650), bend);
+    }
     missions.update(player, dt);
     if (player.grounded && player.speed > 2) {
       const g = litter.ground(player.pos), cover = g.leaf + g.needle;

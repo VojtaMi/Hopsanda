@@ -88,3 +88,16 @@ test('Před hráčem na kolejích vlak přibrzdí a jen ho odstrčí', () => {
   for (let i = 0; i < 1200 && p.pos.z < -190; i++) { train.update(0.05, p); collide(p.pos, 0.36); }
   assert.ok(train.v < 3, `rychlost ${train.v}`); assert.ok(p.pos.z >= -190);
 });
+
+test('Kola jsou slyšet z nejbližšího vozu a houkačka při průjezdu klesne', () => {
+  clear(); train.dir = 1; train.go('nakladni'); train.update(0.001);
+  while (train.s < 300) train.update(0.05);
+  const last = train.cars.at(-1), { body: at } = train.hear({ x: last.x + 5, y: Y + 1, z: last.z }, 0);
+  assert.ok(Math.hypot(at.x - last.x, at.z - last.z) < 0.1, 'zvuk není od posledního vozu');
+  const ear = { x: VIADUCT.x + 5, y: Y + 1, z: -60 }, bends = [];
+  for (let i = 0; i < 1200 && train.pos.z < 0; i++) { train.update(0.02); bends.push([train.pos.z, train.hear(ear, 0.02).bend]); }
+  const near = (z) => bends.find(([p]) => p > z)[1];
+  assert.ok(near(-100) > 35 && near(-100) < 70, `přijíždí ${near(-100)}`); assert.ok(near(-20) < -35 && near(-20) > -70, `odjíždí ${near(-20)}`);
+  for (let i = 0; i < 100; i++) { train.update(0.02); train.hear(train.pos.clone(), 0.02); }
+  assert.ok(Math.abs(train.hear(train.pos.clone(), 0.02).bend) < 1, 'na vlaku se tón mění');
+});

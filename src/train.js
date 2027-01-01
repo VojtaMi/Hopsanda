@@ -68,6 +68,23 @@ export function createTrain(scene, { horn } = {}) {
     }
   };
   const last = new THREE.Vector3();
+
+  /**
+   * Co z vlaku slyší posluchač v místě ear: body je nejbližší bod soupravy, odtud zní kola, bend posun tónu houkačky v centech.
+   * Posun vychází z toho, jak rychle se čelo vlaku přibližuje, takže na střeše vlaku je nulový.
+   */
+  const body = new THREE.Vector3(); let far = null, bend = 0;
+  t.hear = (ear, dt) => {
+    let best = Infinity;
+    for (const c of t.cars) {
+      const k = Math.sin(c.yaw), n = Math.cos(c.yaw), l = clamp((ear.x - c.x) * k + (ear.z - c.z) * n, -c.long / 2, c.long / 2), x = c.x + k * l, z = c.z + n * l, d = Math.hypot(ear.x - x, ear.z - z);
+      if (d < best) { best = d; body.set(x, Y + 1, z); }
+    }
+    const d = t.pos.distanceTo(ear), speed = far === null || dt <= 0 ? 0 : (d - far) / dt;
+    far = t.out() ? d : null;
+    if (Math.abs(speed) < 60) bend += (1200 * Math.log2(343 / (343 + speed)) - bend) * (1 - Math.exp(-dt / 0.12)); // větší skok je přenesení hráče
+    return { body, bend };
+  };
   const velocity = (c) => { const yaw = c.yaw + (c.back ? Math.PI : 0); return { x: Math.sin(yaw) * t.v, z: Math.cos(yaw) * t.v }; };
 
   /** shift je posun, o který se má s vlakem posunout i kamera. */
