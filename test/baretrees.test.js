@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { CROWN, bareModels, isBare, yellowDist } from '../src/baretrees.js';
+import { POSTS, directions } from '../src/trails.js';
 import { LOOKOUT, coniferAt, createTerrain, oldForestAt, pathDist } from '../src/terrain.js';
 import { createVegetation } from '../src/vegetation.js';
 
@@ -31,5 +32,12 @@ test('Pod korunou je volno a všechny tvary mají stejný obrys', () => {
     assert.ok(min.y < 0 && Math.abs(max.y - CROWN.top) < 0.5, `${name}: ${max.y}`);
     for (let i = 0; i < p.count; i++) if (p.getY(i) < 3.9) assert.ok(Math.hypot(p.getX(i), p.getZ(i)) < 1.6, `${name}: větev ve výšce ${p.getY(i)}`);
     for (let i = 0; i < p.count; i++) if (p.getY(i) < 1.5) assert.ok(Math.hypot(p.getX(i), p.getZ(i)) < 0.3);
+  }
+});
+test('Ramena rozcestníků nezakrývají koruny stromů', () => {
+  const crowns = [[veg.spruces, 2.7], [veg.leafy, 3.2]].flatMap(([list, r]) => list.map(({ elements: m }) => ({ x: m[12], z: m[14], r: r * Math.hypot(m[0], m[2]) })));
+  for (const [x, z, names] of POSTS) for (const name of names) {
+    const { dx, dz } = directions(x, z, name);
+    for (const k of [0, 1, 2.1]) for (const t of crowns) assert.ok(Math.hypot(t.x - x - dx * k, t.z - z - dz * k) > t.r, `${name} z (${x}, ${z}) je ve stromě`);
   }
 });
