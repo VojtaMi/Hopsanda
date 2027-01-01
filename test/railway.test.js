@@ -5,13 +5,14 @@ import { VIADUCT, heightAt, pathPoints } from '../src/terrain.js';
 import { MOUTHS, RAIL, RAIL_Y as Y, railAt } from '../src/railplan.js';
 import { collide, groundAt } from '../src/solids.js';
 import { createViaduct } from '../src/viaduct.js';
-import { BRIDGE, createRailway } from '../src/railway.js';
+import { BRIDGE, CROSSING, createRailway } from '../src/railway.js';
 import { createTrain } from '../src/train.js';
 import { Player } from '../src/player.js';
 
 const scene = new Scene();
 createViaduct(scene); createRailway(scene);
-const train = createTrain(scene);
+const honks = [];
+const train = createTrain(scene, { horn(kind, at) { honks.push({ kind, z: at.z }); } });
 const open = RAIL.filter((p) => p.s > MOUTHS[0] + 1 && p.s < MOUTHS[1] - 1);
 const body = (x, z, y) => ({ pos: { x, y, z }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, grounded: true });
 
@@ -87,4 +88,32 @@ test('Před hráčem na kolejích vlak přibrzdí a jen ho odstrčí', () => {
   const p = body(VIADUCT.x, -200, Y);
   for (let i = 0; i < 1200 && p.pos.z < -190; i++) { train.update(0.05, p); collide(p.pos, 0.36); }
   assert.ok(train.v < 3, `rychlost ${train.v}`); assert.ok(p.pos.z >= -190);
+});
+
+test('Kola jsou slyšet z nejbližšího vozu a houkačka při průjezdu klesne', () => {
+  clear(); train.dir = 1; train.go('nakladni'); train.update(0.001);
+  while (train.s < 300) train.update(0.05);
+  const last = train.cars.at(-1), { body: at } = train.hear({ x: last.x + 5, y: Y + 1, z: last.z }, 0);
+  assert.ok(Math.hypot(at.x - last.x, at.z - last.z) < 0.1, 'zvuk není od posledního vozu');
+  const ear = { x: VIADUCT.x + 5, y: Y + 1, z: -60 }, bends = [];
+  for (let i = 0; i < 1200 && train.pos.z < 0; i++) { train.update(0.02); bends.push([train.pos.z, train.hear(ear, 0.02).bend]); }
+  const near = (z) => bends.find(([p]) => p > z)[1];
+  assert.ok(near(-100) > 35 && near(-100) < 70, `přijíždí ${near(-100)}`); assert.ok(near(-20) < -35 && near(-20) > -70, `odjíždí ${near(-20)}`);
+  for (let i = 0; i < 100; i++) { train.update(0.02); train.hear(train.pos.clone(), 0.02); }
+  assert.ok(Math.abs(train.hear(train.pos.clone(), 0.02).bend) < 1, 'na vlaku se tón mění');
+});
+
+test('Každý vlak houká jednou, před přejezdem', () => {
+  for (const { def } of train.sets) for (const dir of [1, -1]) {
+    clear(); honks.length = 0; train.dir = dir; train.go(def.id); train.update(0.05); clear();
+    assert.equal(honks.length, 1, `${def.name} houkal ${honks.length}krát`); assert.equal(honks[0].kind, def.horn);
+    const before = (CROSSING.z - honks[0].z) * dir;
+    assert.ok(before > 40 && before < 80, `před přejezdem ${before}`);
+  }
+});
+
+test('První vlak je náhodný: čas, druh i směr', () => {
+  const first = Array.from({ length: 60 }, () => createTrain(new Scene()));
+  for (const t of first) { assert.equal(t.out(), false); assert.ok(t.wait >= 30 && t.wait <= 270); }
+  assert.equal(new Set(first.map((t) => t.dir)).size, 2); assert.ok(new Set(first.map((t) => t.def.id)).size > 1);
 });

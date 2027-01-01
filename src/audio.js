@@ -23,13 +23,14 @@ export function startAudio(context) {
   const wet = ctx.createGain(); wet.gain.value = 0.5; room.connect(wet).connect(master);
   air = ctx.createGain(); air.connect(master); air.connect(room);
 
-  const loop = (type, freq, q, offset) => {
+  const loop = (type, freq, q, offset, sided) => {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noiseBuf; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
-    s.connect(f).connect(g).connect(master); s.start(0, offset);
-    return { f: f.frequency, g: g.gain };
+    const p = sided && ctx.createStereoPanner();
+    s.connect(f).connect(g); (p ? g.connect(p) : g).connect(master); s.start(0, offset);
+    return { f: f.frequency, g: g.gain, pan: p?.pan };
   };
-  loops = { wind: loop('lowpass', 260, 0.2, 0), leaves: loop('bandpass', 1500, 0.35, 1.3), tyre: loop('lowpass', 240, 0.3, 2.6), train: loop('lowpass', 190, 0.5, 3.1) };
+  loops = { wind: loop('lowpass', 260, 0.2, 0), leaves: loop('bandpass', 1500, 0.35, 1.3), tyre: loop('lowpass', 240, 0.3, 2.6), train: loop('lowpass', 190, 0.5, 3.1, true) };
 }
 export function suspendAudio(off) { if (ctx) off ? ctx.suspend() : ctx.resume(); }
 export const isMuted = () => muted;
@@ -106,20 +107,36 @@ export function ambience(s, dt) {
  */
 const HORNS = {
   motoracek: { rich: 0.4, bright: 2100, notes: [[0, 0.3, 311, 1], [0, 0.3, 370, 0.85], [0.52, 1.9, 311, 1], [0.52, 1.9, 370, 0.85]] },
-  lokomotiva: { rich: 0.7, bright: 1700, notes: [[0, 2.7, 185, 1], [0.03, 2.67, 233, 0.8], [0.06, 2.64, 277, 0.7], [0, 2.7, 92.5, 0.45]] },
+  lokomotiva: { level: 0.72, rich: 0.7, bright: 1700, notes: [[0, 2.7, 185, 1], [0.03, 2.67, 233, 0.8], [0.06, 2.64, 277, 0.7], [0, 2.7, 92.5, 0.45]] },
   trubka: { rich: 0.35, bright: 2500, notes: [[0, 0.24, 392, 1], [0, 0.24, 494, 0.55], [0.42, 1.25, 392, 1], [0.42, 1.25, 494, 0.55]] },
 };
 /** Držený tón houkačky: rychle se rozezní, drží a měkce dozní. Dva mírně rozladěné hlasy mu dají tělo. */
-function blow(f, delay, dur, vol, rich, out) {
+function blow(f, delay, dur, vol, rich, out, bend) {
   const t = ctx.currentTime + delay, end = t + dur, g = ctx.createGain();
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.07); g.gain.setValueAtTime(vol, end); g.gain.setTargetAtTime(0, end, 0.11);
   g.connect(out);
-  for (const [type, level, detune] of [['triangle', 1 - rich * 0.5, -4], ['sawtooth', rich * 0.6, 5]]) {
+  return [['triangle', 1 - rich * 0.5, -4], ['sawtooth', rich * 0.6, 5]].map(([type, level, detune]) => {
     const o = ctx.createOscillator(), v = ctx.createGain();
-    o.type = type; o.detune.value = detune; v.gain.value = level;
+    o.type = type; o.detune.value = detune + bend; v.gain.value = level;
     o.frequency.setValueAtTime(f * 0.965, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.12); // náběh tlaku vzduchu
     o.frequency.setValueAtTime(f, end); o.frequency.exponentialRampToValueAtTime(f * 0.975, end + 0.4);
     o.connect(v).connect(g); o.start(t); o.stop(end + 0.7);
+    return { param: o.detune, detune };
+  });
+}
+const sounding = new Set(); // houkačky, které právě znějí
+let bent = 0;
+/** Síla a jasnost houkačky. Zdálky je tlumená, ale slyšet, a teprve na konci dosahu se ztratí úplně. */
+const hornAt = (h, near) => [(h.level ?? 1) * (0.03 + 0.17 * near * near) * Math.min(1, near * 6), 500 + h.bright * near];
+/** Znějící houkačky jedou s vlakem. bend je posun tónu v centech: k posluchači výš, od něj níž. */
+export function tuneHorns(pan, near, bend) {
+  bent = bend;
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  for (const s of sounding) {
+    const [level, freq] = hornAt(s.h, near);
+    s.g.setTargetAtTime(level, t, 0.06); s.f.setTargetAtTime(freq, t, 0.06); s.pan.setTargetAtTime(pan, t, 0.06);
+    for (const { param, detune } of s.voices) param.setTargetAtTime(detune + bend, t, 0.06);
   }
 }
 const HUMS = { diesel: [0.16, 190, 0.34], electric: [0.09, 420, 0.17], heavy: [0.2, 130, 0.46] }; // hlasitost hučení, jeho výška, síla klapání
@@ -128,7 +145,8 @@ let joint = 0;
 export function trainSound(pan, near, speed, run, hum = 'diesel') {
   if (!ctx) return;
   const [level, pitch, clack] = HUMS[hum], now = ctx.currentTime;
-  loops.train.g.setTargetAtTime(level * near * near * Math.min(1, speed / 9), now, 0.25); loops.train.f.setTargetAtTime(pitch * (0.7 + speed / 40), now, 0.4);
+  loops.train.pan.setTargetAtTime(pan, now, 0.08); // rozdělení do stran ubere uprostřed třetinu síly, 1.4 ji vrátí
+  loops.train.g.setTargetAtTime(1.4 * level * near * near * Math.min(1, speed / 9), now, 0.12); loops.train.f.setTargetAtTime(pitch * (0.7 + speed / 40), now, 0.4);
   const k = Math.floor(run / 12.5);
   if (k === joint) return;
   joint = k;
@@ -146,11 +164,14 @@ function from(pan, level, freq) {
 }
 
 export const sfx = {
-  /** Houkačka vlaku, kind je klíč z HORNS. */
+  /** Houkačka vlaku, kind je klíč z HORNS. Dokud zní, posouvá ji tuneHorns. */
   horn(kind, pan, near) {
     if (!ctx || near <= 0) return;
-    const h = HORNS[kind], out = from(pan, 0.03 + 0.17 * near * near, 500 + h.bright * near); // zdálky tlumeně, ale pořád slyšet
-    for (const [delay, l, f, v] of h.notes) { blow(f, delay, l, v, h.rich, out); }
+    const h = HORNS[kind], f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(), [level, freq] = hornAt(h, near);
+    f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = level; p.pan.value = pan;
+    f.connect(g).connect(p).connect(air);
+    const horn = { h, f: f.frequency, g: g.gain, pan: p.pan, voices: h.notes.flatMap(([delay, l, tune, v]) => blow(tune, delay, l, v, h.rich, f, bent)) };
+    sounding.add(horn); setTimeout(() => { sounding.delete(horn); p.disconnect(); }, 6000);
   },
   /** Zpěv konkrétního ptáka na stromě: kos, sykora nebo penkava. */
   song(kind, pan, near) { if (ctx && near > 0) songs[kind](from(pan, 0.055 * near, 2500 + 5000 * near)); },

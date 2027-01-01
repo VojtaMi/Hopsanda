@@ -4,6 +4,7 @@ import { angleDiff, clamp } from './utils.js';
 import { MOUTHS, RAIL_LENGTH, RAIL_Y as Y, railAt, railNear } from './railplan.js';
 import { addMover } from './solids.js';
 import { TRAINS } from './wagons.js';
+import { CROSSING } from './railway.js';
 
 const CREEP = 2.2, GAP = 0.9, HALF_W = 1.44; // krok před hráčem, mezera mezi vozy, půlka šířky
 
@@ -23,10 +24,16 @@ export function createTrain(scene, { horn } = {}) {
     group.visible = false; scene.add(group);
     return { def, group, cars, total: ahead - GAP };
   });
+  // První vlak přijede kdykoli do čtyř a půl minuty, ať nezačíná každá hra stejně.
   // s = jižní konec vlaku, cars[0] je vždy v čele. ride = rychlost střechy pod hráčem, platí i při skoku.
-  const t = { s: 0, v: 0, dir: 1, wait: 25, honk: 0, run: 0, pos: new THREE.Vector3(), shift: { x: 0, z: 0, yaw: 0 }, ride: null, sets };
+  const t = { s: 0, v: 0, dir: Math.random() < 0.5 ? 1 : -1, wait: 30 + Math.random() * 240, honk: 0, run: 0, pos: new THREE.Vector3(), shift: { x: 0, z: 0, yaw: 0 }, ride: null, sets };
   const use = (i) => { t.kind = i; Object.assign(t, sets[i]); };
-  use(0);
+  /** Další vlak je náhodný podle often, klidně i stejný jako minule. */
+  const draw = () => {
+    let pick = Math.random() * sets.reduce((n, s) => n + s.def.often, 0);
+    return Math.max(0, sets.findIndex((s) => (pick -= s.def.often) < 0));
+  };
+  use(draw());
   const start = () => t.dir > 0 ? MOUTHS[0] - 6 : MOUTHS[1] + 6 + t.total; // celý vlak je za tmou v tunelu
   const place = () => {
     const nose = t.dir > 0 ? t.s : t.s - t.total;
@@ -38,12 +45,7 @@ export function createTrain(scene, { horn } = {}) {
     t.pos.set(t.cars[0].x, Y + 2, t.cars[0].z);
   };
   const show = (on) => { t.group.visible = on; for (const c of t.cars) c.solid.off = !on; };
-  const honk = () => horn?.(t.def.horn, t.pos);
-  /** Další vlak je náhodný podle often, klidně i stejný jako minule. */
-  const draw = () => {
-    let pick = Math.random() * sets.reduce((n, s) => n + s.def.often, 0);
-    return Math.max(0, sets.findIndex((s) => (pick -= s.def.often) < 0));
-  };
+  const honk = () => { t.honk = 3.5; horn?.(t.def.horn, t.pos); };
   const leave = () => { show(false); t.ride = null; t.dir = -t.dir; t.wait = 120 + Math.random() * 150; use(draw()); };
   t.out = () => t.group.visible;
   /** Vyjede hned, případně jiný vlak podle id. */
@@ -68,6 +70,23 @@ export function createTrain(scene, { horn } = {}) {
     }
   };
   const last = new THREE.Vector3();
+
+  /**
+   * Co z vlaku slyší posluchač v místě ear: body je nejbližší bod soupravy, odtud zní kola, bend posun tónu houkačky v centech.
+   * Posun vychází z toho, jak rychle se čelo vlaku přibližuje, takže na střeše vlaku je nulový.
+   */
+  const body = new THREE.Vector3(); let far = null, bend = 0;
+  t.hear = (ear, dt) => {
+    let best = Infinity;
+    for (const c of t.cars) {
+      const k = Math.sin(c.yaw), n = Math.cos(c.yaw), l = clamp((ear.x - c.x) * k + (ear.z - c.z) * n, -c.long / 2, c.long / 2), x = c.x + k * l, z = c.z + n * l, d = Math.hypot(ear.x - x, ear.z - z);
+      if (d < best) { best = d; body.set(x, Y + 1, z); }
+    }
+    const d = t.pos.distanceTo(ear), speed = far === null || dt <= 0 ? 0 : (d - far) / dt;
+    far = t.out() ? d : null;
+    if (Math.abs(speed) < 60) bend += (1200 * Math.log2(343 / (343 + speed)) - bend) * (1 - Math.exp(-dt / 0.12)); // větší skok je přenesení hráče
+    return { body, bend };
+  };
   const velocity = (c) => { const yaw = c.yaw + (c.back ? Math.PI : 0); return { x: Math.sin(yaw) * t.v, z: Math.cos(yaw) * t.v }; };
 
   /** shift je posun, o který se má s vlakem posunout i kamera. */
@@ -75,8 +94,8 @@ export function createTrain(scene, { horn } = {}) {
     const { shift } = t; shift.x = shift.z = shift.yaw = 0;
     if (!t.out()) {
       if ((t.wait -= dt) > 0) return;
-      t.s = start(); t.v = t.def.speed; t.honk = 0; t.near = false;
-      show(true); place(); honk();
+      t.s = start(); t.v = t.def.speed; t.honk = 0; t.warned = false;
+      show(true); place();
     }
     const nose = t.dir > 0 ? t.s : t.s - t.total;
     // hráč na kolejích: zahoukat a přibrzdit
@@ -86,7 +105,7 @@ export function createTrain(scene, { horn } = {}) {
       blocked = !!n && n.d < 2 && gap > -1 && gap < 45;
     }
     t.honk -= dt;
-    if (blocked && t.honk <= 0) { t.honk = 3.5; honk(); }
+    if (blocked && t.honk <= 0) honk();
     t.v += clamp((blocked ? CREEP : t.def.speed) - t.v, -4.5 * dt, 1.6 * dt);
     const c = under(player), before = c && { x: c.x, z: c.z, yaw: c.yaw };
     t.s += t.v * t.dir * dt; t.run += t.v * dt;
@@ -99,7 +118,7 @@ export function createTrain(scene, { horn } = {}) {
       if (t.ride) { const { x: a, z: b } = player.vel; player.vel.x = a * k + b * n; player.vel.z = b * k - a * n; t.ride = velocity(c); }
     } else if (t.ride && player && !player.grounded) { shift.x = t.ride.x * dt; shift.z = t.ride.z * dt; player.pos.x += shift.x; player.pos.z += shift.z; }
     const left = t.dir > 0 ? MOUTHS[1] + 6 + t.total - t.s : t.s - (MOUTHS[0] - 6);
-    if (!t.near && left < t.total + 70) { t.near = true; honk(); } // před tunelem
+    if (!t.warned && ((t.dir > 0 ? t.s : t.s - t.total) - CROSSING.s) * t.dir >= -70) { t.warned = true; if (t.honk <= 0) honk(); } // před přejezdem
     if (left <= 0) leave();
   };
   return t;
