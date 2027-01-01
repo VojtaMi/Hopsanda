@@ -15,7 +15,7 @@ export const PLACES = {
 /** Rozcestníky: x, z, cíle. Směr, vzdálenost i barva se dopočítají ze sítě cest. Na neznačené cesty neukazují. Za dvojtečkou je trasa, po které ukazují. */
 export const POSTS = [
   [211, -229, ['Statky', 'Zřícenina:zluta']],
-  [288, 44.5, ['Rybník:zelena', 'Zřícenina', 'Kvítkov']],
+  [288, 40.4, ['Rybník:zelena', 'Zřícenina', 'Kvítkov']],
   [361.5, 29.5, ['Rozhledna:zluta', 'Zřícenina']],
   [229, 191, ['Zřícenina', 'Rybník']],
   [-36, 239.5, ['Větrný mlýn']],

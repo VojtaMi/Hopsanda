@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Bird, PI, apart, flat, skyFloor, toward } from './flight.js';
 import { leafy } from './vegetation.js';
+import { CROWN } from './baretrees.js';
 import { clamp, damp, lerp, smooth } from './utils.js';
 
 const NEAR = 12, FAR = 42, LOST = 78, EYES = 1.7;
@@ -9,7 +10,9 @@ const NEAR = 12, FAR = 42, LOST = 78, EYES = 1.7;
 export function forest(veg) {
   const size = new THREE.Vector3();
   const tree = (m, leaf) => { const s = size.setFromMatrixScale(m).x, h = size.y, [x, y, z] = m.elements.slice(12); return { m, leaf, s, x, y, z, top: y + (leaf ? 8 : 9.2) * h, cy: y + (leaf ? 5.7 : 5) * h, cr: (leaf ? 2.7 : 2.1) * s, ch: (leaf ? 2.9 : 4.2) * h }; };
-  return [...veg.spruces.map((m) => tree(m, false)), ...veg.leafy.map((m) => tree(m, true))];
+  // holý smrk má korunu až nahoře: nezakrývá výhled u země, sedět se na něm nedá
+  const high = (t) => ({ ...t, bare: true, top: t.y + CROWN.top * size.y, cy: t.y + (CROWN.from + CROWN.top) / 2 * size.y, cr: 1.7 * t.s, ch: (CROWN.top - CROWN.from) / 2 * size.y });
+  return [...veg.spruces.map((m) => (veg.bare?.has(m) ? high(tree(m, false)) : tree(m, false))), ...veg.leafy.map((m) => tree(m, true))];
 }
 let crown = null;
 /** Vrcholy na bocích koruny listnáče, na kterých jde sedět shora. */
@@ -64,7 +67,7 @@ export class Choir {
     let spare = null;
     for (let i = 0; i < 60 && near.length; i++) {
       const t = near[Math.floor(rand() * near.length)], seats = t.leaf ? crownSides() : BRANCHES, v = seats[Math.floor(rand() * seats.length)];
-      if (this.birds.some((b) => !b.hidden && b.tree === t) || from && flat(t, from) < 6) continue;
+      if (t.bare || this.birds.some((b) => !b.hidden && b.tree === t) || from && flat(t, from) < 6) continue;
       const at = v.clone().applyMatrix4(t.m), ahead = view ? ((at.x - player.x) * view.x + (at.z - player.z) * view.z) / flat(at, player) : 1;
       at.y -= 0.02; at.tree = t;
       if (!againstTree(player, at, t) || hiddenFrom(player, at, this.near, t)) continue;

@@ -195,7 +195,7 @@ const MODELS = {
 };
 
 export function createAnimals(scene, veg, { seed = Math.random() * 2 ** 32 } = {}) {
-  const box = new THREE.Vector3(), trees = [[veg.spruces, 0.2], [veg.leafy, 0.285]].flatMap(([ms, r]) => ms.map((m) => { const s = box.setFromMatrixScale(m).x; return { x: m.elements[12], z: m.elements[14], r: r * s, s }; }));
+  const box = new THREE.Vector3(), trees = [[veg.spruces, 0.2], [veg.leafy, 0.285]].flatMap(([ms, r]) => ms.map((m) => { const s = box.setFromMatrixScale(m).x; return { x: m.elements[12], z: m.elements[14], r: r * s, s, bare: !!veg.bare?.has(m) }; }));
   const { animals, herds: roaming, squirrels } = population(rng(seed), trees), asleep = new Set();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.55, flatShading: true });
   mat.onBeforeCompile = (s) => {

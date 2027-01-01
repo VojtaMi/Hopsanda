@@ -129,7 +129,8 @@ export class SquirrelRun {
     }
     for (let k = 0; k < 40 && near.length > 1; k++) {
       const a = near[Math.floor(this.rand() * near.length)], b = near[Math.floor(this.rand() * near.length)], l = Math.hypot(a.t.x - b.t.x, a.t.z - b.t.z);
-      if (l < 6 || l > 18 || a.side * b.side > 0 && k < 25) continue;
+      if (a.t.bare || b.t.bare || l < 6 || l > 18 || // na holém kmeni by bylo vidět, jak se objeví
+         a.side * b.side > 0 && k < 25) continue;
       const blocked = near.some(({ t }) => {
         if (t === a.t || t === b.t) return false;
         const u = clamp(((t.x - a.t.x) * (b.t.x - a.t.x) + (t.z - a.t.z) * (b.t.z - a.t.z)) / (l * l));

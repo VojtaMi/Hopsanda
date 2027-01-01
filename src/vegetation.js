@@ -5,6 +5,7 @@ import { TOWER_PINES, groveAt, towerDist } from './towerplan.js';
 import { rng, noise, lerp, smooth } from './utils.js';
 import { railDist } from './railplan.js';
 import { HALF, CELL, N, START, heightAt, normalAt, pathDist, plantDist, inTheatre, forestAt, oldForestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
+import { bareModels, isBare } from './baretrees.js';
 import { needleModels, placeNeedles } from './needles.js';
 import { lowerDist } from './bezdez.js';
 import { BED, bankDist, bedSize, inBed } from './brookbed.js';
@@ -156,7 +157,7 @@ const REMOTE = 450;
 function vegetationBatches(scene, groups, detail, middle, distant, remote, stone, foliage) {
   const batches = Object.entries(groups).map(([type, list]) => {
     const make = (geometry, near) => {
-      const mesh = new THREE.InstancedMesh(geometry, ['spruce', 'coned', 'leafy', 'bush'].includes(type) ? foliage : stone, list.length);
+      const mesh = new THREE.InstancedMesh(geometry, ['spruce', 'coned', 'bare', 'leafy', 'bush'].includes(type) ? foliage : stone, list.length);
       mesh.castShadow = near;
       mesh.receiveShadow = near;
       mesh.frustumCulled = false;
@@ -173,7 +174,7 @@ function vegetationBatches(scene, groups, detail, middle, distant, remote, stone
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const { type, list, near, mid, far, last } of batches) {
-      const NEAR = type === 'spruce' || type === 'coned' ? SPRUCE_NEAR : range, meshes = [near, mid, far, last].filter(Boolean);
+      const NEAR = ['spruce', 'coned', 'bare'].includes(type) ? SPRUCE_NEAR : range, meshes = [near, mid, far, last].filter(Boolean);
       for (const mesh of meshes) mesh.count = 0;
       for (const matrix of list) {
         const e = matrix.elements;
@@ -183,7 +184,7 @@ function vegetationBatches(scene, groups, detail, middle, distant, remote, stone
           rings[Math.floor(Math.sqrt(d) / NEAR * rings.length)].push(matrix);
         } else {
           bounds.center.set(e[12], e[13] + 4 * e[5], e[14]);
-          bounds.radius = 8 * Math.max(1, e[5]);
+          bounds.radius = (type === 'bare' ? 9 : 8) * Math.max(1, e[5]);
           const mesh = mid && d < MIDDLE * MIDDLE ? mid : last && d > REMOTE * REMOTE ? last : far;
           if (frustum.intersectsSphere(bounds)) mesh.setMatrixAt(mesh.count++, matrix);
         }
@@ -504,6 +505,16 @@ function screeEdge(groups) {
   }
 }
 
+/** Mezi holými kmeny občas roste mladý smrček. */
+function youngSpruces(groups, bare, free, put) {
+  const rand = rng(1907), taken = groups.spruce.concat(groups.leafy, groups.rock, groups.log, groups.stump).map(({ elements: m }) => [m[12], m[14]]);
+  for (const { elements: m } of bare) {
+    const a = rand() * 6.28, d = 3 + rand() * 2, s = 0.17 + rand() ** 2 * 0.3, x = m[12] + Math.sin(a) * d, z = m[14] + Math.cos(a) * d;
+    if (rand() > 0.3 || !free(x, z, 8) || onScree(x, z) || taken.some(([u, v]) => Math.hypot(u - x, v - z) < 2.4)) continue;
+    put('spruce', x, z, s, s, 0.05, rand); taken.push([x, z]);
+  }
+}
+
 export function createVegetation(scene, dataTex, uTime) {
   const sway = (mat, k) => {
     mat.onBeforeCompile = (s) => {
@@ -519,6 +530,7 @@ export function createVegetation(scene, dataTex, uTime) {
   const foliage = sway(leafMaterial(), '0.0012');
   const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, envMapIntensity: 0.5 });
 
+  const bare = new Set(); // smrky s holým kmenem, jsou i mezi ostatními v groups.spruce
   const groups = { spruce: [], leafy: [], bush: [], rock: [], log: [], stump: [], snag: [] };
   const put = (type, x, z, s, sy = s, sink = 0.15, random = rand) => {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z) - sink, z),
@@ -533,7 +545,9 @@ export function createVegetation(scene, dataTex, uTime) {
     if (rand() > f * 0.8 + 0.012 || !free(x, z, 4.5) || gladeAt(x, z) > 0.45) continue;
     const con = coniferAt(x, z) + (rand() - 0.5) * 0.4 > 0.45, s = 0.85 + rand() * 0.8;
     put(con ? 'spruce' : 'leafy', x, z, s, s * (0.9 + rand() * 0.3));
-    if (!onScree(x, z)) addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + 6 * s, noStand: true, tree: true });
+    const high = con && isBare(x, z);
+    if (high) bare.add(groups.spruce.at(-1));
+    if (!onScree(x, z)) addSolid({ x, z, r: 0.38 * s, top: heightAt(x, z) + (high ? 11 : 6) * s, noStand: true, tree: true });
   }
   for (let i = 0; i < 1500; i++) {
     const x = (rand() - 0.5) * 960, z = (rand() - 0.5) * 960;
@@ -583,6 +597,7 @@ export function createVegetation(scene, dataTex, uTime) {
   const twigItems = placeTwigs(groups);
   screeEdge(groups);
   const twigs = scatter(scene, twigModels(), twigItems.filter(outside), uTime, { swap: 24, fade: [45, 70], sway: false });
+  youngSpruces(groups, bare, free, put);
   // Šišky nese jen část smrků.
   const pick = rng(271), coned = [], plain = [];
   for (const matrix of groups.spruce) (pick() < 0.4 ? coned : plain).push(matrix);
@@ -593,7 +608,9 @@ export function createVegetation(scene, dataTex, uTime) {
   const geos = { spruce: spruce(false), coned: spruce(true), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6), log: fallenLog(), stump: stump(), snag: snag() };
   const far = distantModels();
   const remote = remoteModels();
-  const updateTrees = vegetationBatches(scene, { ...groups, spruce: plain, coned }, geos, { leafy: leafy(true) }, { ...far, coned: far.spruce }, { ...remote, coned: remote.spruce }, stone, foliage);
+  const high = bareModels(), green = (m) => !bare.has(m);
+  const updateTrees = vegetationBatches(scene, { ...groups, spruce: plain.filter(green), coned: coned.filter(green), bare: groups.spruce.filter((m) => bare.has(m)) }, { ...geos, bare: high.near },
+    { leafy: leafy(true) }, { ...far, coned: far.spruce, bare: high.far }, { ...remote, coned: remote.spruce, bare: high.last }, stone, foliage);
 
   // Tráva: pevný počet trsů, které se přesouvají kolem hráče. Do dálky postupně řídne, každý trs má vlastní dosah.
   const uCenter = { value: new THREE.Vector2() };
@@ -699,5 +716,5 @@ export function createVegetation(scene, dataTex, uTime) {
     twigs.update(camera);
     cones.update(camera); needles.update(camera);
   }
-  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, twigs: twigItems, cones: coneItems, coned, spruces: groups.spruce, leafy: groups.leafy, update };
+  return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, twigs: twigItems, cones: coneItems, coned, bare, spruces: groups.spruce, leafy: groups.leafy, update };
 }
