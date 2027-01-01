@@ -103,12 +103,12 @@ test('Kola jsou slyšet z nejbližšího vozu a houkačka při průjezdu klesne'
   assert.ok(Math.abs(train.hear(train.pos.clone(), 0.02).bend) < 1, 'na vlaku se tón mění');
 });
 
-test('Každý vlak houká dvakrát: před přejezdem a u jižního tunelu', () => {
+test('Každý vlak houká jednou, před přejezdem', () => {
   for (const { def } of train.sets) for (const dir of [1, -1]) {
     clear(); honks.length = 0; train.dir = dir; train.go(def.id); train.update(0.05); clear();
-    assert.equal(honks.length, 2, `${def.name} houkal ${honks.length}krát`); assert.ok(honks.every((h) => h.kind === def.horn));
-    const [cross, tunnel] = dir > 0 ? honks : [...honks].reverse(), before = (CROSSING.z - cross.z) * dir;
-    assert.ok(before > 40 && before < 80, `před přejezdem ${before}`); assert.ok(tunnel.z > 300, `u tunelu ${tunnel.z}`);
+    assert.equal(honks.length, 1, `${def.name} houkal ${honks.length}krát`); assert.equal(honks[0].kind, def.horn);
+    const before = (CROSSING.z - honks[0].z) * dir;
+    assert.ok(before > 40 && before < 80, `před přejezdem ${before}`);
   }
 });
 

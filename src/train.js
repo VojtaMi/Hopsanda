@@ -46,8 +46,6 @@ export function createTrain(scene, { horn } = {}) {
   };
   const show = (on) => { t.group.visible = on; for (const c of t.cars) c.solid.off = !on; };
   const honk = () => { t.honk = 3.5; horn?.(t.def.horn, t.pos); };
-  /** Kde čelo houká: na jih před přejezdem a před tunelem, na sever při výjezdu a před přejezdem. */
-  const posts = () => t.dir > 0 ? [CROSSING.s - 70, MOUTHS[1] - 65] : [Infinity, CROSSING.s + 70];
   const leave = () => { show(false); t.ride = null; t.dir = -t.dir; t.wait = 120 + Math.random() * 150; use(draw()); };
   t.out = () => t.group.visible;
   /** Vyjede hned, případně jiný vlak podle id. */
@@ -96,7 +94,7 @@ export function createTrain(scene, { horn } = {}) {
     const { shift } = t; shift.x = shift.z = shift.yaw = 0;
     if (!t.out()) {
       if ((t.wait -= dt) > 0) return;
-      t.s = start(); t.v = t.def.speed; t.honk = 0; t.posts = posts();
+      t.s = start(); t.v = t.def.speed; t.honk = 0; t.warned = false;
       show(true); place();
     }
     const nose = t.dir > 0 ? t.s : t.s - t.total;
@@ -120,7 +118,7 @@ export function createTrain(scene, { horn } = {}) {
       if (t.ride) { const { x: a, z: b } = player.vel; player.vel.x = a * k + b * n; player.vel.z = b * k - a * n; t.ride = velocity(c); }
     } else if (t.ride && player && !player.grounded) { shift.x = t.ride.x * dt; shift.z = t.ride.z * dt; player.pos.x += shift.x; player.pos.z += shift.z; }
     const left = t.dir > 0 ? MOUTHS[1] + 6 + t.total - t.s : t.s - (MOUTHS[0] - 6);
-    if (t.posts.length && ((t.dir > 0 ? t.s : t.s - t.total) - t.posts[0]) * t.dir >= 0) { t.posts.shift(); if (t.honk <= 0) honk(); }
+    if (!t.warned && ((t.dir > 0 ? t.s : t.s - t.total) - CROSSING.s) * t.dir >= -70) { t.warned = true; if (t.honk <= 0) honk(); } // před přejezdem
     if (left <= 0) leave();
   };
   return t;
