@@ -66,3 +66,17 @@ test('Hláška přijde až na vršku', () => {
   assert.ok(groundAt(CRAG_TOP.x, CRAG_TOP.z) > CRAG_TOP.up + 0.5);
   for (const [i, b] of BLOCKS.entries()) if (i !== 12) assert.ok(b.height(0, 0) < CRAG_TOP.up || Math.hypot(b.x - CRAG_TOP.x, b.z - CRAG_TOP.z) > 2.9);
 });
+test('Na ležící bloky se vyběhne nízkým koncem bez skoku', () => {
+  const lying = BLOCKS.filter((b) => b.lying);
+  assert.equal(lying.length, 3);
+  for (const b of lying) {
+    const c = Math.cos(b.rot), s = Math.sin(b.rot), end = b.height(1, 0) < b.height(-1, 0) ? 1 : -1, at = (l) => ({ x: b.x + l * c, z: b.z - l * s });
+    const from = at(end * (b.hw + 3)), to = at(-end * b.hw * 0.5), p = make('kobylka', from.x, from.z);
+    for (let t = 0; t < 4; t += 0.01) {
+      const dx = to.x - p.pos.x, dz = to.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d < 0.6) break;
+      p.update({ x: dx / d * 0.5, z: dz / d * 0.5 }, 0.01);
+    }
+    assert.ok(Math.hypot(p.pos.x - to.x, p.pos.z - to.z) < 0.9 && p.pos.y > heightAt(p.pos.x, p.pos.z) + 1, `blok ${b.u}, ${b.v}`);
+  }
+});
