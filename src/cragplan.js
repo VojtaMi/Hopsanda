@@ -55,3 +55,6 @@ function placeStones() {
   return out;
 }
 export const CRAG_STONES = placeStones();
+
+/** Vrchol pro hlášku o nalezení. */
+export const CRAG_TOP = { x: BLOCKS[12].x, z: BLOCKS[12].z, up: CRAGS.y + 15.4 };

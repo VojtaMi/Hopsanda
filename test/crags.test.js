@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { Player } from '../src/player.js';
-import { BLOCKS, CRAGS, CRAG_STONES, cragDist, toWorld } from '../src/cragplan.js';
+import { BLOCKS, CRAGS, CRAG_STONES, CRAG_TOP, cragDist, toWorld } from '../src/cragplan.js';
 import { createCrags } from '../src/crags.js';
 import { heightAt, pathDist } from '../src/terrain.js';
 import { groundAt } from '../src/solids.js';
@@ -62,3 +62,7 @@ test('Stěnou zepředu vyskáče Kobylka na velké skoky', () => {
   assert.ok(climb('kobylka', [[-4, 10], 15, 16, 17, 12], 0.6) > 16);
 });
 test('U skal nerostou stromy', () => { assert.equal(cragDist(CRAGS.x, CRAGS.z), 0); assert.ok(cragDist(337, -281) > 60); });
+test('Hláška přijde až na vršku', () => {
+  assert.ok(groundAt(CRAG_TOP.x, CRAG_TOP.z) > CRAG_TOP.up + 0.5);
+  for (const [i, b] of BLOCKS.entries()) if (i !== 12) assert.ok(b.height(0, 0) < CRAG_TOP.up || Math.hypot(b.x - CRAG_TOP.x, b.z - CRAG_TOP.z) > 2.9);
+});
