@@ -5,20 +5,22 @@ import { BENCHES, STALLS } from './landmarks.js';
 import { addSolid, collide, groundAt } from './solids.js';
 import { GEAR, HIP, KID, createFolk } from './folk.js';
 import { CHILDREN, Children, GARDENERS, MINDER } from './children.js';
-import { Group, PARTIES } from './tourists.js';
+import { Group, LOCALS, Locals, PARTIES } from './tourists.js';
+import { RAIL_Y, STATION } from './railplan.js';
+import { BOARD, HUT } from './station.js';
 import { angleDiff, clamp, damp, lerp, rng, smooth } from './utils.js';
 
 const SEEN = 130, NEAR = 165, SEAT = 0.6; // SEAT: výška kyčlí nad zemí při sezení
 const LEG = HIP, SHIN = 0.48, THIGH = HIP - SHIN;
 export const spin = (rot, u, v) => [u * Math.cos(rot) + v * Math.sin(rot), v * Math.cos(rot) - u * Math.sin(rot)];
 /** Stojí tu něco? Počítají se i nízké věci jako lavičky, na které hráč vyjede. */
-const blocked = (x, z, rad) => !!collide({ x, z, y: heightAt(x, z) - 0.6 }, rad, 2.4);
+const blocked = (x, z, rad, floor = heightAt(x, z)) => !!collide({ x, z, y: floor - 0.6 }, rad, 2.4);
 
 /** Místo, kde se dá chodit volně: mřížka po metru a zastávky { x, z, face, kind }. */
 export class Zone {
-  constructor(centre, [x0, x1, z0, z1], entry, spots, isFree = () => true) {
+  constructor(centre, [x0, x1, z0, z1], entry, spots, isFree = () => true, floor = undefined) {
     Object.assign(this, { centre, x0: centre.x + x0, z0: centre.z + z0, w: x1 - x0 + 1, h: z1 - z0 + 1, entry, spots });
-    this.isFree = (x, z, rad = 0.36) => isFree(x - centre.x, z - centre.z) && !blocked(x, z, rad);
+    this.isFree = (x, z, rad = 0.36) => isFree(x - centre.x, z - centre.z) && !blocked(x, z, rad, floor);
     this.free = Array.from({ length: this.w * this.h }, (_, k) => this.isFree(this.x0 + k % this.w, this.z0 + Math.floor(k / this.w)));
   }
   straight(a, b) {
@@ -82,7 +84,23 @@ export function castleZone() {
   return new Zone(CASTLE, [-19, 16, -7, 20], { x: CASTLE.x + 1, z: CASTLE.z + 12 }, spots);
 }
 
-const STAY = { pult: [9, 14], lavička: [40, 80], kašna: [8, 16], výhled: [12, 25],
+/** Nástupiště a přístřešek zastávky. Na štěrk za přístřeškem a ke kraji nástupiště se nechodí. */
+export function stationZone() {
+  const centre = { x: STATION.x - 5, z: (STATION.z0 + STATION.z1) / 2 }, back = STATION.x - 4.95;
+  const spots = [-1.15, 0, 1.15].map((u) => {
+    const seat = { x: HUT.x - 0.55, z: HUT.z + u };
+    return { x: HUT.x + 0.15, z: HUT.z + u, face: Math.PI / 2, kind: 'lavička', bench: 0, seat, solid: addSolid({ ...seat, r: 0.32, top: RAIL_Y + 1.9, noStand: true, tree: true, off: true }) };
+  });
+  for (const z of [-7.2, -4.2, 4.6, 7.4]) spots.push({ x: STATION.x - 3.5, z: HUT.z + z, face: Math.PI / 2, kind: 'perón' });
+  spots.push({ x: BOARD.x + 0.95, z: BOARD.z, face: -Math.PI / 2, kind: 'řád' });
+  return new Zone(centre, [-3, 3, -14, 10], { x: STATION.x - 4, z: STATION.z0 - 3.2 }, spots, (dx, dz) => {
+    const x = centre.x + dx, z = centre.z + dz;
+    if (x > STATION.x - 2) return false;
+    return x > back || z < STATION.z0 - 0.4 || (x > HUT.x - 0.1 && Math.abs(z - HUT.z) < HUT.hd - 0.5);
+  }, RAIL_Y + 0.5);
+}
+
+const STAY = { perón: [20, 30], řád: [7, 8], pult: [9, 14], lavička: [40, 80], kašna: [8, 16], výhled: [12, 25],
   košík: [10, 15], tráva: [35, 50], strom: [25, 40], stůl: [30, 45], zeď: [25, 40], žebřík: [1e9, 0], dohled: [1e9, 0],
   prádlo: [30, 30], záhon: [25, 30], hřiště: [40, 40], pumpa: [20, 12], květiny: [10, 10] };
 const REST = { thighL: 0, kneeL: 0.04, thighR: 0, kneeR: 0.04, armL: 0, elbowL: 0.18, armR: 0, elbowR: 0.18, turn: 0, nod: 0, lean: 0, side: 0.09 };
@@ -280,8 +298,10 @@ export class Walker extends Person {
 }
 
 export function createPeople(scene, { seed = Math.random() * 2 ** 32, barricades = [] } = {}) {
-  const rand = rng(seed), town = townsfolk(rand), castle = castleZone(), zones = { mesto: town.zone, hrad: castle };
+  const rand = rng(seed), town = townsfolk(rand), castle = castleZone(), zones = { mesto: town.zone, hrad: castle, zastavka: stationZone() };
   const groups = PARTIES.map((party) => new Group(party.map(([l, o]) => new Person(look(...l), rand, o)), zones, rand, barricades));
+  for (const party of LOCALS) groups.push(new Locals(party.map(([l, o]) => new Person(look(...l), rand, o)), zones, rand, barricades));
+  let calls = 0;
   const walkers = WALKERS.map(([l, o], k) => new Walker(l, rand, o, k));
   const kids = CHILDREN.map(([l, o]) => new Person(look(...l), rand, { ...o, kid: true })), minder = new Person(look(...MINDER[0]), rand, MINDER[1]);
   const gardeners = GARDENERS.map(([l, o]) => new Person(look(...l), rand, o)), children = new Children(kids, minder, gardeners, rand);
@@ -296,13 +316,20 @@ export function createPeople(scene, { seed = Math.random() * 2 ** 32, barricades
   const folk = createFolk(scene, everyone.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), at = new THREE.Vector3(), size = new THREE.Vector3();
   return {
     town, groups, walkers, children, everyone, zones, mesh: folk.mesh,
-    update(dt, player) {
+    /** train může chybět, pak se na zastávce jen chvíli posedí. */
+    update(dt, player, train) {
       const busy = Math.hypot(player.pos.x - TOWN.x, player.pos.z - TOWN.z) < NEAR;
       if (busy) { for (const s of town.sellers) mind(s, town.zone, dt, player); for (const p of town.people) { p.stroll(dt); p.update(dt, player); } for (const w of walkers) w.tour(dt, player); }
       children.update(dt, player, busy);
-      for (const g of groups) g.update(dt, player);
+      if (train && train.calls !== calls) { // někdo z těch, co odjeli, se občas vrátí
+        calls = train.calls;
+        groups.filter((g) => g.gone && rand() < 0.5)[0]?.alight(train, player);
+      }
+      for (const g of groups) g.update(dt, player, train);
+      if (train) train.keep = groups.some((g) => g.ride);
       let n = 0;
       const draw = (p) => {
+        if (p.hidden) return;
         if (Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) > SEEN) return;
         folk.set(n++, m.compose(at.set(p.pos.x, p.pos.y + p.lift, p.pos.z), q.setFromEuler(e.set(0, p.yaw, 0)), size.setScalar(p.size)), p);
       };

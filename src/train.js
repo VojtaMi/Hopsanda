@@ -18,7 +18,7 @@ export function createTrain(scene, { horn } = {}) {
       const mesh = new THREE.Mesh(c.body, paint); mesh.castShadow = mesh.receiveShadow = true;
       if (c.glow) mesh.add(new THREE.Mesh(c.glow, shine));
       group.add(mesh);
-      const top = (x, z) => Y + c.top(x, z), car = { mesh, x: 0, z: 0, yaw: 0, long: c.long, bogie: c.bogie, back: !!c.back, ahead: ahead + c.long / 2, solid: addMover({ x: 0, z: 0, hw: HALF_W, hd: c.long / 2, top, bottom: Y + 0.2, off: true }) };
+      const top = (x, z) => Y + c.top(x, z), car = { mesh, x: 0, z: 0, yaw: 0, long: c.long, bogie: c.bogie, doors: c.doors ?? [], back: !!c.back, ahead: ahead + c.long / 2, solid: addMover({ x: 0, z: 0, hw: HALF_W, hd: c.long / 2, top, bottom: Y + 0.2, off: true }) };
       ahead += c.long + GAP;
       return car;
     });
@@ -27,7 +27,7 @@ export function createTrain(scene, { horn } = {}) {
   });
   // První vlak přijede kdykoli do čtyř a půl minuty, ať nezačíná každá hra stejně.
   // s = jižní konec vlaku, cars[0] je vždy v čele. ride = rychlost střechy pod hráčem, platí i při skoku.
-  const t = { s: 0, v: 0, dir: Math.random() < 0.5 ? 1 : -1, wait: 30 + Math.random() * 240, honk: 0, run: 0, pos: new THREE.Vector3(), shift: { x: 0, z: 0, yaw: 0 }, ride: null, sets };
+  const t = { s: 0, v: 0, dir: Math.random() < 0.5 ? 1 : -1, wait: 30 + Math.random() * 240, honk: 0, run: 0, pos: new THREE.Vector3(), shift: { x: 0, z: 0, yaw: 0 }, ride: null, calls: 0, keep: false, over: 0, sets };
   const use = (i) => { t.kind = i; Object.assign(t, sets[i]); };
   /** Další vlak je náhodný podle often, klidně i stejný jako minule. */
   const draw = () => {
@@ -63,6 +63,9 @@ export function createTrain(scene, { horn } = {}) {
   t.out = () => t.group.visible;
   /** Vyjede hned, případně jiný vlak podle id. */
   t.go = (id) => { if (id) { show(false); use(sets.findIndex((s) => s.def.id === id)); } t.wait = 0; };
+
+  /** Dveře stojícího vlaku u nástupiště, souřadnice z. */
+  t.doors = () => t.cars.flatMap((c) => c.doors.map((d) => c.z + Math.cos(c.yaw) * d)).filter((z) => z > STATION.z0 + 0.5 && z < STATION.z1 - 0.5);
 
   /** Vůz, na kterém hráč stojí. */
   const under = (p) => p?.grounded && t.out() ? t.cars.find((c) => {
@@ -124,6 +127,7 @@ export function createTrain(scene, { horn } = {}) {
     const gap = (stop() - t.s) * t.dir, calls = t.def.stops && !t.called;
     if (t.halt > 0) {
       const before = t.halt; t.halt -= dt;
+      if (t.keep && t.halt < 2 && t.over < 20) { t.over += dt; t.halt = Math.max(t.halt, Math.min(before, 2)); } // počká na nastupující
       if (t.dir < 0 && before > 1.5 && t.halt <= 1.5 && !t.warned) { t.warned = true; honk(); }
     } else {
       const top = calls && gap > 0 ? Math.min(t.def.speed, Math.max(0.2, Math.sqrt(2 * BRAKE * gap))) : t.def.speed;
@@ -131,7 +135,7 @@ export function createTrain(scene, { horn } = {}) {
     }
     const arrives = calls && gap > 0 && t.v * dt >= gap;
     const c = under(player), before = c && { x: c.x, z: c.z, yaw: c.yaw };
-    if (arrives) { t.s = stop(); t.v = 0; t.called = true; t.halt = STAY; }
+    if (arrives) { t.s = stop(); t.v = 0; t.called = true; t.halt = STAY; t.calls++; t.over = 0; }
     else { if (calls && gap <= 0) t.called = true; t.s += t.v * t.dir * dt; t.run += t.v * dt; }
     place();
     if (c) {

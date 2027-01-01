@@ -4,14 +4,32 @@ import { RAIL_Y as Y, STATION as P } from './railplan.js';
 import { addSolid } from './solids.js';
 
 const TOP = 0.5, EDGE = P.x - 1.7, WIDE = 3.2, MID = EDGE - WIDE / 2, Z = (P.z0 + P.z1) / 2, LONG = P.z1 - P.z0;
-const HUT = { x: EDGE - WIDE - 1, z: Z - 0.5, hd: 2.7 }; // přístřešek, otevřený ke kolejím
+export const HUT = { x: EDGE - WIDE - 1, z: Z - 0.5, hd: 2.7 }; // přístřešek, otevřený ke kolejím
 const FRONT = 2.95, BACK = 2.7; // výška střechy vpředu a vzadu
 /** Jízdní řád na kraji nástupiště. */
 export const BOARD = { x: MID - 1.1, z: Z + 3.9 };
+const SIGN = { x: MID - 1.3, z: P.z0 + 4 };
 const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
 
-/** b pevné stavby, glow světla, fine drobnosti kreslené jen zblízka. */
-export function createStation(b, glow, fine) {
+/** Cedule se jménem, čitelná z vlaku i zezadu. */
+export function nameplate(scene) {
+  const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 116;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#f3efe2'; g.fillRect(0, 0, 512, 116); g.strokeStyle = '#1f3f78'; g.lineWidth = 8; g.strokeRect(10, 10, 492, 96);
+  g.fillStyle = '#1f3f78'; g.font = 'bold 70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Kvítkov', 256, 61);
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  const mat = new THREE.MeshLambertMaterial({ map });
+  for (const s of [-1, 1]) {
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), mat);
+    plate.position.set(SIGN.x + s * 0.045, Y + TOP + 2.1, SIGN.z); plate.rotation.y = s * Math.PI / 2; scene.add(plate);
+  }
+}
+
+/** Opřené kolo tu v nové hře někdy je a někdy ne: někdo na něm přijel a odjel vlakem. */
+const randomBike = () => Math.random() < 0.5 ? [0x2c6e8f, 0xa3352b, 0x3f7a3a, 0xd0962c, 0x6a4a7a][Math.floor(Math.random() * 5)] : null;
+
+/** b pevné stavby, glow světla, fine drobnosti kreslené jen zblízka, bike barva kola nebo null. */
+export function createStation(b, glow, fine, bike = randomBike()) {
   const WOOD = 0x7d5432, DARK = 0x54371f, STONE = 0xa08c76, TRIM = 0xb8a88f;
   // nástupiště: kamenná hrana s bílým pruhem, uvnitř ušlapaný štěrk
   b.at(MID, Y, Z).box(WIDE, 0.8, LONG, STONE, 0, TOP - 0.42, 0).box(WIDE - 0.7, 0.04, LONG - 0.5, 0x8c8271, -0.1, TOP, 0);
@@ -59,17 +77,25 @@ export function createStation(b, glow, fine) {
   fine.at(BOARD.x + 0.045, Y + TOP, BOARD.z).box(0.02, 0.78, 0.42, 0xf1ecdc, 0, 1.45, 0.25).box(0.02, 0.78, 0.42, 0xf3dd8c, 0, 1.45, -0.25);
   for (const s of [-0.25, 0.25]) { fine.box(0.025, 0.07, 0.34, 0x2f4d7a, 0, 1.76, s); for (let i = 0; i < 7; i++) fine.box(0.025, 0.022, i % 3 ? 0.32 : 0.24, 0x55524a, 0, 1.64 - i * 0.075, s); }
 
+  // stojan cedule se jménem
+  b.at(SIGN.x, Y + TOP, SIGN.z).box(0.07, 0.58, 2.3, DARK, 0, 2.1, 0);
+  for (const s of [-1, 1]) { b.box(0.1, 2.45, 0.1, DARK, 0, 1.2, s * 1.05); addSolid({ x: SIGN.x, z: SIGN.z + s * 1.05, r: 0.09, top: Y + TOP + 2.3, noStand: true }); }
+
   // kolo opřené o bok přístřešku a sud s květinami
-  const tyre = new THREE.TorusGeometry(0.33, 0.025, 5, 16);
-  fine.at(x - 0.1, Y, z - hd - 0.28);
-  for (const s of [-0.5, 0.5]) fine.add(tyre, 0x232323, s, 0.35, 0, -0.14);
-  const tube = (ax, ay, bx, by) => { const l = Math.hypot(bx - ax, by - ay); fine.add(cyl(0.02, 0.02, l, 5), 0x2c6e8f, (ax + bx) / 2, (ay + by) / 2, 0.05 - (ay + by) * 0.07 + 0.05, 0, 0, Math.atan2(ax - bx, by - ay)); };
-  tube(-0.5, 0.35, -0.05, 0.33); tube(-0.05, 0.33, -0.2, 0.85); tube(-0.5, 0.35, -0.18, 0.75); tube(-0.18, 0.75, 0.38, 0.78); tube(-0.05, 0.33, 0.38, 0.78); tube(0.5, 0.35, 0.36, 0.95);
-  fine.box(0.24, 0.05, 0.12, 0x2a211b, -0.2, 0.88, 0).box(0.05, 0.04, 0.46, 0x3a3a3a, 0.35, 0.97, 0);
+  if (bike !== null) bicycle(fine, bike);
   const fx = MID - 1.2, fz = P.z0 + 0.8;
   b.at(fx, Y + TOP, fz).add(cyl(0.34, 0.28, 0.5, 10), WOOD, 0, 0.25, 0);
   addSolid({ x: fx, z: fz, r: 0.34, top: Y + TOP + 0.5 });
   for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.08 + (i % 3) * 0.08; fine.at(fx, Y + TOP, fz).add(new THREE.ConeGeometry(0.1, 0.24, 5), 0x4f7a34, Math.cos(a) * r, 0.58, Math.sin(a) * r).add(new THREE.IcosahedronGeometry(0.065, 0), [0xd8453a, 0xf0c33c, 0xe9e2f2][i % 3], Math.cos(a) * r * 1.1, 0.74, Math.sin(a) * r * 1.1); }
+}
+
+function bicycle(fine, color) {
+  const tyre = new THREE.TorusGeometry(0.33, 0.025, 5, 16);
+  fine.at(HUT.x - 0.1, Y, HUT.z - HUT.hd - 0.28);
+  for (const s of [-0.5, 0.5]) fine.add(tyre, 0x232323, s, 0.35, 0, -0.14);
+  const tube = (ax, ay, bx, by) => { const l = Math.hypot(bx - ax, by - ay); fine.add(cyl(0.02, 0.02, l, 5), color, (ax + bx) / 2, (ay + by) / 2, 0.05 - (ay + by) * 0.07 + 0.05, 0, 0, Math.atan2(ax - bx, by - ay)); };
+  tube(-0.5, 0.35, -0.05, 0.33); tube(-0.05, 0.33, -0.2, 0.85); tube(-0.5, 0.35, -0.18, 0.75); tube(-0.18, 0.75, 0.38, 0.78); tube(-0.05, 0.33, 0.38, 0.78); tube(0.5, 0.35, 0.36, 0.95);
+  fine.box(0.24, 0.05, 0.12, 0x2a211b, -0.2, 0.88, 0).box(0.05, 0.04, 0.46, 0x3a3a3a, 0.35, 0.97, 0);
 }
 
 const minutes = (s) => { const n = Math.round(s / 60); return n < 1 ? 'za chvíli' : n === 1 ? 'asi za minutu' : `asi za ${n} ${n < 5 ? 'minuty' : 'minut'}`; };

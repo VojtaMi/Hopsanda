@@ -600,7 +600,7 @@ function step(dt) {
   scree.update(camera); crags.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null; // zvířata a ptáci zůstávají u postavy i s volnou kamerou
   lizards.update(dt, player.pos, view); fields.update(camera);
-  life.birds?.update(dt, player.pos, view); life.fauna?.update(dt, player.pos); life.people?.update(dt, player);
+  life.birds?.update(dt, player.pos, view); life.fauna?.update(dt, player.pos); life.people?.update(dt, player, train);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   const shade = away ? free.focus(28) : ahead(28);
   snap.set(Math.round(shade.x / q) * q, away ? heightAt(shade.x, shade.z) : player.pos.y, Math.round(shade.z / q) * q);
