@@ -74,7 +74,8 @@ export class Hud {
   missions(list) {
     list.forEach((m, i) => { const e = $(`#m${i}`); e.classList.toggle('done', m.done); e.querySelector('p').textContent = m.text; e.querySelector('i').textContent = m.done ? '✓' : m.dist != null ? (m.dist < 1000 ? `${Math.round(m.dist)} m` : `${(m.dist / 1000).toFixed(1).replace('.', ',')} km`) : ''; });
   }
-  draw(player, camYaw, markers, dt) {
+  /** at: kdo je na mapě, postava nebo volná kamera. */
+  draw(player, camYaw, markers, dt, at = player) {
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) $('#toast').className = '';
     $('#energy i').style.width = `${player.energy}%`; $('#spring i').style.width = `${(player.held && player.grounded ? player.charge : 0) * 100}%`;
     if (player.def.vehicle === 'boty') {
@@ -84,9 +85,9 @@ export class Hud {
       this.jumpHint(action);
     }
     $('#speed').textContent = Math.round(player.speed * 3.6);
-    this.drawMap(this.mini, 190, 0.85, player, markers, true);
-    if (!$('#bigmap').hidden) this.drawMap(this.big, 700, 1.4, player, markers, false);
-    this.drawCompass(camYaw, player, markers);
+    this.drawMap(this.mini, 190, 0.85, at, markers, true);
+    if (!$('#bigmap').hidden) this.drawMap(this.big, 700, 1.4, at, markers, false);
+    this.drawCompass(camYaw, at, markers);
   }
   /** Místo v krajině, na které ukazuje myš na velké mapě. */
   mapPoint(e) {
