@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { bunkerDist, cleared } from './bunkerplan.js';
 import { cragDist } from './cragplan.js';
 import { TOWER_PINES, groveAt, towerDist } from './towerplan.js';
 import { rng, noise, lerp, smooth } from './utils.js';
 import { railDist } from './railplan.js';
 import { HALF, CELL, N, START, heightAt, normalAt, pathDist, plantDist, inTheatre, forestAt, oldForestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
+import { needleModels, placeNeedles } from './needles.js';
 import { lowerDist } from './bezdez.js';
 import { BED, bankDist, bedSize, inBed } from './brookbed.js';
 import { addSolid } from './solids.js';
@@ -447,14 +449,14 @@ function deadWood(groups, free) {
     if (kind < 0.42) {
       const half = LOG / 2 * s, dx = Math.sin(rot), dz = Math.cos(rot);
       const spots = [-1, -0.5, 0, 0.5, 1].map((t) => [x + dx * half * t, z + dz * half * t]);
-      if (!spots.every(([px, pz]) => free(px, pz, 6) && clear(px, pz, 1.6))) continue;
+      if (!spots.every(([px, pz]) => !onScree(px, pz) && free(px, pz, 6) && clear(px, pz, 1.6))) continue;
       const [a, , mid, , b] = spots.map(([px, pz]) => heightAt(px, pz)), rise = (b - a) / 2, bend = mid - (a + b) / 2;
       if (Math.abs(rise) > half * 0.4 || Math.abs(bend) > 0.3) continue;
       const base = Math.max(mid, (a + b) / 2) + 0.3 * s;
       put('log', x, base, z, rot, -Math.atan2(rise, half), s);
       const hw = 0.42 * s;
       addSolid({ x, z, rot, hw, hd: half, top: (lx, lz) => base + rise * lz / half + hw * Math.sqrt(Math.max(0, 1 - (lx / hw) ** 2)) });
-    } else if (free(x, z, 5) && clear(x, z, 1.8)) {
+    } else if (!onScree(x, z) && free(x, z, 5) && clear(x, z, 1.8)) {
       if (kind < 0.93) {
         put('stump', x, y - 0.05, z, rot, 0, s);
         addSolid({ x, z, r: 0.45 * s, top: y - 0.05 + 0.65 * s });
@@ -483,8 +485,8 @@ function plantGrove(put, free, taken) {
   tree('leafy', -212, -110, 1.25, 1.3); // rámuje pohled od modré trasy na jeviště
 }
 
-/** Na suti, u skal ani v divadle nic neroste. */
-const onScree = (x, z) => screeAt(x, z) > 0.12 || cragDist(x, z) < 2.6 || inTheatre(x, z) || towerDist(x, z) < 1.4;
+/** Na suti, u skal, u řopíků ani v divadle nic neroste. */
+const onScree = (x, z) => screeAt(x, z) > 0.12 || cragDist(x, z) < 2.6 || inTheatre(x, z) || towerDist(x, z) < 1.4 || cleared(x, z);
 /** Uvolní suťové pole a na jeho okraj dá pár křivých stromů a smrčků. Až po ostatním, ať se jinde rozmístění nezmění. */
 function screeEdge(groups) {
   for (const type of Object.keys(groups)) groups[type] = groups[type].filter(({ elements: m }) => !onScree(m[12], m[14]));
@@ -575,16 +577,18 @@ export function createVegetation(scene, dataTex, uTime) {
     n++;
     if (n % 4) put('spruce', x, z, 0.16 + rand() * 0.3); else put('bush', x, z, 0.45 + rand() * 0.5);
   }
+  const outside = ([, { elements: m }]) => bunkerDist(m[12], m[14]) > 0.3;
   const mushroomItems = placeMushrooms(groups).filter(([, { elements: m }]) => !inTheatre(m[12], m[14], 0, 1.5));
-  const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
+  const mushrooms = scatter(scene, mushroomModels(), mushroomItems.filter(outside), uTime, { swap: 24, fade: [60, 90], sway: false });
   const twigItems = placeTwigs(groups);
   screeEdge(groups);
-  const twigs = scatter(scene, twigModels(), twigItems, uTime, { swap: 24, fade: [45, 70], sway: false });
+  const twigs = scatter(scene, twigModels(), twigItems.filter(outside), uTime, { swap: 24, fade: [45, 70], sway: false });
   // Šišky nese jen část smrků.
   const pick = rng(271), coned = [], plain = [];
   for (const matrix of groups.spruce) (pick() < 0.4 ? coned : plain).push(matrix);
   const coneItems = placeCones(coned);
   const cones = scatter(scene, coneModels(), coneItems, uTime, { swap: 14, fade: [25, 38], sway: false });
+  const needles = scatter(scene, needleModels(), placeNeedles(groups.spruce), uTime, { swap: 12, fade: [18, 28], sway: false, patch: 25 });
   const rockB = new Builder().add(jitter(new THREE.IcosahedronGeometry(1, 1), 0.7, 3), 0x8b8078);
   const geos = { spruce: spruce(false), coned: spruce(true), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6), log: fallenLog(), stump: stump(), snag: snag() };
   const far = distantModels();
@@ -693,7 +697,7 @@ export function createVegetation(scene, dataTex, uTime) {
     flowers.update(camera);
     mushrooms.update(camera);
     twigs.update(camera);
-    cones.update(camera);
+    cones.update(camera); needles.update(camera);
   }
   return { grass, flowers: flowers.group, deadWood: { log: groups.log, stump: groups.stump, snag: groups.snag }, mushrooms: mushroomItems, twigs: twigItems, cones: coneItems, coned, spruces: groups.spruce, leafy: groups.leafy, update };
 }

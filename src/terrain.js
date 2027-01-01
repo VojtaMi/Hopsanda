@@ -1,6 +1,8 @@
+import { BUNKERS, bunkerDist, heaped } from './bunkerplan.js';
 import { THEATRE_PATH, theatreDist, theatreGround, theatrePathDist, theatreWorn } from './theatreplan.js';
 import { groveAt } from './towerplan.js';
 import * as THREE from 'three';
+import { NEEDLE_TILE, needleTexture } from './needles.js';
 import { clamp, lerp, smooth, fbm, noise } from './utils.js';
 import { BEZDEZ, lowerDist } from './bezdez.js';
 import { createBeside, createHvozd, hvozdRise, hvozdShade } from './hvozd.js';
@@ -194,6 +196,7 @@ export function rawHeight(x, z, natural = false) {
   if (natural) return h;
   h = flat(h, x, z, TOWN, TOWN_Y, 78, 130);
   h = flat(h, x, z, RUIN, RUIN.y, 13, 24);
+  for (const b of BUNKERS) if (Math.abs(x - b.x) < 20 && Math.abs(z - b.z) < 20) h = flat(h, x, z, b, b.y, 6, 15) + heaped(b, x, z);
   h = flat(h, x, z, WINDMILL, WINDMILL.y, 6, 15);
   for (const f of FARMS) h = flat(h, x, z, f, f.y, 17, 32);
   if (townDist(x, z) < 160) for (const p of PADS) if (p.y !== undefined && Math.abs(x - p.x) < p.hd + 10 && Math.abs(z - p.z) < p.hd + 10) h = flat(h, x, z, p, p.y, p.hd + 3.2, p.hd + 10);
@@ -381,7 +384,7 @@ function pavedAt(x, z) {
   return Math.max(square, castle, smooth(1.5, -0.2, sampleGrid(SD, x, z)));
 }
 export function grassAt(x, z) {
-  return smooth(1.6, 3.6, Math.min(sampleGrid(PD, x, z), sampleGrid(GD, x, z))) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z)) * (1 - screeAt(x, z));
+  return smooth(1.6, 3.6, Math.min(sampleGrid(PD, x, z), sampleGrid(GD, x, z))) * (1 - pavedAt(x, z)) * smooth(0.98, 1.08, shore(x, z)) * meadow(x, z) * bankGrass(x, z) * smooth(0.3, 0.8, springTrail(x, z)) * (1 - screeAt(x, z)) * smooth(0.5, 2.5, bunkerDist(x, z));
 }
 export function pathDist(x, z) {
   const i = clamp(Math.round((x + HALF) / CELL), 0, N), j = clamp(Math.round((z + HALF) / CELL), 0, N);
@@ -535,6 +538,17 @@ export function coarseIndex(row, col, size, stride) {
 }
 
 /** hills: na kolik polí se dělí vzdálené kopce. */
+/** Vrstva půdy přiložená na terén, s jeho materiálem na něj naváže beze švu. pos: trojúhelníky ve světových souřadnicích. */
+export function soilGeometry(pos) {
+  const geo = new THREE.BufferGeometry(), col = [], mask = [], spur = [], c = new THREE.Color();
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], z = pos[i + 2], { needle, leaf } = litterAt(x, z);
+    colorAt(x, z, pos[i + 1], c); col.push(c.r, c.g, c.b); mask.push(pathDist(x, z), 0, needle, leaf); spur.push(99, 99);
+  }
+  for (const [name, data, size] of [['position', pos, 3], ['color', col, 3], ['aMask', mask, 4], ['aSpur', spur, 2]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+  return geo;
+}
+
 export function createTerrain(scene, hills = 150) {
   const group = new THREE.Group();
   const geo = new THREE.PlaneGeometry(HALF * 2, HALF * 2, N, N).rotateX(-Math.PI / 2);
@@ -549,7 +563,7 @@ export function createTerrain(scene, hills = 150) {
     const fallen = 1 - theatreWorn(x, z) * 0.5; // na mýtině divadla prosvítá mezi listím hlína
     mask.set([Math.min(PD[k], GD[k]), paved, needles * (1 - scree) * fallen, lerp((forest - needles) * fallen, -1, scree)], k * 4); // cesta, dlažba, jehličí, listí (záporné je kamenná drť)
     tex[k * 4] = half(h);
-    tex[k * 4 + 1] = half(turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)));
+    tex[k * 4 + 1] = half(turf(x, z, Math.min(PD[k], GD[k]), paved, forest, needles) * smooth(0.9, 2, brookDist(x, z)) * smooth(0.5, 2.5, bunkerDist(x, z)));
     tex[k * 4 + 2] = half(flowersAt(x, z));
     spur.set(x < -385 || x > -316 || z < 202 || z > 269 ? [99, 99] : springAxis(x, z), k * 2); // jinde pěšina ke studánce není
     tex[k * 4 + 3] = half(1);
@@ -560,11 +574,13 @@ export function createTerrain(scene, hills = 150) {
   geo.computeVertexNormals();
 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.5 });
+  const needles = { value: needleTexture() };
   mat.onBeforeCompile = (s) => {
+    s.uniforms.uNeedles = needles;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMask; attribute vec2 aSpur; varying vec2 vSpur; varying vec4 vMask; varying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aMask; vSpur = aSpur; vW = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vMask; varying vec2 vSpur; varying vec3 vW;
+      varying vec4 vMask; varying vec2 vSpur; varying vec3 vW; uniform sampler2D uNeedles;
       float th(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
       float tn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y); }
@@ -578,12 +594,20 @@ export function createTerrain(scene, hills = 150) {
       if (vMask.z + vMask.w > 0.01) {
         vec2 litter = smoothstep(0.3, 0.8, vMask.zw + (nA-0.5)*0.55 + (nB-0.5)*0.35);
         vec3 needle = mix(vec3(0.12,0.066,0.026), vec3(0.27,0.15,0.056), nB*0.5 + mix(0.5, nC, fd)*0.5);
+        float bare = smoothstep(0.25, 0.6, tn(vW.xz*0.33 + 40.0));
         vec2 lp = vW.xz*5.5 + vec2(nB, nA)*1.6; float leafId = th(floor(lp));
         vec3 leaf = mix(vec3(0.15,0.085,0.03), vec3(0.27,0.165,0.05), nB);
         vec3 fallen = leafId > 0.8 ? vec3(0.46,0.27,0.045) : leafId > 0.62 ? vec3(0.36,0.13,0.035) : leafId > 0.4 ? vec3(0.22,0.12,0.04) : leaf;
         leaf = mix(leaf, fallen, fd*0.75*(1.0 - smoothstep(0.32, 0.48, length(fract(lp)-0.5))));
-        diffuseColor.rgb = mix(diffuseColor.rgb, needle, litter.x*mix(0.5, 0.9, smoothstep(0.25, 0.6, tn(vW.xz*0.33 + 40.0)))); // místy prosvítá mech
+        diffuseColor.rgb = mix(diffuseColor.rgb, needle, litter.x*mix(0.5, 0.9, bare)); // místy prosvítá mech
         diffuseColor.rgb = mix(diffuseColor.rgb, leaf, litter.y*0.8);
+        float close = litter.x*(1.0 - smoothstep(14.0, 38.0, length(vViewPosition)));
+        if (close > 0.0) { // jednotlivé jehličky, hustota se mění po kouscích
+          vec4 nd = texture2D(uNeedles, vW.xz/${NEEDLE_TILE.toFixed(1)}); float some = mix(0.08, 0.5, bare) + (nA-0.5)*0.75;
+          float shown = close*(1.0 - smoothstep(some - 0.06, some + 0.06, nd.b));
+          diffuseColor.rgb *= 1.0 - 0.45*nd.a*close*smoothstep(0.1, 0.6, some);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.15,0.066,0.022), vec3(0.56,0.29,0.1), nd.r*nd.r), nd.g*shown*0.9);
+        }
       }
       // mezi kameny v suti leží šedá drť
       float grit = smoothstep(0.1, 0.6, -vMask.w + (nB-0.5)*0.3);
@@ -675,5 +699,5 @@ export function createTerrain(scene, hills = 150) {
   const dataTex = new THREE.DataTexture(tex, W, W, THREE.RGBAFormat, THREE.HalfFloatType);
   dataTex.minFilter = dataTex.magFilter = THREE.LinearFilter;
   dataTex.needsUpdate = true;
-  return { dataTex, update };
+  return { dataTex, update, mat };
 }

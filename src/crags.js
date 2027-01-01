@@ -12,13 +12,13 @@ const GREY = [0x838b85, 0x747d79, 0x8f958d, 0x7b837d].map((c) => new THREE.Color
 const WALL_MOSS = new THREE.Color(0x50733a);
 
 /** Barva kamene v bodě p s mechem. Roste ve skvrnách, cover 0–1 udává, jak moc se mu na bloku daří. */
-function mossy(stone, [x, , z], cover) {
+export function mossy(stone, [x, , z], cover) {
   const patch = noise(x / 1.5 + 5, z / 1.5) * 0.7 + noise(x / 0.6, z / 0.6 + 9) * 0.3, w = smooth(0.72, 0.44, patch + 0.45 * (1 - cover)) * clamp(cover * 1.6);
   return [stone.clone().lerp(MOSS, w * 0.85), 1];
 }
 
 /** Mech na stěnách bloku se středem x, z: jen na severní straně, nejvíc u země. Vrací, jak moc je bod p porostlý (0–1). */
-function northern({ x, z }, cover) {
+export function northern({ x, z }, cover) {
   const ground = heightAt(x, z);
   return ([px, py, pz]) => {
     const north = smooth(0.15, 0.85, (z - pz) / (Math.hypot(px - x, pz - z) || 1)), along = px * 0.8 - pz * 0.6;
@@ -27,10 +27,10 @@ function northern({ x, z }, cover) {
     return north * smooth(0.53, 0.3, patch - damp + 0.25 * (1 - cover));
   };
 }
-const greener = ([color, k], w) => (w > 0 ? [color.clone().lerp(WALL_MOSS, w * 0.62), k] : [color, k]);
+export const greener = ([color, k], w) => (w > 0 ? [color.clone().lerp(WALL_MOSS, w * 0.62), k] : [color, k]);
 
 /** Trojúhelníky s barvou vrcholů, plošky hranaté. */
-class Mesher {
+export class Mesher {
   constructor(x, y, z) { this.o = [x, y, z]; this.pos = []; this.col = []; }
   tri(a, b, c, ca, cb, cc) {
     for (const p of [a, b, c]) this.pos.push(p[0] - this.o[0], p[1] - this.o[1], p[2] - this.o[2]);
