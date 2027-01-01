@@ -11,6 +11,7 @@ import { createChurch } from './church.js';
 import { createLookout } from './lookout.js';
 import { createViaduct } from './viaduct.js';
 import { createRailway } from './railway.js';
+import { createStation } from './station.js';
 import { townHall, square, gatehouse, ramparts, shelter } from './landmarks.js';
 
 const cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
@@ -82,6 +83,8 @@ export function createBuildings(scene, near = scene) {
   ramparts(castle, glow); gatehouse(castle, glow); palace(castle, glow);
 
   shelter(b);
+
+  createStation(b, glow, fine);
 
   const viaduct = createViaduct(scene, near), railway = createRailway(scene, near);
 
