@@ -150,8 +150,6 @@ function remoteModels() {
 const MIDDLE = 160;
 // Smrky jsou levné i podrobné, proto se mění vždy až tady.
 const SPRUCE_NEAR = 110;
-// Holé smrky mají dál jen koruny a kmeny bez pahýlů, tenké větvičky by zrnily. Blíž to nejde, jinak by zmizely stíny.
-const BARE_NEAR = 65;
 // Dál mají stromy, keře a kameny jen obrys. Blíž by na lese pod hradem byla výměna vidět.
 const REMOTE = 450;
 
@@ -176,7 +174,7 @@ function vegetationBatches(scene, groups, detail, middle, distant, remote, stone
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const { type, list, near, mid, far, last } of batches) {
-      const NEAR = type === 'bare' ? BARE_NEAR : type === 'spruce' || type === 'coned' ? SPRUCE_NEAR : range, meshes = [near, mid, far, last].filter(Boolean);
+      const NEAR = ['spruce', 'coned', 'bare'].includes(type) ? SPRUCE_NEAR : range, meshes = [near, mid, far, last].filter(Boolean);
       for (const mesh of meshes) mesh.count = 0;
       for (const matrix of list) {
         const e = matrix.elements;
@@ -612,7 +610,7 @@ export function createVegetation(scene, dataTex, uTime) {
   const remote = remoteModels();
   const high = bareModels(), green = (m) => !bare.has(m);
   const updateTrees = vegetationBatches(scene, { ...groups, spruce: plain.filter(green), coned: coned.filter(green), bare: groups.spruce.filter((m) => bare.has(m)) }, { ...geos, bare: high.near },
-    { leafy: leafy(true), bare: high.mid }, { ...far, coned: far.spruce, bare: high.far }, { ...remote, coned: remote.spruce, bare: high.last }, stone, foliage);
+    { leafy: leafy(true) }, { ...far, coned: far.spruce, bare: high.far }, { ...remote, coned: remote.spruce, bare: high.last }, stone, foliage);
 
   // Tráva: pevný počet trsů, které se přesouvají kolem hráče. Do dálky postupně řídne, každý trs má vlastní dosah.
   const uCenter = { value: new THREE.Vector2() };
