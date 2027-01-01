@@ -7,6 +7,7 @@ import { collide, groundAt } from '../src/solids.js';
 import { createViaduct } from '../src/viaduct.js';
 import { BRIDGE, createRailway } from '../src/railway.js';
 import { createTrain } from '../src/train.js';
+import { Player } from '../src/player.js';
 
 const scene = new Scene();
 createViaduct(scene); createRailway(scene);
@@ -43,22 +44,37 @@ test('Pod mostem jde po zelené projít', () => {
   assert.ok(passed > 2);
 });
 
-test('Vlak projede tam i zpět a sveze hráče na střeše', () => {
-  train.go(); train.update(0.05);
-  while (train.s < 300) train.update(0.05);
-  const car = train.cars[0], rider = body(car.x, car.z, Y + 3.72);
-  for (let i = 0; i < 600; i++) train.update(0.05, rider);
-  assert.ok(Math.hypot(rider.pos.x - car.x, rider.pos.z - car.z) < 0.3, 'hráč sjel');
-  assert.ok(rider.pos.z > VIADUCT.z0 + 300);
-  for (let i = 0; i < 4000 && train.out(); i++) train.update(0.05);
-  assert.equal(train.out(), false); assert.equal(train.dir, -1);
-  train.go(); train.update(0.05);
-  for (let i = 0; i < 4000 && train.out(); i++) train.update(0.05);
-  assert.equal(train.dir, 1);
+const clear = () => { for (let i = 0; i < 9000 && train.out(); i++) train.update(0.05); };
+for (const { def } of train.sets) for (const dir of [1, -1]) test(`${def.name} (${dir > 0 ? 'na jih' : 'na sever'}) projede a sveze hráče na střeše každého vozu`, () => {
+  clear(); train.dir = dir; train.go(def.id); train.update(0.001);
+  for (const c of train.cars) assert.ok(c.solid.off === false && heightAt(c.x, c.z) > Y + 4, 'vlak se objevil venku');
+  while (train.dir > 0 ? train.s < 250 : train.s > 800) train.update(0.05);
+  const riders = train.cars.map((c) => ({ c, p: body(c.x, c.z, c.solid.top(0, 0)) }));
+  for (const { c, p } of riders) { // každý zvlášť, ať se neovlivní
+    for (let i = 0; i < 100; i++) { p.pos.x = i ? p.pos.x : c.x; p.pos.z = i ? p.pos.z : c.z; train.update(0.05, p); train.board(p); }
+    assert.ok(Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 0.05, 'hráč sjel'); train.ride = null;
+  }
+  clear(); assert.equal(train.out(), false); assert.equal(train.dir, -dir);
+});
+
+test('Skok na jedoucím vlaku dopadne na stejné místo střechy', () => {
+  for (const dt of [0.012, 0.007]) {
+    clear(); train.dir = 1; train.go('bemu'); train.update(0.001);
+    while (train.s < 300) train.update(0.05);
+    const [c] = train.cars, p = new Player(new Scene(), { jump() {}, land() {}, step() {} });
+    p.setCharacter('kobylka'); p.pos.set(c.x, Y + 3.72, c.z); p.resetMotion(); p.grounded = true; p.vel.z = train.v;
+    let air = 0;
+    for (let i = 0; i < 4 / dt; i++) {
+      const now = i * dt, held = now > 0.5 && now < 0.7;
+      train.update(dt, p); p.update({ x: 0, z: 0, sprint: false, jump: held, now }, dt); train.board(p); air += !p.grounded;
+    }
+    assert.ok(air > 20, 'neskočil'); assert.ok(p.grounded && Math.abs(p.pos.y - Y - 3.72) < 0.1, `výška ${p.pos.y}`);
+    assert.ok(Math.abs(p.pos.z - c.z) < 1.5, `posun ${p.pos.z - c.z}`); train.ride = null;
+  }
 });
 
 test('Před hráčem na kolejích vlak přibrzdí a jen ho odstrčí', () => {
-  train.go(); train.update(0.05);
+  clear(); train.dir = 1; train.go('motoracek'); train.update(0.05);
   const p = body(VIADUCT.x, -200, Y);
   for (let i = 0; i < 1200 && p.pos.z < -190; i++) { train.update(0.05, p); collide(p.pos, 0.36); }
   assert.ok(train.v < 3, `rychlost ${train.v}`); assert.ok(p.pos.z >= -190);

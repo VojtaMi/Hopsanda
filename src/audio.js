@@ -101,16 +101,26 @@ export function ambience(s, dt) {
   if (due('bell', 70, 120) && s.town > 0.05) nature.bell(0.3 + 0.7 * s.town);
 }
 
+/** Houkačky: tóny [začátek, délka, výška, síla], type je barva zvuku, air kolik je v něm páry. */
+export const HORNS = {
+  motoracek: { name: 'Motoráček', type: 'triangle', notes: [[0, 0.35, 311, 1], [0, 0.35, 370, 0.8], [0.5, 1.1, 311, 1], [0.5, 1.1, 370, 0.8], [0.5, 1.1, 622, 0.15]] },
+  lokomotiva: { name: 'Hluboká lokomotiva', type: 'sawtooth', level: 0.55, notes: [[0, 1.7, 185, 1], [0, 1.7, 233, 0.8], [0, 1.7, 277, 0.7]] },
+  moderni: { name: 'Moderní dvoutón', type: 'triangle', notes: [[0, 0.55, 660, 0.55], [0, 0.55, 1320, 0.1], [0.5, 0.9, 440, 0.9], [0.5, 0.9, 880, 0.14]] },
+  pistala: { name: 'Parní píšťala', type: 'sine', air: 0.5, notes: [[0, 0.4, 587, 0.6], [0, 0.4, 740, 0.5], [0.6, 1.6, 587, 0.7], [0.6, 1.6, 740, 0.6], [0.6, 1.6, 880, 0.5]] },
+  trubka: { name: 'Krátká trubka', type: 'triangle', notes: [[0, 0.22, 392, 1], [0, 0.22, 784, 0.2], [0.32, 0.45, 392, 1], [0.32, 0.45, 784, 0.2]] },
+};
+const HUMS = { diesel: [0.16, 190, 0.34], electric: [0.09, 420, 0.17], heavy: [0.2, 130, 0.46] }; // hlasitost hučení, jeho výška, síla klapání
 /** Jedoucí vlak: hučení a klapání kol na spojích kolejí. near 0–1 je blízkost, run ujeté metry. */
 let joint = 0;
-export function trainSound(pan, near, speed, run) {
+export function trainSound(pan, near, speed, run, hum = 'diesel') {
   if (!ctx) return;
-  loops.train.g.setTargetAtTime(0.16 * near * near * Math.min(1, speed / 9), ctx.currentTime, 0.25);
+  const [level, pitch, clack] = HUMS[hum], now = ctx.currentTime;
+  loops.train.g.setTargetAtTime(level * near * near * Math.min(1, speed / 9), now, 0.25); loops.train.f.setTargetAtTime(pitch * (0.7 + speed / 40), now, 0.4);
   const k = Math.floor(run / 12.5);
   if (k === joint) return;
   joint = k;
   if (near < 0.15 || speed < 1) return;
-  const out = from(pan, 0.34 * near * near, 700 + 2200 * near), gap = 1.9 / speed;
+  const out = from(pan, clack * near * near, 700 + 2200 * near), gap = 1.9 / speed;
   for (const d of [0, gap, gap * 4.2, gap * 5.2]) thump(0.5, 520, 0.07, d, out);
 }
 
@@ -123,11 +133,11 @@ function from(pan, level, freq) {
 }
 
 export const sfx = {
-  /** Houkačka vlaku: krátce a dlouze dvojhlasem. */
-  horn(pan, near) {
+  /** Houkačka vlaku, kind je klíč z HORNS. */
+  horn(kind, pan, near) {
     if (!ctx || near <= 0) return;
-    const out = from(pan, 0.1 * near, 900 + 1600 * near);
-    for (const [d, l] of [[0, 0.35], [0.5, 1.1]]) for (const [f, v] of [[311, 1], [370, 0.8], [622, 0.15]]) tone(f, f * 0.985, l, v, { delay: d, attack: 0.05, out, type: 'triangle' });
+    const h = HORNS[kind], out = from(pan, 0.1 * near * (h.level ?? 1), 900 + 1600 * near);
+    for (const [delay, l, f, v] of h.notes) { tone(f, f * 0.985, l, v, { delay, attack: 0.05, out, type: h.type }); if (h.air) thump(v * h.air, 2400, l, delay, out); }
   },
   /** Zpěv konkrétního ptáka na stromě: kos, sykora nebo penkava. */
   song(kind, pan, near) { if (ctx && near > 0) songs[kind](from(pan, 0.055 * near, 2500 + 5000 * near)); },

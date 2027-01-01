@@ -1,0 +1,124 @@
+// Modely vozů. Jede se směrem +z, kolejnice jsou ve výšce 0. Každý vůz: long délka, bogie půlka rozvoru, top(stranou, podél) výška, na které se dá stát.
+import * as THREE from 'three';
+import { Builder } from './builder.js';
+
+const DARK = 0x2a2826, W = 1.36;
+const rod = (r, l, n = 8) => new THREE.CylinderGeometry(r, r, l, n);
+const lamp = (r) => rod(r, 0.1, 12).rotateX(Math.PI / 2);
+/** Protáhne obrys z boku [podél, výška] na šířku w. */
+const side = (points, w) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map((p) => new THREE.Vector2(...p))), { depth: w, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(w / 2, 0, 0);
+/** Protáhne obrys zepředu [stranou, výška] na délku l. */
+const along = (points, l) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map((p) => new THREE.Vector2(...p))), { depth: l, bevelEnabled: false }).translate(0, 0, -l / 2);
+
+function chassis(b, L, bogie) {
+  const wheel = rod(0.42, 0.12, 12).rotateZ(Math.PI / 2);
+  for (const t of [-1, 1]) {
+    b.box(1.9, 0.3, 2.7, DARK, 0, 0.58, t * bogie);
+    for (const k of [-0.95, 0.95]) for (const s of [-0.78, 0.78]) b.add(wheel, 0x3b3835, s, 0.62, t * bogie + k);
+    for (const s of [-0.85, 0.85]) b.add(new THREE.CylinderGeometry(0.17, 0.1, 0.4, 8).rotateX(t * Math.PI / 2), DARK, s, 0.95, t * (L / 2 + 0.2));
+  }
+}
+const arch = (w, eave, top) => Array.from({ length: 9 }, (_, i) => { const x = (i / 4 - 1) * w; return [x, top - (top - eave) * (x / w) ** 2]; });
+const start = () => [new Builder().at(0, 0, 0), new Builder().at(0, 0, 0)];
+const done = (b, glow, o) => ({ body: b.geometry(), glow: glow.parts.length ? glow.geometry() : null, ...o });
+
+/** Motorový vůz, kabina se světly je vpředu. */
+function railcar() {
+  const [b, glow] = start(), RED = 0xa32a22, CREAM = 0xe8d9b0, long = 12.4, L = long - 0.5;
+  const body = (y0, y1, w, color) => b.box(w * 2, y1 - y0, L, color, 0, (y0 + y1) / 2, 0);
+  body(0.75, 1.95, W, RED); body(1.95, 2.08, W + 0.02, CREAM); body(2.08, 3.08, W, CREAM); body(3.08, 3.2, W + 0.02, RED);
+  b.add(along([[-W - 0.08, 3.2], ...arch(W, 3.4, 3.72), [W + 0.08, 3.2]], L + 0.3), 0x77746c);
+  b.box(0.7, 0.22, 1.5, 0x5d5a54, 0, 3.72, -1.5).box(0.5, 0.2, 0.8, 0x5d5a54, 0, 3.72, 2.6);
+  b.box(2.3, 0.3, L - 0.4, DARK, 0, 0.66, 0).box(1.9, 0.45, 2.6, DARK, 0, 0.5, 0);
+  chassis(b, L, 4);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++) { const z = -3.3 + i * 1.32; b.box(0.04, 0.84, 1.12, 0x6d4630, s * W, 2.55, z); glow.box(0.05, 0.7, 1, 0xffc98a, s * (W + 0.005), 2.55, z); }
+    for (const z of [-L / 2 + 1, L / 2 - 1.35]) { b.box(0.05, 2.1, 0.9, 0x8a211b, s * (W + 0.005), 1.98, z); glow.box(0.05, 0.65, 0.5, 0xd9a672, s * (W + 0.02), 2.55, z); }
+  }
+  for (const x of [-0.82, 0, 0.82]) b.box(0.72, 0.8, 0.05, 0x1d2428, x, 2.6, L / 2);
+  b.box(2.4, 0.16, 0.06, CREAM, 0, 1.5, L / 2).box(0.8, 2, 0.05, 0x3a3532, 0, 1.95, -L / 2);
+  for (const x of [-0.85, 0.85]) glow.add(lamp(0.17), 0xfff0c8, x, 1.3, L / 2 + 0.04);
+  glow.add(lamp(0.14), 0xfff0c8, 0, 3.22, L / 2 + 0.06);
+  return done(b, glow, { long, bogie: 4, top: (x) => 3.72 - 0.32 * (x / W) ** 2 });
+}
+
+/** Půlka bateriové jednotky: bílomodrá, zešikmené čelo, pás tmavých oken a baterie v krytu na střeše. */
+function bemu() {
+  const [b, glow] = start(), WHITE = 0xe6ebec, BLUE = 0x1d5f9c, GREEN = 0x69b545, GLASS = 0x182026, long = 14.4, L = long - 0.4, F = L / 2, B = -L / 2;
+  const slant = (y) => F - 0.12 - (y - 1.35) * 0.62; // kde je v této výšce čelo
+  b.add(side([[B, 0.5], [F - 0.25, 0.5], [F, 0.85], [F, 1.2], [slant(1.35), 1.35], [slant(3.35), 3.35], [B, 3.35]], W * 2), WHITE);
+  b.add(side([[B, 0.48], [F - 0.24, 0.48], [F + 0.015, 0.85], [F + 0.015, 1.18], [B, 1.18]], W * 2 + 0.03), BLUE);
+  b.add(side([[B, 1.18], [F + 0.015, 1.18], [F + 0.01, 1.28], [B, 1.28]], W * 2 + 0.03), GREEN);
+  b.add(side([[B + 0.3, 1.85], [slant(1.85) - 0.5, 1.85], [slant(2.85) - 0.5, 2.85], [B + 0.3, 2.85]], W * 2 + 0.03), GLASS);
+  // čelní sklo leží na šikmé ploše
+  const face = Math.atan(0.62), glass = (y0, y1, w, color, lift) => b.box(w, (y1 - y0) / Math.cos(face), 0.05, color, 0, (y0 + y1) / 2, slant((y0 + y1) / 2) + lift, -face);
+  glass(1.5, 3.2, 2.5, BLUE, 0.01); glass(1.72, 3.08, 2.24, GLASS, 0.03);
+  const roofEnd = slant(3.35) - 0.25;
+  b.add(side([[B, 3.35], [roofEnd, 3.35], [roofEnd - 0.5, 3.72], [B, 3.72]], 2.3), 0x8f989b);
+  for (const z of [-4.6, -1.4, 1.8]) for (const s of [-1, 1]) { b.box(0.04, 0.2, 2.3, 0x5f686c, s * 1.15, 3.53, z); b.box(0.05, 0.2, 0.3, GREEN, s * 1.15, 3.53, z + 1.3); }
+  chassis(b, L - 0.3, 4.6);
+  for (const s of [-1, 1]) {
+    for (const z of [-5.9, -4.5, -1.1, 0.3, 1.7, 4.3]) glow.box(0.04, 0.68, 1.2, 0xffe2b4, s * (W + 0.01), 2.36, z);
+    for (const z of [-2.8, 3]) { b.box(0.05, 2.15, 1.3, BLUE, s * (W + 0.008), 1.85, z); for (const k of [-0.31, 0.31]) glow.box(0.05, 1.05, 0.46, 0xe8cfa6, s * (W + 0.02), 2.2, z + k); }
+    glow.box(0.55, 0.11, 0.05, 0xf4f8ff, s * 0.95, 1.06, F + 0.03);
+  }
+  b.box(0.9, 2.2, 0.06, 0x2c3236, 0, 1.9, B);
+  return done(b, glow, { long, bogie: 4.6, top: (x, z) => z < roofEnd - 0.4 ? 3.72 : Math.max(1.3, Math.min(3.5, 1.35 + (F - z) / 0.62)) });
+}
+
+/** Posunovací dieselová lokomotiva: nízká kapota vpředu, vysoká kabina vzadu. */
+function diesel() {
+  const [b, glow] = start(), RED = 0x9c2b1f, YELLOW = 0xe0ac2c, ROOF = 0x55534e, long = 11, L = long - 0.5;
+  b.box(2.72, 0.4, L, DARK, 0, 1.05, 0).box(2.76, 0.12, L + 0.02, YELLOW, 0, 1.28, 0).box(2, 0.5, 3, 0x35322f, 0, 0.72, 0);
+  b.box(1.9, 1.65, 6.6, RED, 0, 2.15, 1.6).box(1.94, 0.18, 6.62, YELLOW, 0, 2.05, 1.6).box(1.7, 0.1, 6.4, ROOF, 0, 3, 1.6);
+  b.box(2.66, 2.1, 2.5, RED, 0, 2.38, -3).box(2.68, 0.18, 2.52, YELLOW, 0, 2.05, -3).box(2.8, 0.22, 2.8, ROOF, 0, 3.55, -3);
+  b.add(rod(0.16, 0.5), DARK, 0, 3.2, 0.6);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) b.box(0.04, 0.9, 0.7, 0x5d1f18, s * 0.96, 2.5, -0.9 + i * 1.15);
+    b.box(0.05, 0.72, 1.7, 0x1d2428, s * 1.33, 2.85, -3);
+    for (const z of [-1.74, -4.26]) b.box(0.62, 0.7, 0.05, 0x1d2428, s * 0.85, 2.9, z);
+    for (let z = -1.4; z < 5.2; z += 1.6) b.box(0.05, 0.9, 0.05, YELLOW, s * 1.3, 1.78, z);
+    b.box(0.05, 0.05, 6.5, YELLOW, s * 1.3, 2.24, 1.8);
+    for (const z of [L / 2 + 0.03, -L / 2 - 0.03]) glow.add(lamp(0.13), 0xfff0c8, s * 1, 1.5, z);
+  }
+  glow.add(lamp(0.2), 0xfff0c8, 0, 2.6, 4.95);
+  chassis(b, L, 3.2);
+  return done(b, glow, { long, bogie: 3.2, top: (x, z) => z < -1.55 ? 3.66 : Math.abs(x) < 0.95 && z < 4.9 ? 3.05 : 1.34 });
+}
+
+/** Plošinový vůz s kládami. */
+function logs() {
+  const [b, glow] = start(), long = 9.4, L = long - 0.5, R = 0.37;
+  b.box(2.6, 0.28, L, 0x4d3b2e, 0, 1.12, 0).box(1.6, 0.3, L - 0.3, DARK, 0, 0.88, 0);
+  for (const s of [-1, 1]) for (const z of [-3.2, -1.1, 1.1, 3.2]) b.box(0.1, 1.5, 0.12, DARK, s * 1.27, 1.95, z);
+  [[-0.78, 0, 0.78], [-0.4, 0.4], [0]].forEach((row, j) => row.forEach((x, i) => {
+    const l = 7.9 - ((i + j) % 2) * 0.5, y = 1.27 + R + j * 0.64;
+    b.add(rod(R, l, 9).rotateX(Math.PI / 2), [0x6b4a32, 0x7a563a, 0x5f412c][(i + j) % 3], x, y, 0);
+    for (const t of [-1, 1]) b.add(rod(R * 0.86, 0.04, 9).rotateX(Math.PI / 2), 0xc79a63, x, y, t * (l / 2 + 0.01));
+  }));
+  chassis(b, L, 2.9);
+  return done(b, glow, { long, bogie: 2.9, top: (x, z) => Math.abs(z) > 3.9 ? 1.27 : Math.abs(x) < 0.4 ? 3.26 : Math.abs(x) < 0.78 ? 2.6 : 2.0 });
+}
+
+/** Krytý nákladní vůz s posuvnými vraty. */
+function boxcar() {
+  const [b, glow] = start(), BROWN = 0x6e3f2c, long = 9.4, L = long - 0.5;
+  b.box(2.66, 2.05, L - 0.2, BROWN, 0, 2.22, 0).box(2.5, 0.3, L, DARK, 0, 1.05, 0);
+  b.add(along([[-1.42, 3.2], ...arch(1.36, 3.3, 3.62), [1.42, 3.2]], L), 0x6d6a64);
+  for (const s of [-1, 1]) {
+    for (let z = -4; z <= 4; z += 1) if (Math.abs(z) > 1.2) b.box(0.07, 2, 0.1, 0x573022, s * 1.34, 2.22, z);
+    b.box(0.08, 1.85, 2, 0x7d4a33, s * 1.35, 2.2, 0).box(0.1, 0.08, 4.4, DARK, s * 1.37, 3.14, 0.8);
+  }
+  chassis(b, L, 2.9);
+  return done(b, glow, { long, bogie: 2.9, top: (x) => 3.62 - 0.32 * (x / W) ** 2 });
+}
+
+/** Soupravy: vozy od čela, back = otočený dozadu. horn je houkačka ze zvuků, hum povaha zvuku. */
+export const TRAINS = (() => {
+  const unit = railcar(), cell = bemu(), load = logs();
+  return [
+    { id: 'motoracek', name: 'Motoráček', horn: 'motoracek', speed: 13, hum: 'diesel', cars: [{ ...unit }, { ...unit, back: true }] },
+    { id: 'bemu', name: 'Bateriová jednotka', horn: 'moderni', speed: 16, hum: 'electric', cars: [{ ...cell }, { ...cell, back: true }] },
+    { id: 'nakladni', name: 'Nákladní vlak', horn: 'lokomotiva', speed: 10, hum: 'heavy', cars: [diesel(), { ...load }, boxcar(), { ...load }] },
+  ];
+})();
