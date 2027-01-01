@@ -518,6 +518,7 @@ function prepare(what, shadows) {
 }
 /** Slabá grafika nejspíš přejde do úsporného režimu. Připraví se za běhu, po jednom materiálu, ať se na něj při spouštění nečeká. */
 async function prepareSaver() {
+  if (!integrated || TOUCH) return;
   const done = new Set(), meshes = [];
   scene.traverse((o) => {
     const key = o.material && [].concat(o.material).map((m) => m.uuid).join() + !!o.isInstancedMesh + !!o.instanceColor;
@@ -542,8 +543,6 @@ async function awaken() {
     await prepare(group, sun.castShadow);
     scene.add(group); life[name] = made; performance.mark(name); // do scény až s hotovými shadery, jinak by hra cukla
   }
-  if (integrated && !TOUCH) await prepareSaver();
-  performance.mark('ožilo');
 }
 
 const snap = new THREE.Vector3();
@@ -609,7 +608,7 @@ warmUp();
 let manual = false;
 // Odkaz na pohled přeskočí menu a otevře volnou kameru na daném místě.
 const linked = TOUCH ? null : parseView(new URLSearchParams(location.search).get('pohled'));
-if (linked) { await awaken(); hud.paint(); play(); toggleFree(linked); }
+if (linked) { await awaken(); play(); toggleFree(linked); }
 renderer.setAnimationLoop((t) => {
   timer.update(t); const raw = timer.getDelta();
   if (paused || turned || manual) return;
@@ -621,5 +620,7 @@ if (import.meta.env.DEV) window.__game = { train, life, get fauna() { return lif
 if (!linked) {
   // první snímky trvají nejdéle, oživování by je ještě zdrželo
   for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-  awaken();
+  await awaken();
 }
+await prepareSaver();
+performance.mark('ožilo');
