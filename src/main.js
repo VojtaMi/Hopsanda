@@ -589,7 +589,7 @@ function step(dt) {
   pond.update(dt, camera); fountain.update(camera); windmill.update(dt);
   const away = playing && free.on, lawn = away ? free.focus(20) : ahead(20);
   veg.update(camera, lawn.x, lawn.z, normal ? 65 : 110);
-  terrain.update(camera, normal ? 150 : Infinity);
+  terrain.update(camera, normal ? 150 : 250);
   updateTwins(camera); buildings.update(camera);
   scree.update(camera); crags.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null; // zvířata a ptáci zůstávají u postavy i s volnou kamerou

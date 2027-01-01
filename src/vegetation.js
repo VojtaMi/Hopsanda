@@ -124,13 +124,33 @@ function distantModels() {
   };
 }
 
+/** Tvary pro největší dálku: jen obrys a barva, bez podrobností menších než pár pixelů. */
+function remoteModels() {
+  const trunk = new THREE.ConeGeometry(0.34, 5, 3, 1, true), pine = new Builder().add(trunk, 0x4a3423, 0, 1.9, 0), lump = new THREE.OctahedronGeometry(1, 0);
+  for (let i = 0; i < 3; i++) pine.add(new THREE.ConeGeometry((2.55 - i * 0.72) * 1.1, 4.8 - i * 0.55, 4, 1, true), i === 1 ? 0x55793f : 0x4a6d3c, 0, 3.2 + 2.45 * i, 0, 0, i, 0);
+  // koruna z jednoho kusu: pětiboký soudek s vrškem a spodkem
+  const crown = new Builder().add(trunk, 0x54402c, 0, 1.9, 0), low = 3, high = 2.35;
+  for (const [top, bottom, y0, y1] of [[low, 0, 3, 4.6], [high, low, 4.6, 7.3], [0, high, 7.3, 9]]) {
+    const part = new THREE.CylinderGeometry(top, bottom, y1 - y0, 5, 1, true).toNonIndexed(); part.computeVertexNormals();
+    crown.add(part, 0x6f8434, 0, (y0 + y1) / 2, 0);
+  }
+  return {
+    spruce: shade(pine.geometry(), 1, 10, 0.55),
+    leafy: shade(crown.geometry(), 3, 8.4, 0.5),
+    bush: shade(new Builder().add(lump.clone().scale(1.6, 1, 1.25), 0x66803a, 0, 0.5, 0).geometry(), 0, 1.3, 0.5),
+    rock: shade(new Builder().add(lump.clone().scale(1.12, 1.12, 1.12), 0x8b8078).geometry(), -0.6, 0.9, 0.6),
+  };
+}
+
 // Od jaké vzdálenosti stačí listnáčům dálkový tvar. Mezi ním a podrobným mají střední.
 const MIDDLE = 160;
 // Smrky jsou levné i podrobné, proto se mění vždy až tady.
 const SPRUCE_NEAR = 110;
+// Dál mají stromy, keře a kameny jen obrys. Blíž by na lese pod hradem byla výměna vidět.
+const REMOTE = 450;
 
-// Dvě dávky na druh (listnáče tři), blízká se kreslí odpředu dozadu, aby se zakryté pixely nepočítaly. Blízké objekty mimo obraz mohou stále vrhat stín.
-function vegetationBatches(scene, groups, detail, middle, distant, stone, foliage) {
+// Dvě až čtyři dávky na druh podle vzdálenosti, blízká se kreslí odpředu dozadu, aby se zakryté pixely nepočítaly. Blízké objekty mimo obraz mohou stále vrhat stín.
+function vegetationBatches(scene, groups, detail, middle, distant, remote, stone, foliage) {
   const batches = Object.entries(groups).map(([type, list]) => {
     const make = (geometry, near) => {
       const mesh = new THREE.InstancedMesh(geometry, ['spruce', 'coned', 'leafy', 'bush'].includes(type) ? foliage : stone, list.length);
@@ -142,15 +162,15 @@ function vegetationBatches(scene, groups, detail, middle, distant, stone, foliag
       scene.add(mesh);
       return mesh;
     };
-    return { type, list, near: make(detail[type], true), mid: middle[type] && make(middle[type], false), far: make(distant[type], false) };
+    return { type, list, near: make(detail[type], true), mid: middle[type] && make(middle[type], false), far: make(distant[type], false), last: remote[type] && make(remote[type], false) };
   });
   const rings = Array.from({ length: 28 }, () => []);
   const frustum = new THREE.Frustum(), vp = new THREE.Matrix4(), bounds = new THREE.Sphere();
   return (camera, range) => {
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const { type, list, near, mid, far } of batches) {
-      const NEAR = type === 'spruce' || type === 'coned' ? SPRUCE_NEAR : range, meshes = mid ? [near, mid, far] : [near, far];
+    for (const { type, list, near, mid, far, last } of batches) {
+      const NEAR = type === 'spruce' || type === 'coned' ? SPRUCE_NEAR : range, meshes = [near, mid, far, last].filter(Boolean);
       for (const mesh of meshes) mesh.count = 0;
       for (const matrix of list) {
         const e = matrix.elements;
@@ -161,7 +181,7 @@ function vegetationBatches(scene, groups, detail, middle, distant, stone, foliag
         } else {
           bounds.center.set(e[12], e[13] + 4 * e[5], e[14]);
           bounds.radius = 8 * Math.max(1, e[5]);
-          const mesh = mid && d < MIDDLE * MIDDLE ? mid : far;
+          const mesh = mid && d < MIDDLE * MIDDLE ? mid : last && d > REMOTE * REMOTE ? last : far;
           if (frustum.intersectsSphere(bounds)) mesh.setMatrixAt(mesh.count++, matrix);
         }
       }
@@ -549,7 +569,8 @@ export function createVegetation(scene, dataTex, uTime) {
   const rockB = new Builder().add(jitter(new THREE.IcosahedronGeometry(1, 1), 0.7, 3), 0x8b8078);
   const geos = { spruce: spruce(false), coned: spruce(true), leafy: leafy(), bush: bush(), rock: shade(rockB.geometry(), -0.6, 0.9, 0.6), log: fallenLog(), stump: stump(), snag: snag() };
   const far = distantModels();
-  const updateTrees = vegetationBatches(scene, { ...groups, spruce: plain, coned }, geos, { leafy: leafy(true) }, { ...far, coned: far.spruce }, stone, foliage);
+  const remote = remoteModels();
+  const updateTrees = vegetationBatches(scene, { ...groups, spruce: plain, coned }, geos, { leafy: leafy(true) }, { ...far, coned: far.spruce }, { ...remote, coned: remote.spruce }, stone, foliage);
 
   // Tráva: pevný počet trsů, které se přesouvají kolem hráče. Do dálky postupně řídne, každý trs má vlastní dosah.
   const uCenter = { value: new THREE.Vector2() };
