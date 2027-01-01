@@ -300,7 +300,10 @@ function follow(pts, max) {
       h = Math.min(h, Math.max(H[o], p.y + Math.max(0, Math.hypot(p.x - x, p.z - z) - 4) * 0.95));
     }
     H[o] = h;
-    if (x > STATION.x - 9 && x < STATION.x && z > STATION.z0 - 4 && z < STATION.z1 + 1) PD[o] = Math.min(PD[o], 0.6); // ušlapáno kolem zastávky
+    if (x > STATION.x - 9 && x < STATION.x && z > STATION.z0 - 4 && z < STATION.z1 + 1) { // ušlapáno kolem zastávky, severně od přístřešku jen řídce
+      const sparse = smooth(STATION.z0 + 7, STATION.z0 + 4.5, z) * smooth(STATION.x - 3, STATION.x - 6, x);
+      PD[o] = Math.min(PD[o], lerp(0.6, 2.3 + noise(x / 3 + 30, z / 3) * 1.6, sparse));
+    }
     if (railDist(x, z) < 6 && h > 29) PD[o] = Math.min(PD[o], Math.max(0, n.d - 1.6));
   }
 }

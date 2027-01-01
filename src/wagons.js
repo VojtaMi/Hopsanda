@@ -1,4 +1,4 @@
-// Modely vozů. Jede se směrem +z, kolejnice jsou ve výšce 0. Každý vůz: long délka, bogie půlka rozvoru, top(stranou, podél) výška, na které se dá stát.
+// Modely vozů. Jede se směrem +z, kolejnice jsou ve výšce 0. Každý vůz: long délka, bogie půlka rozvoru, top(stranou, podél) výška, na které se dá stát, doors kde má dveře.
 import * as THREE from 'three';
 import { Builder } from './builder.js';
 
@@ -59,7 +59,7 @@ function railcar() {
       b.box(0.3, 0.06, 0.84, YELLOW, s * 1.2, 0.56, e * 4.62);
     }
   }
-  return done(b, glow, { long, bogie: 3.9, top: (x) => 3.72 - 0.32 * (x / W) ** 2 });
+  return done(b, glow, { long, bogie: 3.9, doors: [-4.62, 4.62], top: (x) => 3.72 - 0.32 * (x / W) ** 2 });
 }
 
 /** Půlka bateriové jednotky: zelená přechází do tmavě modré, bílý rám čela, žlutý pluh a na střeše modré skříně s bateriemi. */
@@ -100,7 +100,7 @@ function bemu() {
   }
   chassis(b, L - 0.9, 4.6);
   for (let i = 0; i < 4; i++) b.box(i % 2 ? 2.1 : 2.3, i % 2 ? 2.3 : 2.45, 0.17, i % 2 ? 0x1b1e21 : 0x2c3236, 0, 2.05, B - 0.06 - i * 0.16); // měch k druhému vozu
-  return done(b, glow, { long, bogie: 4.6, top: (x, z) => z < end - 0.2 ? 3.72 : z < slant(3.1) - 0.3 ? 3.38 : Math.max(1.25, Math.min(3.1, 1.25 + (F - z) / 0.36)) });
+  return done(b, glow, { long, bogie: 4.6, doors: [-2.05, 3.1], top: (x, z) => z < end - 0.2 ? 3.72 : z < slant(3.1) - 0.3 ? 3.38 : Math.max(1.25, Math.min(3.1, 1.25 + (F - z) / 0.36)) });
 }
 
 /** Posunovací dieselová lokomotiva: nízká kapota vpředu, vysoká kabina vzadu. */

@@ -20,6 +20,7 @@ import { createAnimals } from './animals.js';
 import { createBirds } from './birds.js';
 import { createPeople } from './people.js';
 import { createTrain } from './train.js';
+import { earshot } from './earshot.js';
 import { BOARD, timetable } from './station.js';
 import { createWindmill } from './windmill.js';
 import { createFields } from './fields.js';
@@ -118,7 +119,9 @@ const calls = {
   kestrel(at) { if (playing) sfx.kestrel(...heard(at, 120)); },
 };
 
-const train = createTrain(scene, { horn(kind, at) { if (playing) sfx.horn(kind, ...heard(at, 650)); } });
+/** Hučení a houkání vlaku: za kopcem a v lese zanikne. Výhled se zjišťuje čtyřikrát za sekundu a mezi tím se plynule dorovná. */
+const din = { open: 0, want: 0, wait: 0 };
+const train = createTrain(scene, { horn(kind, at) { if (!playing) return; din.open = din.want = earshot(viewer().pos, at); const [pan, near] = heard(at, 650); sfx.horn(kind, pan, near * din.open); } });
 
 // --- prach a třísky ---
 const DUST = 220, dust = { p: new Float32Array(DUST * 3).fill(-999), v: new Float32Array(DUST * 3), life: new Float32Array(DUST), wet: new Float32Array(DUST), i: 0 };
@@ -566,8 +569,10 @@ function step(dt) {
       cam.target.x += train.shift.x; cam.target.z += train.shift.z; cam.yaw += train.shift.yaw; // kamera jede s vlakem
     }
     {
-      const { body, bend } = train.hear(viewer().pos, dt), [pan, near] = heard(body, 230);
-      trainSound(pan, train.out() ? near : 0, train.v, train.run, train.def.hum); tuneHorns(...heard(train.pos, 650), bend);
+      const { body, bend } = train.hear(viewer().pos, dt), [pan, near] = heard(body, 230), [side, far] = heard(train.pos, 650);
+      if ((din.wait -= dt) <= 0) { din.wait = 0.25; din.want = train.out() ? earshot(viewer().pos, body) : 0; }
+      din.open = damp(din.open, din.want, 2.5, dt);
+      trainSound(pan, train.out() ? near * din.open : 0, train.v, train.run, train.def.hum); tuneHorns(side, far * din.open, bend);
     }
     missions.update(player, dt);
     { // jízdní řád v zastávce se ukáže, když k němu hráč přijde
@@ -603,7 +608,7 @@ function step(dt) {
   scree.update(camera); crags.update(camera); theatre.update(camera); towers.update(camera); bunkers.update(camera);
   const view = playing ? { x: Math.sin(cam.yaw), z: Math.cos(cam.yaw) } : null; // zvířata a ptáci zůstávají u postavy i s volnou kamerou
   lizards.update(dt, player.pos, view); fields.update(camera);
-  life.birds?.update(dt, player.pos, view); life.fauna?.update(dt, player.pos); life.people?.update(dt, player);
+  life.birds?.update(dt, player.pos, view); life.fauna?.update(dt, player.pos); life.people?.update(dt, player, train);
   const q = 124 / shadowSize * 8; // stín se posouvá po krocích, aby neblikal
   const shade = away ? free.focus(28) : ahead(28);
   snap.set(Math.round(shade.x / q) * q, away ? heightAt(shade.x, shade.z) : player.pos.y, Math.round(shade.z / q) * q);
