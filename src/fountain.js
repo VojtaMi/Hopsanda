@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addSolid } from './solids.js';
 import { FOUNTAIN as F, octagon } from './water.js';
 
-const STONE = 0xa79c8e, LIGHT = 0xb8ad9c, DARK = 0x8d8377, STATUE = 0xb3a896, SHADE = 0x9b9082, BRONZE = 0x5d5a44;
+const STONE = 0xa79c8e, LIGHT = 0xb8ad9c, DARK = 0x8d8377, CONE = 0xb3a896, BRONZE = 0x5d5a44;
 const EDGE = 1 / Math.cos(Math.PI / 8); // z kolmé vzdálenosti stěny na vzdálenost rohu
 const BOWL = { r: 1.7, y: 3.15 }, SPOUT = { r: 2.02, y: 3.02 }, FALL = 2.5; // FALL: jak daleko od středu dopadá voda
 const STREAMS = 60, REACH = 170; // dál nejsou vidět pramínky, pak ani hladina
@@ -50,7 +50,7 @@ export function fountain(b, fine) {
     fine.add(ball(0.17, 1, 1.05, 0.9).rotateY(a), LIGHT, s * 1.8, 3.08, c * 1.8);
     fine.add(limb([s * 1.85, 3.05, c * 1.85], [s * 2.04, SPOUT.y, c * 2.04], 0.065, 0.075), BRONZE);
   }
-  pinecone(b.at(x, y + 4.08, z), fine.at(x, y + 4.08, z));
+  b.add(turned([[0.2, 4.06], [0.32, 4.1], [0.32, 4.17], [0.2, 4.2]], 8), LIGHT).add(pinecone(), CONE, 0, 4.08, 0);
 
   // Dno je níž než okraj, vylézt jde krokem.
   addSolid({ x, z, r: 4.35, top: y + F.step });
@@ -58,16 +58,18 @@ export function fountain(b, fine) {
   addSolid({ x, z, r: 0.8, top: y + 5.2, noStand: true });
 }
 
-/** Kamenná šiška: hladké tělo je vidět i zdálky, šupiny ve střídavých řadách jen zblízka. */
-function pinecone(b, fine) {
-  const radius = (t) => 0.43 * Math.sqrt(Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.8))) * (1 - t * 0.25), H = 1.15, rows = 9;
-  b.add(turned([[0.2, -0.02], [0.3, 0.02], [0.3, 0.08], [0.2, 0.12]], 12), LIGHT);
-  b.add(turned([[0, 0.1], ...[0, 0.12, 0.3, 0.5, 0.7, 0.85, 0.95].map((t) => [radius(t) * 0.94, 0.12 + t * H]), [0, 0.12 + H]], 12), SHADE);
-  for (let k = 0; k < rows; k++) {
-    const t = (k + 0.3) / rows, r = radius(t), n = 10, w = r * 0.36;
-    const scale = new THREE.ConeGeometry(w, 0.26, 4).scale(1, 1, 0.5).rotateX(0.3 - t * 0.75);
-    for (let i = 0; i < n; i++) { const a = (i + (k % 2) / 2) * Math.PI * 2 / n; fine.add(scale, STATUE, Math.sin(a) * r * 0.95, 0.18 + t * H, Math.cos(a) * r * 0.95, 0, a); }
+/** Kamenná šiška z kosočtverců, každý má střed trochu vystouplý. */
+function pinecone() {
+  const rings = [0.28, 0.4, 0.42, 0.38, 0.3, 0.18, 0], n = 8, pos = [];
+  const point = (k, i, out = 1, up = 0) => { const a = i * Math.PI * 2 / n, r = rings[k] * out; return [Math.sin(a) * r, 0.08 + (k + up) * 0.175, Math.cos(a) * r]; };
+  for (let k = 0; k < rings.length - 1; k++) for (let j = 0; j < n; j++) {
+    const i = j + (k % 2) / 2, left = point(k, i - 0.5), right = point(k, i + 0.5), mid = point(k, i, 1.13, 0.15), top = point(k + 1, i);
+    pos.push(...mid, ...right, ...top, ...mid, ...top, ...left);
+    if (k) { const low = point(k - 1, i); pos.push(...mid, ...left, ...low, ...mid, ...low, ...right); }
   }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Hladiny jsou v geometrii první, pramínky za nimi, ať jdou zdálky vynechat. aKind: 0 nádrž, 1 mísa, 2 pramínek. */
