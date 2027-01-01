@@ -36,7 +36,10 @@ const $ = (s) => document.querySelector(s);
 /** Ukáže, co se právě připravuje, a nechá prohlížeč překreslit. Karta na pozadí nekreslí, proto časovač. */
 async function stage(text, done) {
   performance.mark(text);
-  $('#loading span').textContent = text; $('#loading i').style.transform = `scaleX(${done})`;
+  const bar = $('#loading i');
+  // Výpočet mezitím zdržel stránku a prohlížeč by posun začal ze staré polohy, proužek by skočil zpátky. Proto se předchozí posun nejdřív dokončí.
+  for (const move of bar.getAnimations()) move.finish();
+  $('#loading span').textContent = text; bar.style.transform = `scaleX(${done})`;
   await new Promise((resolve) => { const t = setTimeout(resolve, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); resolve(); })); });
 }
 document.body.classList.toggle('touch', TOUCH);
