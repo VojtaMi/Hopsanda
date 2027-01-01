@@ -7,6 +7,8 @@ import { Herd, SquirrelRun, haunts } from './herds.js';
 import { angleDiff, clamp, damp, noise, rng, smooth } from './utils.js';
 import { bunkerDist } from './bunkerplan.js';
 import { cragDist } from './cragplan.js';
+import { towerDist } from './towerplan.js';
+import { theatreDist } from './theatreplan.js';
 import { CASTLE, FARMS, FIELDS, GLADE, HALF, TOWN, fieldAt, heightAt, screeAt, shore } from './terrain.js';
 import { lowerDist } from './bezdez.js';
 
@@ -29,7 +31,7 @@ export const SPECIES = {
 /** Smí tam zvíře? Ovce jen do ohrady, ostatní kamkoli mimo vodu, město a okraj mapy. */
 export function allowed(kind, x, z) {
   if (kind === 'ovce') { const { field, inside } = fieldAt(x, z); return field.kind === 'pastvina' && inside > 1.2; }
-  return shore(x, z) > 1.12 && screeAt(x, z) < 0.2 && cragDist(x, z) > 1.5 && bunkerDist(x, z) > 1.5 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 20 && Math.hypot(x - TOWN.x, z - TOWN.z) > 96 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 42 && lowerDist(x - CASTLE.x, z - CASTLE.z) > 2;
+  return shore(x, z) > 1.12 && screeAt(x, z) < 0.2 && cragDist(x, z) > 1.5 && bunkerDist(x, z) > 1.5 && theatreDist(x, z) > 2 && towerDist(x, z) > 1.5 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 20 && Math.hypot(x - TOWN.x, z - TOWN.z) > 96 && Math.hypot(x - CASTLE.x, z - CASTLE.z) > 42 && lowerDist(x - CASTLE.x, z - CASTLE.z) > 2;
 }
 
 export class Animal {

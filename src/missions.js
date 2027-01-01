@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TOWN, LOOKOUT, CASTLE, VIADUCT, START, RUIN, WINDMILL, FOOTPATHS } from './terrain.js';
 import { BUNKERS } from './bunkerplan.js';
 import { CRAG_TOP } from './cragplan.js';
+import { toWorld } from './theatreplan.js';
 import { MILL } from './pond.js';
 import { groundAt } from './solids.js';
 import { sfx } from './audio.js';
@@ -24,7 +25,9 @@ export class Missions {
     this.scene = scene; this.hud = hud; this.time = 0; this.count = 0;
     this.done = [false, false]; this.all = false;
     this.view = { x: LOOKOUT.x - 7, z: LOOKOUT.z };
-    this.places = [{ ...BUNKERS[0], r: 5.5, title: 'Řopík nalezen', sub: 'Pevnůstka z roku 1938' }, { ...CRAG_TOP, r: 2.9, title: 'Skály nalezeny', sub: 'Takhle hluboko do lesa málokdo zajde' }, { x: RUIN.x, z: RUIN.z, r: 6, up: RUIN.y + 9, title: 'Zřícenina nalezena', sub: 'Oknem je vidět až na hrad' },
+    this.places = [...BUNKERS.map(({ x, z }) => ({ x, z, r: 5.5, title: 'Řopík nalezen', sub: 'Pevnůstka z roku 1938' })),
+      { ...toWorld(0, 12), r: 17, title: 'Lesní divadlo nalezeno', sub: 'Jeviště je volné, stačí vyskočit' },
+      { ...CRAG_TOP, r: 2.9, title: 'Skály nalezeny', sub: 'Takhle hluboko do lesa málokdo zajde' }, { x: RUIN.x, z: RUIN.z, r: 6, up: RUIN.y + 9, title: 'Zřícenina nalezena', sub: 'Oknem je vidět až na hrad' },
       { ...MILL, r: 14, title: 'Vodní mlýn nalezen', sub: 'Kolo se pořád točí' }, { ...WINDMILL, r: 13, title: 'Větrný mlýn nalezen', sub: 'Mele, i když skoro nefouká' }];
     this.finder = new PathFinder(FOOTPATHS.slice(1)); // první je jen odbočka k věži
     this.beams = [this.beam(this.view, 0x9fe0ff, 2.6)];
@@ -64,7 +67,7 @@ export class Missions {
         else { sfx.pickup(); this.hud.toast(`Materiál ${this.count}/5`, '', 1.6); }
       }
     }
-    for (const q of this.places) if (!q.found && dist(q) < q.r && p.y > (q.up ?? -1e9)) { q.found = true; sfx.done(); this.hud.toast(q.title, q.sub, 4); }
+    for (const q of this.places) if (!q.found && dist(q) < q.r && p.y > (q.up ?? -1e9)) { for (const o of this.places) if (o.title === q.title) o.found = true; sfx.done(); this.hud.toast(q.title, q.sub, 4); }
     const path = this.finder.visit(p.x, p.z);
     if (path) { sfx.pickup(); this.hud.drawFootpath(path); this.hud.toast('Pěšina objevena', 'Najdeš ji na mapě', 2.6); }
     if (!this.all && this.done.every(Boolean)) { this.all = true; setTimeout(() => this.hud.toast('Všechno hotovo!', 'Zkus to s jinou postavou', 6), 4800); }
