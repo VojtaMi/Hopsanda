@@ -29,7 +29,7 @@ export function startAudio(context) {
     s.connect(f).connect(g).connect(master); s.start(0, offset);
     return { f: f.frequency, g: g.gain };
   };
-  loops = { wind: loop('lowpass', 260, 0.2, 0), leaves: loop('bandpass', 1500, 0.35, 1.3), tyre: loop('lowpass', 240, 0.3, 2.6) };
+  loops = { wind: loop('lowpass', 260, 0.2, 0), leaves: loop('bandpass', 1500, 0.35, 1.3), tyre: loop('lowpass', 240, 0.3, 2.6), train: loop('lowpass', 190, 0.5, 3.1) };
 }
 export function suspendAudio(off) { if (ctx) off ? ctx.suspend() : ctx.resume(); }
 export const isMuted = () => muted;
@@ -101,6 +101,42 @@ export function ambience(s, dt) {
   if (due('bell', 70, 120) && s.town > 0.05) nature.bell(0.3 + 0.7 * s.town);
 }
 
+/**
+ * Houkačky: tóny [začátek, délka, výška, síla]. rich je kolik mají vyšších harmonických, bright jak jasně znějí zblízka.
+ */
+const HORNS = {
+  motoracek: { rich: 0.4, bright: 2100, notes: [[0, 0.3, 311, 1], [0, 0.3, 370, 0.85], [0.52, 1.9, 311, 1], [0.52, 1.9, 370, 0.85]] },
+  lokomotiva: { rich: 0.7, bright: 1700, notes: [[0, 2.7, 185, 1], [0.03, 2.67, 233, 0.8], [0.06, 2.64, 277, 0.7], [0, 2.7, 92.5, 0.45]] },
+  trubka: { rich: 0.35, bright: 2500, notes: [[0, 0.24, 392, 1], [0, 0.24, 494, 0.55], [0.42, 1.25, 392, 1], [0.42, 1.25, 494, 0.55]] },
+};
+/** Držený tón houkačky: rychle se rozezní, drží a měkce dozní. Dva mírně rozladěné hlasy mu dají tělo. */
+function blow(f, delay, dur, vol, rich, out) {
+  const t = ctx.currentTime + delay, end = t + dur, g = ctx.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.07); g.gain.setValueAtTime(vol, end); g.gain.setTargetAtTime(0, end, 0.11);
+  g.connect(out);
+  for (const [type, level, detune] of [['triangle', 1 - rich * 0.5, -4], ['sawtooth', rich * 0.6, 5]]) {
+    const o = ctx.createOscillator(), v = ctx.createGain();
+    o.type = type; o.detune.value = detune; v.gain.value = level;
+    o.frequency.setValueAtTime(f * 0.965, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.12); // náběh tlaku vzduchu
+    o.frequency.setValueAtTime(f, end); o.frequency.exponentialRampToValueAtTime(f * 0.975, end + 0.4);
+    o.connect(v).connect(g); o.start(t); o.stop(end + 0.7);
+  }
+}
+const HUMS = { diesel: [0.16, 190, 0.34], electric: [0.09, 420, 0.17], heavy: [0.2, 130, 0.46] }; // hlasitost hučení, jeho výška, síla klapání
+/** Jedoucí vlak: hučení a klapání kol na spojích kolejí. near 0–1 je blízkost, run ujeté metry. */
+let joint = 0;
+export function trainSound(pan, near, speed, run, hum = 'diesel') {
+  if (!ctx) return;
+  const [level, pitch, clack] = HUMS[hum], now = ctx.currentTime;
+  loops.train.g.setTargetAtTime(level * near * near * Math.min(1, speed / 9), now, 0.25); loops.train.f.setTargetAtTime(pitch * (0.7 + speed / 40), now, 0.4);
+  const k = Math.floor(run / 12.5);
+  if (k === joint) return;
+  joint = k;
+  if (near < 0.15 || speed < 1) return;
+  const out = from(pan, clack * near * near, 700 + 2200 * near), gap = 1.9 / speed;
+  for (const d of [0, gap, gap * 4.2, gap * 5.2]) thump(0.5, 520, 0.07, d, out);
+}
+
 /** Zvuk ze známého směru: pan −1 vlevo až 1 vpravo. */
 function from(pan, level, freq) {
   const p = ctx.createStereoPanner(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -110,6 +146,12 @@ function from(pan, level, freq) {
 }
 
 export const sfx = {
+  /** Houkačka vlaku, kind je klíč z HORNS. */
+  horn(kind, pan, near) {
+    if (!ctx || near <= 0) return;
+    const h = HORNS[kind], out = from(pan, 0.03 + 0.17 * near * near, 500 + h.bright * near); // zdálky tlumeně, ale pořád slyšet
+    for (const [delay, l, f, v] of h.notes) { blow(f, delay, l, v, h.rich, out); }
+  },
   /** Zpěv konkrétního ptáka na stromě: kos, sykora nebo penkava. */
   song(kind, pan, near) { if (ctx && near > 0) songs[kind](from(pan, 0.055 * near, 2500 + 5000 * near)); },
   /** Datel: jedenáct úderů po 55 ms, hlava v songbirds.js buší stejně. */

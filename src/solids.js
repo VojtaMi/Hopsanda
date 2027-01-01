@@ -16,7 +16,20 @@ export function addSolid(s) {
     }
   return s;
 }
-const near = (x, z) => grid.get(key(Math.floor(x / SIZE) + 2048, Math.floor(z / SIZE) + 2048)) || [];
+const movers = [];
+/** Pohyblivá překážka, třeba vagon. Posouvá se přes move(x, z, rot). */
+export function addMover(s) {
+  const reach = Math.hypot(s.hw, s.hd) + 1;
+  s.near = (x, z) => !s.off && Math.abs(x - s.x) < reach && Math.abs(z - s.z) < reach;
+  s.move = (x, z, rot) => { s.x = x; s.z = z; s.cos = Math.cos(rot); s.sin = Math.sin(rot); };
+  s.move(s.x, s.z, 0);
+  movers.push(s);
+  return s;
+}
+function near(x, z) {
+  const still = grid.get(key(Math.floor(x / SIZE) + 2048, Math.floor(z / SIZE) + 2048)) || [];
+  return movers.some((m) => m.near(x, z)) ? [...still, ...movers.filter((m) => m.near(x, z))] : still;
+}
 const STEP = 0.9;
 
 export function groundAt(x, z, y = 1e9) {
