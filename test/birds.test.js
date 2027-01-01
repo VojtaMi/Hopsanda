@@ -175,6 +175,23 @@ test('Datel je jen občasné setkání: párkrát zaťuká, uletí a pár minut 
   assert.ok(drums / visits >= 1.5 && drums / visits < 7, `${(drums / visits).toFixed(1)} ťukání na návštěvu`);
 });
 
+test('Datel už na stromě sedí, nebo přiletí, ale nezjeví se hráči před očima', () => {
+  const player = ground(0, -150), view = { x: 0, z: 1 }, at = (i, r) => { const x = Math.sin(i * 2.4) * r, z = -150 + Math.cos(i * 2.4) * r; return new Matrix4().makeRotationY(i).setPosition(x, heightAt(x, z), z); };
+  const trees = forest({ spruces: [], leafy: Array.from({ length: 24 }, (_, i) => at(i, 12 + i * 1.7)) }); let sits = 0, flies = 0, landed = 0;
+  for (let seed = 0; seed < 12; seed++) {
+    const d = new Woodpecker(rng(seed), trees); let was = 'pryč', prev = null;
+    for (let t = 0; t < 900; t += DT) {
+      d.update(DT, player, view);
+      if (was === 'pryč' && d.mode === 'ťuká') { sits++; const l = flat(d.pos, player), ahead = (d.pos.z - player.z) / l; assert.ok(ahead < -0.2 || hiddenFrom(player, d.pos, trees, trees.reduce((a, b) => flat(a, d.pos) < flat(b, d.pos) ? a : b)), 'zjevil se před hráčem'); }
+      if (was === 'pryč' && d.mode === 'přilétá') { flies++; assert.ok(flat(d.pos, player) > 110); d.coming = t; }
+      if (d.coming && d.mode === 'ťuká') { landed++; assert.ok(t - d.coming < 30, `letěl ${(t - d.coming).toFixed(0)} s`); d.coming = 0; }
+      if (was !== 'pryč' && d.mode !== 'pryč') assert.ok(d.pos.distanceTo(prev) < 0.8);
+      was = d.mode; prev = d.pos.clone();
+    }
+  }
+  assert.ok(sits > 8 && flies > 8 && landed >= flies - 2, `sedí ${sits}, přilétá ${flies}, dosedl ${landed}`);
+});
+
 test('Poštolka visí nad volným místem, spustí se k zemi a odletí', () => {
   let stoops = 0, hung = 0, gone = 0;
   for (let seed = 0; seed < 8; seed++) {

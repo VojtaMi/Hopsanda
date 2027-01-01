@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Bird, PI, apart, flat, skyFloor, toward } from './flight.js';
 import { leafy } from './vegetation.js';
-import { clamp, damp, lerp } from './utils.js';
+import { clamp, damp, lerp, smooth } from './utils.js';
 
 const NEAR = 12, FAR = 42, LOST = 78, EYES = 1.7;
 /** Stromy jako tvary na dosedání: matice z vegetace, velikost a koule místo koruny. */
@@ -101,31 +101,48 @@ export class Choir {
   }
 }
 const BEAT = 0.055, BEATS = 11; // stejně jako zvuk v audio.js
-/** Datel na kmeni listnáče, na straně obrácené k hráči. Je to občasné setkání: po jedné až dvou zastávkách uletí a pár minut je klid. */
+/** Datel na kmeni listnáče, na straně obrácené k hráči. Někdy už tam sedí, než si ho hráč všimne, jindy přiletí. Je to občasné setkání: po jedné až dvou zastávkách uletí a pár minut je klid. */
 export class Woodpecker extends Bird {
-  constructor(rand, trees, on = {}) { super(rand); Object.assign(this, { trees: trees.filter((t) => t.leaf && t.s > 0.8), all: trees, on, size: 2.7, mode: 'pryč', wait: 15 + rand() * 45, left: 0, trunk: new THREE.Vector3(0, 0, 1), bang: 9 }); }
-  spot(player, view, from) {
+  constructor(rand, trees, on = {}) { super(rand); Object.assign(this, { trees: trees.filter((t) => t.leaf && t.s > 0.8), all: trees, on, size: 2.7, mode: 'pryč', wait: 15 + rand() * 45, left: 0, arrives: rand() < 0.5, trunk: new THREE.Vector3(0, 0, 1), bang: 9 }); }
+  /** Místo na kmeni. unseen: jen tam, kam hráč ani kamera za ním právě nevidí. */
+  spot(player, view, from, unseen = false) {
+    const lens = view && { x: player.x - view.x * 6, y: player.y + 1, z: player.z - view.z * 6 };
     const near = this.trees.filter((t) => { const d = flat(t, player); return d > 10 && d < 32 && (!from || flat(t, from) > 8); }), all = this.all.filter((t) => flat(t, player) < 45);
     for (let i = 0; i < 14 && near.length; i++) {
       const t = near[Math.floor(this.rand() * near.length)], a = toward(t, player) + (this.rand() - 0.5) * 1.6;
-      if (view && i < 9 && (t.x - player.x) * view.x + (t.z - player.z) * view.z < 0) continue;
+      const ahead = view ? ((t.x - player.x) * view.x + (t.z - player.z) * view.z) / flat(t, player) : 1;
+      if (view && !unseen && i < 9 && ahead < 0) continue;
       const out = new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), y = 1.9 + this.rand() * 0.7, r = 0.36 - (y + 0.3) / 4.4 * 0.2; // kmen se nahoru zužuje
       const at = new THREE.Vector3(out.x * r * 0.97, y, out.z * r * 0.97);
       // kmen je natočený a nakloněný podle matice stromu
       const turn = new THREE.Matrix3().setFromMatrix4(t.m), local = out.clone().applyMatrix3(turn.clone().invert()).setY(0).normalize();
       at.set(local.x * r * 0.97, y, local.z * r * 0.97).applyMatrix4(t.m);
-      if (hiddenFrom(player, at, all, t)) continue;
+      const covered = hiddenFrom(player, at, all, t);
+      if (unseen ? ahead > -0.25 && !(covered && hiddenFrom(lens, at, all, t)) : covered) continue;
       at.out = out; return at;
     }
     return null;
   }
-  leave() { this.hidden = true; this.mode = 'pryč'; this.wait = 90 + this.rand() * 150; }
+  leave() { this.hidden = true; this.mode = 'pryč'; this.wait = 90 + this.rand() * 150; this.arrives = this.rand() < 0.5; }
   land(site) { this.mode = 'ťuká'; this.left--; this.stay = 35 + this.rand() * 45; this.drum = 2 + this.rand() * 4; this.bang = 9; this.trunk.copy(site.out); }
   update(dt, player, view) {
     if (this.mode === 'pryč') {
       if ((this.wait -= dt) > 0) return;
-      const at = this.spot(player, view); this.wait = 2.5;
-      if (at) { this.pos.copy(at); this.hidden = false; this.spread = 0; this.left = this.rand() < 0.5 ? 1 : 2; this.land(at); }
+      const at = this.spot(player, view, null, !!view && !this.arrives); this.wait = 2.5;
+      if (!at) return;
+      this.hidden = false; this.left = this.rand() < 0.5 ? 1 : 2;
+      if (!this.arrives) { this.pos.copy(at); this.spread = 0; this.land(at); return; }
+      // z dálky, kde ještě není vidět, a ze strany hráče, ať neletí skrz vlastní kmen
+      const a = Math.atan2(at.out.x, at.out.z) + (this.rand() < 0.5 ? -1 : 1) * (0.5 + this.rand() * 0.5), x = at.x + Math.sin(a) * 145, z = at.z + Math.cos(a) * 145;
+      Object.assign(this, { site: at, mode: 'přilétá', air: 0, out: null, yaw: a + PI, speed: 9, rise: 0, turn: 0, spread: 1 }); this.pos.set(x, skyFloor(x, z), z); this.trunk.copy(at.out);
+      return;
+    }
+    if (this.mode === 'přilétá') {
+      const d = flat(this.pos, this.site); this.air += dt; this.neck = 0;
+      if (flat(this.site, player) > 70) { this.mode = 'odlétá'; this.air = 2; this.out = this.yaw; return; }
+      if (d < 14) { this.mode = 'letí'; this.air = 1; return; }
+      this.fly(dt, toward(this.pos, this.site), { speed: 9, y: lerp(this.site.y + 1.2, Math.max(this.site.y, skyFloor(this.pos.x, this.pos.z)), smooth(16, 70, d)), rate: 1.5, climb: 5, sink: 6 });
+      this.wings(dt, Math.sin(this.air * 5) < -0.5 ? 0.15 : 1, 26, 0.8, 0.1, 0);
       return;
     }
     if (this.mode === 'odlétá') { // nízko mezi stromy by narážel, vystoupá nad ně a zmizí v dálce
