@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CRAG_TREES, cragDist } from './cragplan.js';
+import { cragDist } from './cragplan.js';
 import { rng, noise, lerp, smooth } from './utils.js';
 import { HALF, CELL, N, START, heightAt, normalAt, pathDist, forestAt, coniferAt, fieldAt, shore, FARMS, HOMES, CHAPEL, CHURCHYARD, COURT, NOOK, POND, TOWN, CASTLE, RUIN, GLADE, gladeAt, SHELTER, WINDMILL, VIADUCT, waterwayDist, bankTexture, bankTurf, springTrail, screeAt, screePoint } from './terrain.js';
 import { lowerDist } from './bezdez.js';
@@ -18,7 +18,7 @@ const leafMaterial = () => {
   return m;
 };
 
-export function jitter(geo, amt, seed) {
+function jitter(geo, amt, seed) {
   const p = geo.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
@@ -28,7 +28,7 @@ export function jitter(geo, amt, seed) {
   geo.computeVertexNormals();
   return geo;
 }
-export function shade(geo, y0, y1, dark) {
+function shade(geo, y0, y1, dark) {
   const p = geo.attributes.position, c = geo.attributes.color;
   for (let i = 0; i < p.count; i++) {
     const k = lerp(dark, 1.15, Math.min(1, Math.max(0, (p.getY(i) - y0) / (y1 - y0))));
@@ -463,14 +463,6 @@ function screeEdge(groups) {
   }
 }
 
-/** Mladé stromky u paty skal. */
-function cragTrees(groups) {
-  for (const { leafy, x, y, z, s, rot } of CRAG_TREES) {
-    groups[leafy ? 'leafy' : 'spruce'].push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(s, s, s)));
-    if (s > 0.4) addSolid({ x, z, r: 0.38 * s, top: y + 5 * s, noStand: true, tree: true });
-  }
-}
-
 export function createVegetation(scene, dataTex, uTime) {
   const sway = (mat, k) => {
     mat.onBeforeCompile = (s) => {
@@ -547,7 +539,6 @@ export function createVegetation(scene, dataTex, uTime) {
   const mushrooms = scatter(scene, mushroomModels(), mushroomItems, uTime, { swap: 24, fade: [60, 90], sway: false });
   const twigItems = placeTwigs(groups);
   screeEdge(groups);
-  cragTrees(groups);
   const twigs = scatter(scene, twigModels(), twigItems, uTime, { swap: 24, fade: [45, 70], sway: false });
   // Šišky nese jen část smrků.
   const pick = rng(271), coned = [], plain = [];

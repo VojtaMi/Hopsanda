@@ -1,13 +1,11 @@
 // Skály v severovýchodním lese: hranaté bloky ze šikmých vrstev, na všechny římsy jde doskočit.
 import * as THREE from 'three';
-import { BLOCKS, CRAGS, CRAG_FERNS, CRAG_STONES, DIP, PINES } from './cragplan.js';
-import { Builder } from './builder.js';
+import { BLOCKS, CRAGS, CRAG_STONES, DIP } from './cragplan.js';
 import { createLod } from './lod.js';
 import { block } from './scree.js';
 import { addSolid } from './solids.js';
 import { heightAt } from './terrain.js';
 import { rng } from './utils.js';
-import { jitter, scatter, shade } from './vegetation.js';
 
 const GREY = [0x838b85, 0x747d79, 0x8f958d, 0x7b837d].map((c) => new THREE.Color(c)), BEIGE = new THREE.Color(0xa1988a), MOSS = new THREE.Color(0x5f6f33);
 
@@ -46,48 +44,7 @@ function beds(rand) {
   return out;
 }
 
-/** Trs kapradí: listy do oblouku, do dálky jen obrys. */
-function fern(fronds, detail) {
-  const m = new Mesher(0, 0, 0), dark = new THREE.Color(0x3f5a22), light = new THREE.Color(0x6f8f36);
-  for (let i = 0; i < fronds; i++) {
-    const a = i / fronds * 6.28 + (i % 2) * 0.3, s = Math.sin(a), c = Math.cos(a), l = 0.62 + (i % 3) * 0.1;
-    const at = (r, y, w) => [s * r * l + c * w, y, c * r * l - s * w];
-    const base = at(0, 0, 0), tip = at(1.25, 0.2, 0), D = [dark, 0.7], L = [light, 1], M = [light, 0.8];
-    if (!detail) { m.tri(base, at(0.7, 0.5, 0.15), tip, D, L, M); m.tri(base, tip, at(0.7, 0.5, -0.15), D, M, L); continue; }
-    const mid = at(0.6, 0.48, 0), l1 = at(0.45, 0.4, 0.15), r1 = at(0.45, 0.4, -0.15), l2 = at(0.85, 0.42, 0.11), r2 = at(0.85, 0.42, -0.11);
-    m.tri(base, l1, mid, D, M, L); m.tri(base, mid, r1, D, L, M);
-    m.tri(mid, l2, tip, L, M, M); m.tri(mid, tip, r2, L, M, M);
-  }
-  return m.geometry();
-}
-
-/** Borovice ohnutá větrem ve směru osy x: kroucený kmen, ploché chomáče jehličí a suché větve. */
-function pine(detail) {
-  const b = new Builder(), up = new THREE.Vector3(0, 1, 0), sides = detail ? 6 : 4, BARK = 0x5e4536, RED = 0x7a5b45, DRY = 0x65574c;
-  /** Větev přes body [x, y, z, poloměr]. */
-  const limb = (pts, color) => {
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [p, q] = [pts[i], pts[i + 1]].map((v) => new THREE.Vector3(...v)), d = q.clone().sub(p), l = d.length();
-      b.add(new THREE.CylinderGeometry(pts[i + 1][3], pts[i][3], l * 1.04, sides, 1, true).translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.normalize())), color, p.x, p.y, p.z);
-    }
-  };
-  limb([[-0.1, -0.4, 0, 0.3], [0.08, 0.5, 0.05, 0.23], [-0.14, 1.15, -0.04, 0.2], [0.08, 1.75, 0, 0.18]], BARK);
-  limb([[0.08, 1.75, 0, 0.18], [0.65, 2.2, 0.06, 0.15], [1.45, 2.4, -0.05, 0.11], [2.3, 2.32, 0.1, 0.075], [3, 2.02, 0, 0.03]], RED);
-  if (detail) {
-    limb([[0.04, 1.65, 0, 0.16], [-0.5, 1.98, 0.05, 0.13], [-0.95, 1.9, 0, 0.1]], RED); // ulomený pahýl
-    limb([[-0.45, 1.95, 0.04, 0.08], [-0.4, 2.5, -0.05, 0.04]], RED);
-    limb([[0.9, 2.25, 0, 0.08], [1.05, 2.8, 0.1, 0.03]], RED);
-    limb([[1.2, 2.34, 0, 0.07], [1.6, 2.6, -0.55, 0.03]], RED);
-    for (const twig of [[[0.7, 2.2, 0.05, 0.05], [0.95, 1.6, 0.2, 0.035], [0.75, 1.1, 0.3, 0.008]], [[1.6, 2.38, 0, 0.04], [1.75, 1.85, -0.2, 0.008]], [[2.2, 2.3, 0.1, 0.035], [2.45, 1.75, 0.2, 0.008]],
-      [[-0.1, 1.1, 0, 0.06], [-0.65, 1.0, 0.25, 0.035], [-1.05, 0.65, 0.3, 0.008]], [[0.05, 0.75, 0, 0.05], [0.6, 0.8, -0.3, 0.03], [0.95, 0.5, -0.4, 0.008]], [[-0.65, 1.0, 0.25, 0.03], [-0.95, 1.2, 0.5, 0.008]]]) limb(twig, DRY);
-  }
-  const clumps = [[1.05, 2.92, 0.1, 0.78], [1.95, 2.78, -0.05, 0.85], [2.8, 2.3, 0.05, 0.62], [-0.4, 2.62, 0, 0.6]];
-  if (detail) clumps.push([1.6, 2.72, -0.68, 0.55], [1.45, 2.7, 0.66, 0.5], [3.2, 1.95, 0, 0.36], [0.35, 2.72, -0.25, 0.42]);
-  clumps.forEach(([x, y, z, r], i) => b.add(jitter(new THREE.IcosahedronGeometry(r, detail ? 1 : 0), 0.55 * r, i * 3 + 1).scale(1.12, 0.5, 1), i % 2 ? 0x587a35 : 0x4a6b31, x, y, z));
-  return shade(b.geometry(), 1.6, 3, 0.75);
-}
-
-export function createCrags(scene, uTime) {
+export function createCrags(scene) {
   const rand = rng(1908), levels = beds(rand), count = Math.max(...BLOCKS.map((b) => b.crag)) + 1;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const parts = Array.from({ length: count }, (_, k) => {
@@ -130,9 +87,5 @@ export function createCrags(scene, uTime) {
     addSolid({ x, z, r, top: (d) => y + r * (d < 0.76 ? 0.95 : 0.95 - (d - 0.76) * 2) });
   });
   const lods = parts.map(({ x, z, near, far }) => createLod(scene, near.geometry(), far.geometry(), mat, [new THREE.Matrix4().makeTranslation(x, CRAGS.y, z)], 95));
-  const up = new THREE.Vector3(0, 1, 0);
-  lods.push(createLod(scene, pine(true), pine(false), mat, PINES.map(({ x, y, z, s, rot }) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s))), 90));
-  for (const { x, y, z, s } of PINES) addSolid({ x, z, r: 0.27 * s, bottom: y - 0.5, top: y + 1.7 * s, noStand: true, tree: true });
-  const ferns = scatter(scene, [[fern(8, true), fern(5, false)]], CRAG_FERNS.map(({ x, y, z, s, rot }) => [0, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, rot), new THREE.Vector3(s, s, s))]), uTime, { swap: 22, fade: [55, 80], sway: false });
-  return { lods, update(camera) { for (const lod of lods) lod.update(camera); ferns.update(camera); } };
+  return { lods, update(camera) { for (const lod of lods) lod.update(camera); } };
 }
