@@ -8,21 +8,18 @@ export const HUT = { x: EDGE - WIDE - 1, z: Z - 0.5, hd: 2.7 }; // přístřeše
 const FRONT = 2.95, BACK = 2.7; // výška střechy vpředu a vzadu
 /** Jízdní řád na kraji nástupiště. */
 export const BOARD = { x: MID - 1.1, z: Z + 3.9 };
-const SIGN = { x: MID - 1.3, z: P.z0 + 4 };
+const SIGN = { x: MID - 1.3, z: P.z1 - 2.9 }; // mezi jízdním řádem a lampou
 const cyl = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
 
-/** Cedule se jménem, čitelná z vlaku i zezadu. */
+/** Modrá cedule se jménem, nápis jen ke kolejím. */
 export function nameplate(scene) {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 116;
   const g = canvas.getContext('2d');
-  g.fillStyle = '#f3efe2'; g.fillRect(0, 0, 512, 116); g.strokeStyle = '#1f3f78'; g.lineWidth = 8; g.strokeRect(10, 10, 492, 96);
-  g.fillStyle = '#1f3f78'; g.font = 'bold 70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Kvítkov', 256, 61);
+  g.fillStyle = '#1238a8'; g.fillRect(0, 0, 512, 116);
+  g.fillStyle = '#f6f8f4'; g.font = 'bold 88px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Kvítkov', 256, 62);
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  const mat = new THREE.MeshLambertMaterial({ map });
-  for (const s of [-1, 1]) {
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), mat);
-    plate.position.set(SIGN.x + s * 0.045, Y + TOP + 2.1, SIGN.z); plate.rotation.y = s * Math.PI / 2; scene.add(plate);
-  }
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.5), new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3 })); // lehce prosvícená
+  plate.position.set(SIGN.x + 0.045, Y + TOP + 2.1, SIGN.z); plate.rotation.y = Math.PI / 2; scene.add(plate);
 }
 
 /** Opřené kolo tu v nové hře někdy je a někdy ne: někdo na něm přijel a odjel vlakem. */
@@ -30,7 +27,7 @@ const randomBike = () => Math.random() < 0.5 ? [0x2c6e8f, 0xa3352b, 0x3f7a3a, 0x
 
 /** b pevné stavby, glow světla, fine drobnosti kreslené jen zblízka, bike barva kola nebo null. */
 export function createStation(b, glow, fine, bike = randomBike()) {
-  const WOOD = 0x7d5432, DARK = 0x54371f, STONE = 0xa08c76, TRIM = 0xb8a88f;
+  const WOOD = 0x7d5432, DARK = 0x54371f, STONE = 0xa08c76, STEEL = 0x8b9499, TRIM = 0xb8a88f;
   // nástupiště: kamenná hrana s bílým pruhem, uvnitř ušlapaný štěrk
   b.at(MID, Y, Z).box(WIDE, 0.8, LONG, STONE, 0, TOP - 0.42, 0).box(WIDE - 0.7, 0.04, LONG - 0.5, 0x8c8271, -0.1, TOP, 0);
   b.box(0.45, 0.12, LONG + 0.1, TRIM, WIDE / 2 - 0.2, TOP - 0.05, 0).box(0.12, 0.02, LONG - 0.3, 0xe9e4d6, WIDE / 2 - 0.55, TOP + 0.02, 0);
@@ -78,8 +75,8 @@ export function createStation(b, glow, fine, bike = randomBike()) {
   for (const s of [-0.25, 0.25]) { fine.box(0.025, 0.07, 0.34, 0x2f4d7a, 0, 1.76, s); for (let i = 0; i < 7; i++) fine.box(0.025, 0.022, i % 3 ? 0.32 : 0.24, 0x55524a, 0, 1.64 - i * 0.075, s); }
 
   // stojan cedule se jménem
-  b.at(SIGN.x, Y + TOP, SIGN.z).box(0.07, 0.58, 2.3, DARK, 0, 2.1, 0);
-  for (const s of [-1, 1]) { b.box(0.1, 2.45, 0.1, DARK, 0, 1.2, s * 1.05); addSolid({ x: SIGN.x, z: SIGN.z + s * 1.05, r: 0.09, top: Y + TOP + 2.3, noStand: true }); }
+  b.at(SIGN.x, Y + TOP, SIGN.z).box(0.07, 0.58, 2.28, STEEL, 0, 2.1, 0);
+  for (const s of [-1, 1]) { b.box(0.08, 1.85, 0.08, STEEL, 0, 0.92, s * 0.75); addSolid({ x: SIGN.x, z: SIGN.z + s * 0.75, r: 0.09, top: Y + TOP + 2.3, noStand: true }); }
 
   // kolo opřené o bok přístřešku a sud s květinami
   if (bike !== null) bicycle(fine, bike);
