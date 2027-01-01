@@ -139,14 +139,14 @@ export function tuneHorns(pan, near, bend) {
     for (const { param, detune } of s.voices) param.setTargetAtTime(detune + bend, t, 0.06);
   }
 }
-const HUMS = { diesel: [0.16, 190, 0.34], electric: [0.09, 420, 0.17], heavy: [0.2, 130, 0.46] }; // hlasitost hučení, jeho výška, síla klapání
+const HUMS = { diesel: [0.16, 190, 0.34, 0.3], electric: [0.09, 420, 0.17, 0.08], heavy: [0.2, 130, 0.46, 0.3] }; // hlasitost hučení, jeho výška, síla klapání, kolik hučí vstoje
 /** Jedoucí vlak: hučení a klapání kol na spojích kolejí. near 0–1 je blízkost, run ujeté metry. */
 let joint = 0;
 export function trainSound(pan, near, speed, run, hum = 'diesel') {
   if (!ctx) return;
-  const [level, pitch, clack] = HUMS[hum], now = ctx.currentTime;
+  const [level, pitch, clack, idle] = HUMS[hum], now = ctx.currentTime;
   loops.train.pan.setTargetAtTime(pan, now, 0.08); // rozdělení do stran ubere uprostřed třetinu síly, 1.4 ji vrátí
-  loops.train.g.setTargetAtTime(1.4 * level * near * near * Math.min(1, speed / 9), now, 0.12); loops.train.f.setTargetAtTime(pitch * (0.7 + speed / 40), now, 0.4);
+  loops.train.g.setTargetAtTime(1.4 * level * near * near * Math.min(1, idle + speed / 9), now, 0.12); loops.train.f.setTargetAtTime(pitch * (0.7 + speed / 40), now, 0.4);
   const k = Math.floor(run / 12.5);
   if (k === joint) return;
   joint = k;

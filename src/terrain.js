@@ -4,7 +4,7 @@ import { BEZDEZ, lowerDist } from './bezdez.js';
 import { createBeside, createHvozd, hvozdRise, hvozdShade } from './hvozd.js';
 import { farHeight, paintWoods, woodland } from './farwoods.js';
 import { BED, bankDist, bankGrass, bedHeight, bedSize, brookDist, digBrook, inBed, waterwayDist } from './brookbed.js';
-import { railDist, railGround, railNear } from './railplan.js';
+import { STATION, railDist, railGround, railNear } from './railplan.js';
 export { BROOK, FLUME, waterwayDist } from './brookbed.js';
 
 export const HALF = 500, N = 400, CELL = (HALF * 2) / N;
@@ -294,6 +294,7 @@ function follow(pts, max) {
       h = Math.min(h, Math.max(H[o], p.y + Math.max(0, Math.hypot(p.x - x, p.z - z) - 4) * 0.95));
     }
     H[o] = h;
+    if (x > STATION.x - 9 && x < STATION.x && z > STATION.z0 - 4 && z < STATION.z1 + 1) PD[o] = Math.min(PD[o], 0.6); // ušlapáno kolem zastávky
     if (railDist(x, z) < 6 && h > 29) PD[o] = Math.min(PD[o], Math.max(0, n.d - 1.6));
   }
 }

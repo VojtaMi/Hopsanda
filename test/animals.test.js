@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Matrix4, Scene, Vector3 } from 'three';
 import { FARMS, TOWN, fieldAt, forestAt, heightAt } from '../src/terrain.js';
 import { SPECIES, allowed, createAnimals, population } from '../src/animals.js';
-import { SLEEP, WAKE, escape, likes, trailDist } from '../src/herds.js';
+import { COATS, SLEEP, WAKE, escape, likes, trailDist } from '../src/herds.js';
 import { rng } from '../src/utils.js';
 
 const trees = [];
@@ -128,6 +128,20 @@ test('Veverka je náhodná událost: sleze, přeběhne před hráčem a zmizí n
   const calm = world(8).squirrels;
   for (let t = 0; t < 300; t += 0.1) calm.update(0.1, new Vector3(TOWN.x, heightAt(TOWN.x, TOWN.z), TOWN.z), 0);
   assert.ok(!calm.busy, 've městě se neobjeví');
+});
+
+test('Veverky mají různé barvy, dvojice je vzácná a každá v ní běží po svém', () => {
+  const { squirrels: run } = world(8), spot = trees.find((t) => trees.filter((o) => Math.hypot(o.x - t.x, o.z - t.z) < 45).length > 40), player = new Vector3(spot.x + 3, heightAt(spot.x, spot.z), spot.z + 2);
+  let all = 0, pairs = 0; const coats = new Map(COATS.map((c) => [c[0], 0]));
+  for (let i = 0; i < 3000; i++) {
+    for (const q of run.squirrels) q.hidden = true;
+    if (!run.begin(player, 0.4)) continue;
+    const [a, b] = run.squirrels; all++; coats.set(a.tint, coats.get(a.tint) + 1);
+    if (b.hidden) continue;
+    pairs++; assert.notEqual(a.tint, b.tint); assert.ok(a.bow * b.bow < 0 && a.pace !== b.pace);
+  }
+  assert.ok(all > 500 && Math.abs(pairs / all - 0.12) < 0.04, `${pairs} dvojic z ${all}`);
+  for (const [tint, share] of COATS) assert.ok(Math.abs(coats.get(tint) / all - share) < 0.06, `${tint.toString(16)}: ${coats.get(tint)} z ${all}`);
 });
 
 test('Pes k hráči přiběhne, ale statek neopustí', () => {
