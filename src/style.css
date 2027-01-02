@@ -102,9 +102,7 @@ kbd { font: inherit; min-width: 74px; text-align: center; border: 1px solid rgb(
 #options button[aria-checked="true"]::after { background: radial-gradient(circle at 30px, #fff 8.5px, transparent 9.5px) #6d9c1f; }
 .touch #menu { padding-left: max(6vw, env(safe-area-inset-left)); }
 .touch.upright #turn { display: grid; position: fixed; inset: 0; z-index: 3; place-content: center; justify-items: center; gap: 18px; background: #1b1812; }
-#turn p { margin: 0; padding: 0 24px; text-align: center; }
-#diagnostics { display: none; position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; margin: 0; padding: 8px 14px max(14px, env(safe-area-inset-bottom)); pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.4 monospace; }
-#diagnostics.always { display: block; background: rgb(18 20 16 / .6); } .touch.upright #diagnostics, .touch #lost:not([hidden]) ~ #diagnostics { display: block; }
+#diagnostics { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; margin: 0; padding: 8px 14px max(14px, env(safe-area-inset-bottom)); pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.4 monospace; background: rgb(18 20 16 / .6); }
 #turn svg { width: 96px; fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-height: 480px) {
   .touch #menu { gap: 9px; padding-top: 12px; padding-bottom: 12px; } .touch #menu > * { width: min(430px, 100%); } .touch h1 { font-size: 42px; margin-top: -4px; } .touch #menu p { font-size: 15px; }

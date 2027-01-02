@@ -1,4 +1,4 @@
-// Výpis pro hledání chyb na cizím telefonu: hráč pošle snímek obrazovky. Na telefonu je pod výzvou k otočení a po pádu grafiky, s ?diagnostika v adrese pořád.
+// Výpis pro hledání chyb na cizím telefonu: hráč pošle snímek obrazovky. Zapíná se adresou ?diagnostika.
 
 /** V čem je stránka otevřená. Prohlížeče uvnitř aplikací často neumí celou obrazovku ani otočení. */
 export function browserName(ua) {
@@ -14,7 +14,6 @@ export class Diagnostics {
   constructor(box) {
     this.box = box;
     this.read = () => ['Hra: načítá se']; // řádky o stavu hry, main.js je doplní
-    this.always = new URLSearchParams(location.search).has('diagnostika');
     this.turns = 0; this.resizes = 0; this.taps = 0; this.frames = 0; this.error = ''; this.screen = 'zatím nezkoušeno';
     this.portrait = innerHeight > innerWidth;
     addEventListener('resize', () => {
@@ -25,8 +24,8 @@ export class Diagnostics {
     addEventListener('pointerdown', () => { this.taps++; }, true);
     addEventListener('error', (e) => { if (e.message) this.error = e.message; });
     addEventListener('unhandledrejection', (e) => { this.error = String(e.reason?.message ?? e.reason); });
-    box.classList.toggle('always', this.always);
-    setInterval(() => { if (getComputedStyle(box).display !== 'none') this.draw(); }, 500);
+    box.hidden = false;
+    setInterval(() => this.draw(), 500);
   }
   draw() {
     const o = screen.orientation;

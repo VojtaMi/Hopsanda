@@ -49,7 +49,7 @@ async function stage(text, done) {
   await new Promise((resolve) => { const t = setTimeout(resolve, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); resolve(); })); });
 }
 document.body.classList.toggle('touch', TOUCH);
-const diagnostics = TOUCH || new URLSearchParams(location.search).has('diagnostika') ? new Diagnostics($('#diagnostics')) : null;
+const diagnostics = new URLSearchParams(location.search).has('diagnostika') ? new Diagnostics($('#diagnostics')) : null;
 installFog();
 function adapterName(gl) {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -223,7 +223,7 @@ function play() { playing = true; paused = false; document.body.classList.add('p
 /** Telefon: celá obrazovka na šířku. iPhone to neumí, tam hráče vyzve #turn. */
 async function fillScreen() {
   if (document.fullscreenElement) return;
-  const root = document.documentElement, note = (text) => { diagnostics.screen = text; };
+  const root = document.documentElement, note = (text) => { if (diagnostics) diagnostics.screen = text; };
   if (!root.requestFullscreen) { note('prohlížeč ji neumí'); return; }
   try {
     await root.requestFullscreen({ navigationUI: 'hide' });

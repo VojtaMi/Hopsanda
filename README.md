@@ -50,7 +50,7 @@ Pak otevři v prohlížeči adresu, kterou příkaz vypíše.
 
 ### Diagnostika
 
-Když hra na cizím telefonu zlobí, pošli odkaz s `?diagnostika` na konci adresy a popros o snímek obrazovky. Výpis ukáže prohlížeč, natočení obrazu, stav hry a poslední chybu. Pod výzvou k otočení telefonu je vidět i bez toho.
+Když hra na cizím telefonu zlobí, pošli odkaz s `?diagnostika` na konci adresy a popros o snímek obrazovky. Výpis ukáže prohlížeč, natočení obrazu, stav hry a poslední chybu.
 
 ### Volná kamera
 
