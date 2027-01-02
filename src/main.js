@@ -35,6 +35,7 @@ import { MIN_SCALE, Quality, SAVER_SCALE, TOUCH_SCALE } from './quality.js';
 import { Missions } from './missions.js';
 import { distantTwins, lighten } from './simplify.js';
 import { TOUCH, Touch } from './touch.js';
+import { Diagnostics } from './diagnostics.js';
 import { startAudio, suspendAudio, toggleMute, isMuted, ambience, sfx, trainSound, tuneHorns } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -48,6 +49,7 @@ async function stage(text, done) {
   await new Promise((resolve) => { const t = setTimeout(resolve, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); resolve(); })); });
 }
 document.body.classList.toggle('touch', TOUCH);
+const diagnostics = TOUCH || new URLSearchParams(location.search).has('diagnostika') ? new Diagnostics($('#diagnostics')) : null;
 installFog();
 function adapterName(gl) {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -221,7 +223,13 @@ function play() { playing = true; paused = false; document.body.classList.add('p
 /** Telefon: celá obrazovka na šířku. iPhone to neumí, tam hráče vyzve #turn. */
 async function fillScreen() {
   if (document.fullscreenElement) return;
-  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } catch { /* hra běží i v okně */ }
+  const root = document.documentElement, note = (text) => { diagnostics.screen = text; };
+  if (!root.requestFullscreen) { note('prohlížeč ji neumí'); return; }
+  try {
+    await root.requestFullscreen({ navigationUI: 'hide' });
+    if (!screen.orientation?.lock) { note('ano, otočit obraz ale prohlížeč neumí'); return; }
+    await screen.orientation.lock('landscape'); note('ano, na šířku');
+  } catch (e) { note(`nepovolena (${e.name}: ${e.message})`); } // hra běží i v okně
 }
 const upright = matchMedia('(orientation: portrait) and (max-width: 600px)');
 let turned = false;
@@ -233,6 +241,10 @@ function checkTurn() {
   turned = now; releaseKeys(); suspendAudio(turned || paused || !playing); resetStats();
 }
 upright.addEventListener('change', checkTurn);
+if (diagnostics) diagnostics.read = () => [
+  `Hra: ${!playing ? 'menu' : turned ? 'čeká na otočení' : paused ? 'pozastavená' : 'běží'}, dotyk: ${TOUCH ? 'ano' : 'ne'}`,
+  `Grafika: ${$('#lost').hidden ? 'v pořádku' : 'spadla'}, ${adapter}`,
+];
 /** Zpět do hlavního menu. Postup zůstává, hra čeká na pokračování. */
 function openMenu() {
   if (!playing) return;
@@ -636,6 +648,7 @@ if (import.meta.env.DEV) { // zkoušení: ?vlak pošle vlak hned, ?vlak=bemu vyb
 renderer.setAnimationLoop((t) => {
   timer.update(t); const raw = timer.getDelta();
   if (paused || turned || manual) return;
+  if (diagnostics) diagnostics.frames++;
   measure(raw);
   adapt(Math.min(raw, 0.1)); const from = performance.now(); step(Math.min(raw, 0.1)); hud.paint(playing ? 5 : 10); if (warmup <= 0) busy += performance.now() - from;
 });

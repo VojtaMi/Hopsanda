@@ -48,6 +48,10 @@ Pak otevři v prohlížeči adresu, kterou příkaz vypíše.
 | P | Výkon, FPS a souřadnice |
 | Esc | Hlavní menu |
 
+### Diagnostika
+
+Když hra na cizím telefonu zlobí, pošli odkaz s `?diagnostika` na konci adresy a popros o snímek obrazovky. Výpis ukáže prohlížeč, natočení obrazu, stav hry a poslední chybu. Pod výzvou k otočení telefonu je vidět i bez toho.
+
 ### Volná kamera
 
 Klávesa F odpojí kameru a postava zůstane stát. Kamera proletí zdmi, nejvýš 60 metrů nad zemí. Zvířata, ptáci a lidé zůstávají v okolí postavy.
